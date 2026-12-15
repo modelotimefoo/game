@@ -26,6 +26,11 @@ assert.ok(js.includes("n.pause>0?'idle':'walk'"), 'pedestrians must use an idle 
 assert.ok(js.includes('w=5.0,d=4.5'), 'building footprints must leave pedestrian clearance on sidewalks');
 assert.ok(js.includes('The Quiet Ledger'), 'the vertical slice must include its corporate espionage contract');
 assert.ok(js.includes('Copy corporate ledger') && js.includes('Clone boardroom access key') && js.includes('Upload evidence package'), 'the espionage contract must have its three-stage evidence objective');
+assert.ok(js.includes('function districtInteriorMesh(d)'), 'visitable storefronts must have dedicated interior geometry');
+assert.ok(js.includes('function leaveDistrictInterior()'), 'storefront interiors must have a working street exit');
+assert.ok(js.includes("kind:'districtShop'"), 'storefront counters must be interactable');
+assert.ok(js.includes("if(d.kind==='visit')"), 'visitable buildings must use walk-through doorway collision shells');
+assert.ok(js.includes("if(districtInterior){const d=districtBuildings.find(q=>q.id===districtInterior);if(d)districtInteriorMesh(d);return;}"), 'entering a store must rebuild the scene as an interior');
 assert.ok(js.includes('function main(){if(devRun)leaveDev();avatarMode=1;'), 'career gameplay must start in third-person view');
 assert.ok(js.includes('Third-person camera sits behind the operative'), 'third-person camera must use a rear chase position');
 assert.ok(js.includes("$('cross').hidden=mode!=='play'||avatarMode===2;"), 'third-person aiming reticle must remain visible');
