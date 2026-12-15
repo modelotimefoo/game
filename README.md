@@ -1,11 +1,38 @@
-# Corsones Consulting - Cloudflare source project
+# BLACKLEDGER — browser game source
 
-This is the actual game source extracted from `Download the full animation build.html`, not a placeholder shell.
+This repository contains the source for the browser-based city and business simulation.
 
-- `index.html` contains the game markup and loads the extracted source files.
-- `src/style.css` contains the original CSS from the working HTML.
-- `src/game.js` contains the original JavaScript/WebGL game code from the working HTML.
-- `assets/textures/` contains all uploaded texture assets.
-- `docs/OVERHAUL_PROMPT.md` contains the city/NPC/assets overhaul brief.
+## Run locally
 
-The original game code was split without redesigning its gameplay. Cloudflare/coding-agent work should start from this source project and preserve a working checkpoint before further refactoring.
+The project is static and does not require a package install. From the repository root, start a local web server:
+
+```bash
+python3 -m http.server 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000) in a browser with WebGL enabled. Serve the files over HTTP rather than opening `index.html` directly so browser asset loading works consistently.
+
+## Source layout
+
+- `index.html` — game markup and entry point.
+- `src/game.js` — game logic, WebGL rendering, city simulation, missions, business progression, and controls.
+- `src/style.css` — HUD and menu styling.
+- `assets/` and root-level model/texture files — game art and environment resources.
+- `Download the full animation build.html` — preserved original single-file build.
+
+## Controls
+
+The in-game HUD displays the current controls. Core movement uses WASD, mouse look, Shift to sprint, C to crouch, E to interact, G to enter/exit vehicles, and M for the map.
+
+## Validation
+
+The repository includes a lightweight Node-based source check:
+
+```bash
+node --check src/game.js
+node scripts/smoke-check.mjs
+```
+
+GitHub Actions runs both checks for pushes to `main` and `blackledger/**` branches and for pull requests targeting `main`.
+
+The smoke check verifies the HTML entry-point references, source presence, key game systems, and the pedestrian route/collision safeguards. It is not a substitute for a full interactive browser playtest.
