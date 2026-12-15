@@ -864,6 +864,30 @@ function districtInteriorMesh(d){
  if(d.id==='gallery'){for(let i=0;i<3;i++){box(d.x+(i-1)*1.7,1.95,back-.16,1.08,1.05,.09,['#8e7961','#6e8790','#9a7961'][i],6);}}
  if(d.id==='books'){for(let i=0;i<3;i++)box(d.x+(i-1)*1.75,1.35,back-.25,1.25,1.18,.36,'#755a43',4,true);}
 }
+function districtBuildingMesh(d){
+ const H=(d.floors||2)*2.05,front=d.z-d.d/2-.03,back=d.z+d.d/2;
+ if(d.kind==='visit'){
+  const side=(d.w-1.55)/4;
+  floor(d.x,d.z,d.w-.18,d.d-.18,0,'#776d5e',-.045);
+  box(d.x,H/2,back-.08,d.w,H,.16,d.color,19,true);
+  box(d.x-d.w/2+.08,H/2,d.z,.16,H,d.d,d.color,19,true);
+  box(d.x+d.w/2-.08,H/2,d.z,.16,H,d.d,d.color,19,true);
+  box(d.x-(1.55+side)/2,H/2,front+.08,side,H,.16,d.color,19,true);
+  box(d.x+(1.55+side)/2,H/2,front+.08,side,H,.16,d.color,19,true);
+  box(d.x,H+.13,d.z,d.w+.18,.24,d.d+.18,'#3f4c4c',4);
+  for(let j=-2;j<=2;j++){const X=d.x+j*d.w/6;if(Math.abs(X-d.x)<1)continue;box(X,2.35,front-.035,.72,.78,.035,'#8ca09b',6);}
+  box(d.x-.88,1.02,front-.08,.10,2.04,.12,'#4a3d37',4);
+  box(d.x+.88,1.02,front-.08,.10,2.04,.12,'#4a3d37',4);
+  box(d.x,2.12,front-.08,1.86,.16,.12,'#9b8666',4);
+ }else{
+  box(d.x,H/2,d.z,d.w,H,d.d,d.color,19,true);
+  box(d.x,H+.13,d.z,d.w+.18,.24,d.d+.18,'#3f4c4c',4);
+  box(d.x,H*.34,front,d.w*.78,H*.48,.05,'#30464c',4);
+  for(let f=0;f<(d.floors||2);f++)for(let j=-2;j<=2;j++){const X=d.x+j*d.w/6,Y=.95+f*1.78;if(Math.abs(j)<1&&f===0)continue;box(X,Y,front-.035,.72,.75,.035,(j+f)%3?'#5d7b7d':'#8ca09b',6);}
+  box(d.x,.92,front-.08,1.18,1.8,.08,'#4a3d37',2);
+ }
+ atlasFrame(d.sign,d.x,2.42,front-.10,Math.min(3.4,d.w*.65));
+}
 const freshCity={roadsX:[-28,-16,-4,8,20,32],roadsZ:[-24,-12,0,12,24,36],squares:[[-10,6],[14,18],[-10,30]],names:['Bay Street','Broughton Street','Oglethorpe Avenue','Liberty Street','Jones Street','Gaston Street']};
 function cityStreets(){
  floor(2,6,78,78,0,'#8b8879',-.16);
@@ -1049,7 +1073,7 @@ upgradeBenchMesh();trophyOfficeMesh();atlasOffice();clearInteractionLayouts();mo
 function clearInteractionLayouts(){const protectedKinds=new Set(['businessSafe','districtBuilding','districtShop','districtExit','fitTrade','cityLots','dealer','fitPallet','cityRear','cityArm','bizMissions']);const pts=[...cityPoints(),...officeStations()].filter(o=>protectedKinds.has(o.kind));for(const p of pts){const frontZ=p.z+(p.kind==='districtBuilding'?-.55:0);sol=sol.filter(o=>{const nx=Math.max(o.l,Math.min(p.x,o.r)),nz=Math.max(o.f,Math.min(frontZ,o.k));return Math.hypot(nx-p.x,nz-frontZ)>.38;});}}
 
 function officeScene(){return {name:'Corsones Consulting',floor:'Corsones Consulting',lights:profile.office===0?[[0,-1,5],[-3,0,2],[3,0,2],[0,3,2],[0,-4,2],[0,0,2]]:[[0,-1,7],[-3,0,5],[3,0,5],[0,3,5],[0,-4,4],[0,0,3]],tint:profile.office===0?[.68,.59,.46]:[.88,.82,.72],theme:-1};}
-function enterOffice(){field=null;washUntil=-1;tossed=[];approach=null;hub=true;raid=null;hp=100;tillCue=tillBag=0;activeJob=null;mag={};stock={};lastShot=-10;reload=0;recoil=aimSpread=0;raidAutoAt=dueRaid()?t+11:Infinity;session=true;ofloor=0;doorOpen=false;cityRear=false;cityFx=[];carry=null;lastRing=-99;phoneDue=t+1.2;officePoll=0;selectSlot(slot);M=officeScene();bots=[];cameras=[];objectives=[];bolts=[];smoke=decoy=radio=broadcast=beam=impact=operation=null;power=showMap=false;x=0;z=-1.87;yaw=pitch=0;resetGnome();height=STAND_EYE;land();flash=0;$('hurt').style.opacity=0;officeBuild();hud();notice(dueRaid()?'Payback crew inbound. Use the prep time or start early at the contracts desk.':'The phone is on your right. Press E at a station.');play();}
+function enterOffice(){field=null;districtInterior=null;washUntil=-1;tossed=[];approach=null;hub=true;raid=null;hp=100;tillCue=tillBag=0;activeJob=null;mag={};stock={};lastShot=-10;reload=0;recoil=aimSpread=0;raidAutoAt=dueRaid()?t+11:Infinity;session=true;ofloor=0;doorOpen=false;cityRear=false;cityFx=[];carry=null;lastRing=-99;phoneDue=t+1.2;officePoll=0;selectSlot(slot);M=officeScene();bots=[];cameras=[];objectives=[];bolts=[];smoke=decoy=radio=broadcast=beam=impact=operation=null;power=showMap=false;x=0;z=-1.87;yaw=pitch=0;resetGnome();height=STAND_EYE;land();flash=0;$('hurt').style.opacity=0;officeBuild();hud();notice(dueRaid()?'Payback crew inbound. Use the prep time or start early at the contracts desk.':'The phone is on your right. Press E at a station.');play();}
 function officeDesk(){if(biz().paper)return signContract();if(dueRaid())return raidBrief();notice('No unsigned contract. Answer the phone first.');}
 function officeAim(){const f=base()[2];let best=null,high=0;for(const o of [...officeStations(),...(!survival?[atlasArchivePoint,atlasLightsPoint,...cityPoints()]:[])]){const a=o.x-x,b=o.z-z,d=(o.y??(o.kind==='stairs'||o.kind==='delivery'?.21:1.06))-height,r=Math.hypot(a,b,d),q=(a*f[0]+d*f[1]+b*f[2])/Math.max(.001,r);if(r<2.72&&(o.kind==='door'||o.kind==='cityRear'||ray(x,z,o.x,o.z,height,height+d))&&q>Math.max(o.kind==='delivery'||o.kind==='stairs'?.57:.73,best?high:.0)){best=o;high=q;}}return best;}
 function pause(err=''){if(survival){panel('SECRET ARCADE PAUSED','Gnome of the Dead','<p>Unlimited reserve ammo. Press R to reload.</p>',[['Resume wave',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),["End round and reset office",()=>endSurvival(false)]]);return;}if(devRun){panel('OPERATION PAUSED','Developer test run','<p>Career bank, items and progress are unchanged.</p>',[['Resume test',()=>play()],['Select another map',devMenu],['Return to main menu',main]]);return;}if(!session)return main();if(raid){panel('PAYBACK PAUSED','Defend the office','<p>Your safe is protected. Leaving a live raid counts as a loss.</p>',[['Resume defense',()=>play()],['Retreat from office',()=>raidEnd(false)]]);return;}if(hub){panel('SAFEHOUSE PAUSED','Corsones Consulting','<p>'+err+'</p>'+settings(),[['Resume office',()=>play()],['Main menu',main]]);bindSettings();return;}panel('OPERATION PAUSED',M.name,'<p>'+err+'</p>'+controls+settings(),[['Resume',()=>play()],['Abandon contract',()=>{mode='play';finish(false); }]]);bindSettings();}
