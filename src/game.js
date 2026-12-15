@@ -838,12 +838,37 @@ function cityLifeMesh(){if(!hub)return;walkInMesh();for(const [i,n] of streetNPC
 
 // Deliberate four-block district plan and sidewalk pedestrian simulation.
 const cityRoads={vertical:freshCity.roadsX,horizontal:freshCity.roadsZ,bounds:{l:-38,r:42,u:-29,d:42}};
-const npcRoutes=[
-[[-22,-14],[-4,-14],[-4,4],[-22,4]],[[4,-14],[22,-14],[22,4],[4,4]],
-[[-22,10],[-4,10],[-4,28],[-22,28]],[[4,10],[22,10],[22,28],[4,28]],
-[[-28,-14],[-28,28]],[[28,28],[28,-14]]];
-function resetStreetNPCs(){streetNPCs=Array.from({length:24},(_,i)=>{const route=npcRoutes[i%npcRoutes.length],p=route[i%route.length];return {x:p[0],z:p[1],fx:0,fz:1,route,i:((i+1)%route.length),pause:(i%3)*.45,speed:.66+(i%4)*.08,phase:i*.3};});}
-function cityLifeTick(dt){if(!hub||raid||survival)return;for(const n of streetNPCs){if(n.pause>0){n.pause-=dt;n.fx=n.fz=0;continue;}const q=n.route[n.i],dx=q[0]-n.x,dz=q[1]-n.z,d=Math.hypot(dx,dz);if(d<.28){n.i=(n.i+1)%n.route.length;n.pause=.55+((n.i+n.phase)%3)*.32;continue;}const ux=dx/d,uz=dz/d,step=Math.min(d,n.speed*dt),X=n.x+ux*step,Z=n.z+uz*step;if(!blocked(X,Z,.24)){n.x=X;n.z=Z;n.fx=ux;n.fz=uz;}else{n.i=(n.i+1)%n.route.length;n.pause=.35;}}}
+// Each pedestrian gets a distinct loop on a real sidewalk segment between two streets.
+const npcRoutes=(()=>{
+ const routes=[];
+ for(let ix=0;ix<freshCity.roadsX.length-1;ix++)for(let iz=0;iz<freshCity.roadsZ.length-1;iz++){
+  const left=freshCity.roadsX[ix]+3.05,right=freshCity.roadsX[ix+1]-3.05;
+  const top=freshCity.roadsZ[iz]+3.05,bottom=freshCity.roadsZ[iz+1]-3.05;
+  if(right-left<2.5||bottom-top<2.5)continue;
+  const hasSquare=freshCity.squares.some(([sx,sz])=>sx>left-1&&sx<right+1&&sz>top-1&&sz<bottom+1);
+  if(hasSquare)continue;
+  routes.push([[left,top],[right,top],[right,bottom],[left,bottom]]);
+ }
+ return routes;
+})();
+function resetStreetNPCs(){
+ streetNPCs=npcRoutes.map((route,i)=>{
+  const offset=.55+(i%5)*.38;
+  return {x:route[0][0]+offset,z:route[0][1],fx:1,fz:0,route,i:1,pause:(i%4)*.16,speed:.72+(i%6)*.075,phase:i*1.713,destination:i%4,behavior:i%5===0?'browse':'walk_to_destination'};
+ });
+}
+function cityLifeTick(dt){
+ if(!hub||raid||survival)return;
+ for(const n of streetNPCs){
+  if(n.pause>0){n.pause=Math.max(0,n.pause-dt);n.fx=n.fz=0;continue;}
+  const q=n.route[n.i],dx=q[0]-n.x,dz=q[1]-n.z,d=Math.hypot(dx,dz);
+  if(d<.32){n.i=(n.i+1)%n.route.length;n.destination=n.i;n.pause=n.behavior==='browse'?1.2+Math.abs(Math.sin(n.phase))*1.8:.12+Math.abs(Math.sin(n.phase))*.28;continue;}
+  const ux=dx/d,uz=dz/d,step=Math.min(d,n.speed*dt),X=n.x+ux*step,Z=n.z+uz*step;
+  const crowded=streetNPCs.some(o=>o!==n&&Math.hypot(o.x-X,o.z-Z)<.78);
+  if(!blocked(X,Z,.24)&&!crowded){n.x=X;n.z=Z;n.fx=ux;n.fz=uz;}
+  else{n.pause=.18+(Math.abs(Math.sin(n.phase))* .22);n.i=(n.i+1)%n.route.length;}
+ }
+}
 function districtMiniMap(){const c=$('districtMini'),ctx=c?.getContext('2d');if(!ctx)return;const W=c.width,H=c.height,S=2.05,ox=W/2,oz=H/2,X=v=>ox+v*S,Z=v=>oz+v*S;ctx.clearRect(0,0,W,H);ctx.fillStyle='#0d1b20';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#405057';ctx.lineWidth=6;for(const a of cityRoads.vertical){ctx.beginPath();ctx.moveTo(X(a),Z(-34));ctx.lineTo(X(a),Z(42));ctx.stroke();}for(const a of cityRoads.horizontal){ctx.beginPath();ctx.moveTo(X(-32),Z(a));ctx.lineTo(X(32),Z(a));ctx.stroke();}for(const d of districtBuildings){ctx.fillStyle=d.kind==='visit'?'#839b82':'#59676a';ctx.fillRect(X(d.x-d.w/2),Z(d.z-d.d/2),(d.w*S),(d.d*S));}for(const l of cityLots){ctx.fillStyle=cityState().lots[l.id]?'#69ad86':'#806c57';ctx.fillRect(X(l.x-l.w/2),Z(l.z-l.d/2),l.w*S,l.d*S);}ctx.fillStyle='#7bb5b6';ctx.fillRect(X(9),Z(8),24,20);ctx.fillStyle='#e9c47d';ctx.beginPath();ctx.arc(X(x),Z(z),4.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff1c8';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(x),Z(z));ctx.lineTo(X(x)+Math.sin(yaw)*10,Z(z)-Math.cos(yaw)*10);ctx.stroke();ctx.fillStyle='#96b5aa';for(const n of streetNPCs){ctx.beginPath();ctx.arc(X(n.x),Z(n.z),1.5,0,Math.PI*2);ctx.fill();}}
 
 const frontProfiles={print:{cover:'Commercial printing',shadow:'Off-books document jobs'},cafe:{cover:'Cafe and catering',shadow:'Private after-hours exchanges'},studio:{cover:'Photography studio',shadow:'High-risk private commissions'},tower:{cover:'Property management',shadow:'Secure meeting and storage network'}};
