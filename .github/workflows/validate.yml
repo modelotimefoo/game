@@ -1,0 +1,22 @@
+name: Validate BLACKLEDGER
+
+on:
+  push:
+    branches: [main, "blackledger/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  source-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: node --check src/game.js
+      - name: Run source smoke checks
+        run: node scripts/smoke-check.mjs
