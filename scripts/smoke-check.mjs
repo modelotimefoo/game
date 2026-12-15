@@ -39,4 +39,6 @@ assert.ok(js.includes('cycle third-/first-person camera'), 'camera switching mus
 assert.ok(js.includes('function cityFinancePanel()'), 'the headquarters must provide a consolidated financial overview');
 assert.ok(js.includes("['Financial overview',cityFinancePanel]"), 'the finance dashboard must be reachable from headquarters navigation');
 assert.ok(js.includes('Recent ledger'), 'the financial overview must show recent transactions');
+assert.ok(js.includes('avatarRig(d.x-.65,front+3.02,0,Math.PI'), 'each visitable storefront interior must be staffed by a visible clerk');
+assert.ok(js.includes("i%3===0?'shopper'"), 'street pedestrian routes must include shopper behavior');
 console.log('BLACKLEDGER source smoke checks passed.');
