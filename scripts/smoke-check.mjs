@@ -1,0 +1,28 @@
+import { readFileSync, existsSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const html = readFileSync('index.html', 'utf8');
+const css = readFileSync('src/style.css', 'utf8');
+const js = readFileSync('src/game.js', 'utf8');
+
+assert.match(html, /href=["']src\/style\.css["']/i, 'index.html must load the game stylesheet');
+assert.match(html, /src=["']src\/game\.js["']/i, 'index.html must load the game engine');
+assert.ok(css.trim().length > 100, 'game stylesheet must not be empty');
+assert.ok(js.trim().length > 1000, 'game engine must not be empty');
+
+for (const symbol of [
+  'function cityLifeBuild(',
+  'function resetStreetNPCs(',
+  'function cityLifeTick(',
+  'function cityLifeMesh(',
+  'function cityStreets(',
+  'function cityBuyLot('
+]) {
+  assert.ok(js.includes(symbol), `Missing required game system: ${symbol}`);
+}
+
+assert.ok(js.includes('walkLine(p[0],p[1],q[0],q[1])'), 'pedestrian routes must be checked against world collision');
+assert.ok(js.includes("n.pause>0?'idle':'walk'"), 'pedestrians must use an idle pose when paused');
+assert.ok(js.includes('w=5.0,d=4.5'), 'building footprints must leave pedestrian clearance on sidewalks');
+
+console.log('BLACKLEDGER source smoke checks passed.');
