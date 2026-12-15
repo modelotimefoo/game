@@ -1,7 +1,15 @@
+import { Script } from 'node:vm';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync('index.html', 'utf8');
+for(const file of ['district-jobs.js','district-view.js']){
+ const script='src/'+file;
+ assert.ok(html.includes(script)&&html.indexOf(script)<html.indexOf('src/game.js'),script+' must load before the engine');
+ const source=readFileSync(script,'utf8');
+ assert.ok(source.length>100);
+ new Script(source,{filename:script});
+}
 const css = readFileSync('src/style.css', 'utf8');
 const js = readFileSync('src/game.js', 'utf8');
 
@@ -39,9 +47,9 @@ assert.ok(js.includes('cycle third-/first-person camera'), 'camera switching mus
 assert.ok(js.includes('function cityFinancePanel()'), 'the headquarters must provide a consolidated financial overview');
 assert.ok(js.includes("['Financial overview',cityFinancePanel]"), 'the finance dashboard must be reachable from headquarters navigation');
 assert.ok(js.includes('Recent ledger'), 'the financial overview must show recent transactions');
-assert.ok(js.includes('avatarRig(d.x-.65,front+3.02,0,Math.PI'), 'each visitable storefront interior must be staffed by a visible clerk');
+assert.ok(js.includes('avatarRig(d.x-.65,front+3.35,0,0'), 'each visitable storefront interior must be staffed by a visible clerk');
 assert.ok(js.includes("i%3===0?'shopper'"), 'street pedestrian routes must include shopper behavior');
-assert.ok(js.includes("avatarRig(d.x+1.18,front+3.22,0,Math.PI,'idle'"), 'store interiors must show customer footfall alongside clerks');
+assert.ok(js.includes("avatarRig(d.x+1.92,front+2.04,0,-1.9,'idle'"), 'store interiors must show customer footfall alongside clerks');
 assert.ok(js.includes('Briar Books neighborhood directory') && js.includes('Union Barber professional trim') && js.includes('Southline Gallery art commission'), 'local storefronts must offer paid services recorded in the economy ledger');
 assert.ok(js.includes("frontRep(2)") && js.includes("frontRep(3)"), 'local shop services must feed public-facing reputation progression');
 assert.ok(js.includes('function businessEconomyMetrics(l,r)'), 'owned businesses must calculate demand, sales, wages, and operating costs');
