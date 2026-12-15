@@ -25,6 +25,8 @@ assert.ok(js.includes('walkLine(p[0],p[1],q[0],q[1])'), 'pedestrian routes must 
 assert.ok(js.includes("n.pause>0?'idle':'walk'"), 'pedestrians must use an idle pose when paused');
 assert.ok(js.includes('w=5.0,d=4.5'), 'building footprints must leave pedestrian clearance on sidewalks');
 assert.ok(js.includes('function main(){if(devRun)leaveDev();avatarMode=1;'), 'career gameplay must start in third-person view');
+assert.ok(js.includes('Third-person camera sits behind the operative'), 'third-person camera must use a rear chase position');
+assert.ok(js.includes("$('cross').hidden=mode!=='play'||avatarMode===2;"), 'third-person aiming reticle must remain visible');
 assert.ok(js.includes('cycle third-/first-person camera'), 'camera switching must be documented in the controls');
 
 console.log('BLACKLEDGER source smoke checks passed.');
