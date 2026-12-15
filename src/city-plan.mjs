@@ -1,6 +1,7 @@
 // BLACKLEDGER city geometry foundation. Independent of renderer and save state.
 export const ROAD_WIDTH=4.5;
 export const SIDEWALK_WIDTH=1.35;
+export const CORRIDOR_WIDTH=ROAD_WIDTH+2*SIDEWALK_WIDTH;
 export function bounds(p,pad=0){
  if(![p.x,p.z,p.w,p.d,pad].every(Number.isFinite)||p.w<=0||p.d<=0||pad<0)throw new Error('Invalid footprint: '+p.id);
  return {l:p.x-p.w/2-pad,r:p.x+p.w/2+pad,t:p.z-p.d/2-pad,b:p.z+p.d/2+pad};
@@ -21,7 +22,7 @@ export function validateCity({roads,parcels,limits,clearance=.25}){
 // A larger block grid reserves space for large commercial buildings.
 export function makeCityPlan(){
  const limits={l:-60,r:60,t:-60,b:60};
- const roads=[...[-40,0,40].map(x=>({id:'vertical:'+x,x,z:0,w:7.2,d:120})),...[-40,0,40].map(z=>({id:'horizontal:'+z,x:0,z,w:120,d:7.2}))];
+ const roads=[...[-40,0,40].map(x=>({id:'vertical:'+x,x,z:0,w:CORRIDOR_WIDTH,d:120})),...[-40,0,40].map(z=>({id:'horizontal:'+z,x:0,z,w:120,d:CORRIDOR_WIDTH}))];
  const parcels=[
  {id:'hq',x:-20,z:-20,w:16,d:12},
  {id:'dealer',x:20,z:20,w:18,d:16},
