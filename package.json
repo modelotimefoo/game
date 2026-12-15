@@ -1,0 +1,12 @@
+{
+  "name": "blackledger-game",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/smoke-check.mjs",
+    "preview": "wrangler dev --local"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

@@ -83,3 +83,20 @@ Set `GAME_URL` or `CHROME_BIN` to override the address or browser executable. Ea
 - District checks buy the first shop and use keyboard and menu interactions to complete its first follow-up across a reload. The test advances along route coordinates and checks collisions. Separate fixtures exercise 60 settlement paths, duplicate collection, cancellation, legacy timed jobs and the sales bonus.
 - Operations checks simulate the extraction result and verify the Sundial reward, promotion responses, timeouts and reload behavior.
 - Van checks simulate driving and braking on the first two routes. Later stages follow collision-checked route coordinates. The checks cover all 16 orders, retries, reloads, tips, income banking and the six-level cap.
+
+## Publish the game on Cloudflare
+
+The production Worker is `game`. Workers Builds watches `main` at the repository root. Leave the dashboard build command empty and set the deploy command to `npx wrangler deploy`. Wrangler runs the build from `wrangler.toml` before it uploads the static site. Keep development changes on `blackledger/vertical-slice` until they are ready for release.
+
+For a local release check, use Node 24 and run these commands from the project root.
+
+```bash
+npm ci
+npm run build
+npx wrangler deploy --dry-run
+npm run preview
+```
+
+The build checks the source and creates `dist/` with the entry page, its local scripts and stylesheet, and a SHA-256 manifest. It excludes the original uploads, model archives, tests and build tooling. Add new runtime resources to the build if the game starts loading additional files.
+
+After a production push, compare the public [release manifest](https://game.corsonesconsulting.workers.dev/release.json) with the local `dist/release.json`. Then open the [live game](https://game.corsonesconsulting.workers.dev/) in a fresh browser session. GitHub validation and the Cloudflare deployment are separate checks.

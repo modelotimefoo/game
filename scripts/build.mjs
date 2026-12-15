@@ -1,0 +1,24 @@
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { Script } from 'node:vm';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import './smoke-check.mjs';
+
+// Only ship the browser entry point and local scripts/styles it references.
+const out = fileURLToPath(new URL('../dist/', import.meta.url));
+const html = readFileSync('index.html', 'utf8');
+const files = new Map([['index.html',html]]);
+for(const [,path] of html.matchAll(/(?:src|href)="([^"]+)"/g)){
+  if(!/^src\/[\w-]+\.(css|js)$/.test(path)) throw Error('Unexpected asset reference: '+path);
+  const source = readFileSync(path,'utf8');
+  if(path.endsWith('.js')) new Script(source,{filename:path});
+  files.set(path,source);
+}
+const hashes = {};
+for(const [path,source] of files) hashes[path]=createHash('sha256').update(source).digest('hex');
+rmSync(out,{force:true,recursive:true});
+mkdirSync(join(out,'src'),{recursive:true});
+for(const [path,source] of files) writeFileSync(join(out,path),source);
+writeFileSync(join(out,'release.json'),JSON.stringify({files:hashes},null,2)+'\n');
+console.log('Built',files.size,'game files plus release.json');
