@@ -58,3 +58,9 @@ assert.ok(js.includes('m.pulse.label') && js.includes('changes in ${m.pulse.next
 
 assert.ok(js.includes('gameMinute=minute??(L.day*1440+L.minute)'), 'market cycles must follow the saved in-game calendar rather than wall-clock time');
 assert.ok(js.includes('nextChange:(cycle+1)*30-gameMinute'), 'market pulse countdown must use in-game minutes');
+
+assert.ok(js.includes('rivalPressure:{}'), 'saved business state must initialize rival pressure');
+assert.ok(js.includes('function launchLoyaltyCampaign('), 'owned fronts must offer a paid customer-retention action');
+assert.ok(js.includes('L.rivalPressure[id]=clamp((L.rivalPressure[id]||0)+8,0,60)'), 'front renovations must attract competitive pressure');
+assert.ok(js.includes('(1-rivals*.004)'), 'rival pressure must reduce operating demand');
+assert.ok(js.includes('Rival pressure:'), 'front and operations panels must surface competitive pressure');
