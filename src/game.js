@@ -792,11 +792,11 @@ function paybackAlarmOff(){const el=$('paybackAlarm');if(el)el.hidden=true;}
 const incomeRates={print:8,cafe:10,studio:12,tower:18,laundry:9};
 function economyState(){const b=biz();return b.economy||(b.economy={});}
 function economyRec(id){const e=economyState(),r=e[id]||(e[id]={level:0,last:Math.floor(now()/60000),stash:0});r.level=clamp(Number(r.level)||0,0,4);r.staff=clamp(Number(r.staff)||0,0,3);r.stash=Math.max(0,Number(r.stash)||0);r.arrears=Math.max(0,Number(r.arrears)||0);r.grossSales=Math.max(0,Number(r.grossSales)||0);r.operatingCosts=Math.max(0,Number(r.operatingCosts)||0);return r;}
-function businessMarketPulse(l,minute=Math.floor(now()/60000)){
- const cycle=Math.floor(minute/30),seed=[...l.id].reduce((n,c)=>n+c.charCodeAt(0),0),phase=(cycle+seed)%8;
+function businessMarketPulse(l,minute){
+ const L=living(),gameMinute=minute??(L.day*1440+L.minute),cycle=Math.floor(gameMinute/30),seed=[...l.id].reduce((n,c)=>n+c.charCodeAt(0),0),phase=((cycle+seed)%8+8)%8;
  const events=[['Steady neighborhood trade',1],['Lunch-hour footfall',1.16],['Local promotion buzz',1.12],['Quiet shopping period',.86],['Community event nearby',1.20],['Routine weekday trade',.96],['Competitor promotion',.82],['Evening walk-ins',1.08]];
  const event=events[phase];
- return {label:event[0],multiplier:event[1],nextChange:(cycle+1)*30-minute%30};
+ return {label:event[0],multiplier:event[1],nextChange:(cycle+1)*30-gameMinute};
 }
 function businessEconomyMetrics(l,r){
  const L=living(),frontLevel=L.frontLevels[l.id]||1,pulse=businessMarketPulse(l);
