@@ -44,4 +44,10 @@ assert.ok(js.includes("i%3===0?'shopper'"), 'street pedestrian routes must inclu
 assert.ok(js.includes("avatarRig(d.x+1.18,front+3.22,0,Math.PI,'idle'"), 'store interiors must show customer footfall alongside clerks');
 assert.ok(js.includes('Briar Books neighborhood directory') && js.includes('Union Barber professional trim') && js.includes('Southline Gallery art commission'), 'local storefronts must offer paid services recorded in the economy ledger');
 assert.ok(js.includes("frontRep(2)") && js.includes("frontRep(3)"), 'local shop services must feed public-facing reputation progression');
+assert.ok(js.includes('function businessEconomyMetrics(l,r)'), 'owned businesses must calculate demand, sales, wages, and operating costs');
+assert.ok(js.includes('r.staff*1.8'), 'staffing must create recurring payroll costs');
+assert.ok(js.includes('r.arrears+=-m.net'), 'unprofitable operating periods must accrue business arrears');
+assert.ok(js.includes('r.stash=Math.min(5000,r.stash+m.net-paid)'), 'positive operating cash flow must repay arrears before becoming collectable profit');
+assert.ok(js.includes('Hire staff ·'), 'business safe management must support paid staffing expansion');
+assert.ok(js.includes('Manage operations'), 'the headquarters finance dashboard must expose live business margins and staffing');
 console.log('BLACKLEDGER source smoke checks passed.');
