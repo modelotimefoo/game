@@ -838,7 +838,7 @@ function districtShopUse(){
  const d=districtBuildings.find(q=>q.id===districtInterior);if(!d)return;
  const copy={books:'Local titles, neighborhood records, and second-hand paperbacks.',pharmacy:'First-aid supplies and everyday health essentials.',barber:'A neighborhood barber offering a quiet chair and a clean trim.',gallery:'A rotating exhibition from artists around Briar District.'}[d.id];
  const actions=[];
- if(d.id==='pharmacy')actions.push(['First-aid pack · $35',()=>{if(profile.bank<35){play();return notice('Not enough cash.');}cash(-35,'Juniper Pharmacy first-aid pack');hp=Math.min(100,hp+30);save();play();notice('First-aid pack used · '+hp+'/100 health');}]);
+ if(d.id==='pharmacy')actions.push(['First-aid pack · $35',()=>{if(profile.bank<35){play();return notice('Not enough cash.');}if(hp>=100){play();return notice('You are already at full health.');}cash(-35,'Juniper Pharmacy first-aid pack');hp=Math.min(100,hp+30);save();play();notice('First-aid pack used · '+hp+'/100 health');}]);
  actions.push([d.id==='pharmacy'?'Back to counter':'Browse / look around',()=>{play();notice(d.name+' · Thanks for stopping in.');}]);
  actions.push(['Leave store',leaveDistrictInterior]);
  panel('BRIAR DISTRICT / '+d.sign,d.name,'<p>'+copy+'</p><p>Balance: <b>'+dollars(profile.bank)+'</b> · Health: <b>'+hp+'/100</b></p>',actions);
