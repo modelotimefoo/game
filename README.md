@@ -35,4 +35,4 @@ node scripts/smoke-check.mjs
 
 GitHub Actions runs both checks for pushes to `main` and `blackledger/**` branches and for pull requests targeting `main`.
 
-The playable career slice starts in third-person, includes a corporate evidence-gathering contract at Sundial Capital Annex, and preserves the existing business, mission, vehicle, and save systems. The smoke check verifies the HTML entry-point references, source presence, key game systems, pedestrian route/collision safeguards, and the espionage objective stages. It is not a substitute for a full interactive browser playtest.
+The playable career slice starts in third-person, includes enterable Briar District storefronts (books, pharmacy, barber, and gallery) with counter interactions, and a corporate evidence-gathering contract at Sundial Capital Annex. Existing business, mission, vehicle, and save systems are preserved. The smoke check verifies the HTML entry-point references, source presence, key game systems, pedestrian route/collision safeguards, and the espionage objective stages. It is not a substitute for a full interactive browser playtest.
