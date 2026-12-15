@@ -852,7 +852,12 @@ const npcRoutes=(()=>{
  return routes;
 })();
 function resetStreetNPCs(){
- streetNPCs=npcRoutes.map((route,i)=>{
+ // Only activate routes whose entire loop is clear of solid world geometry.
+ const clearRoutes=npcRoutes.filter(route=>route.every((p,i)=>{
+  const q=route[(i+1)%route.length];
+  return walkLine(p[0],p[1],q[0],q[1]);
+ }));
+ streetNPCs=clearRoutes.map((route,i)=>{
   const offset=.55+(i%5)*.38;
   return {x:route[0][0]+offset,z:route[0][1],fx:1,fz:0,route,i:1,pause:(i%4)*.16,speed:.72+(i%6)*.075,phase:i*1.713,destination:i%4,behavior:i%5===0?'browse':'walk_to_destination'};
  });
