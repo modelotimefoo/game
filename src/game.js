@@ -913,7 +913,7 @@ function enterpriseInteriorMesh(){for(const l of cityLots){if(!enterpriseSet.has
 
 function cityLifePoints(){if(districtInterior){const d=districtBuildings.find(q=>q.id===districtInterior);if(!d)return[];const front=d.z-d.d/2;return [{kind:'districtShop',x:d.x,z:front+2.10,y:1.18,label:d.id==='pharmacy'?'Pharmacy counter':d.id==='books'?'Browse books':d.id==='barber'?'Barber counter':'Gallery desk'},{kind:'districtExit',x:d.x,z:front+.42,y:1.2,label:'Exit to Briar Street'}];}return districtBuildings.map(d=>({kind:'districtBuilding',building:d.id,x:d.x,z:d.z-d.d/2-.55,y:1.15,label:d.kind==='filler'?d.name:d.name+' / enter'}));}
 function cityLifeTickLegacy(dt){if(!hub||raid||survival)return;for(const n of streetNPCs){n.phase+=dt*(.55+(Math.abs(n.x+n.z)%4)*.08);const oldx=n.x,oldz=n.z;if(Math.floor(n.phase/7)%2===0){n.x+=n.fx*dt*.72;if(Math.abs(n.x)>22){n.fx*=-1;n.x=clamp(n.x,-22,22);}}else{n.z+=(Math.floor(n.phase/14)%2?1:-1)*dt*.68;if(n.z>30)n.z=-13;if(n.z<-14)n.z=30;}n.fx=n.x-oldx;n.fz=n.z-oldz;}}
-function cityLifeMesh(){if(!hub)return;walkInMesh();for(const [i,n] of streetNPCs.entries()){const cloth={jacket:['npc'+i,'Jacket',['#667b70','#7d695e','#556b79','#80745b'][i%4]],pants:['p'+i,'Pants','#4b5558'],shoes:['s'+i,'Shoes','#353b3d'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#a88770']};avatarRig(n.x,n.z,0,Math.atan2(n.fx||0,-(n.fz||1)),n.pause>0?'idle':'walk',t+n.phase,cloth);}}
+function cityLifeMesh(){if(!hub)return;walkInMesh();if(districtInterior){const d=districtBuildings.find(q=>q.id===districtInterior);if(d){const outfits={books:{jacket:['clerkBooks','Jacket','#526b65'],pants:['clerkBooksPants','Pants','#414b4b'],shoes:['clerkBooksShoes','Shoes','#302f2d'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#b18c70']},pharmacy:{jacket:['clerkRx','Jacket','#e6e7df'],pants:['clerkRxPants','Pants','#657579'],shoes:['clerkRxShoes','Shoes','#3b4548'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#b18c70']},barber:{jacket:['clerkBarber','Jacket','#76584d'],pants:['clerkBarberPants','Pants','#333b40'],shoes:['clerkBarberShoes','Shoes','#302f2d'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#b18c70']},gallery:{jacket:['clerkGallery','Jacket','#5b657c'],pants:['clerkGalleryPants','Pants','#4a4a52'],shoes:['clerkGalleryShoes','Shoes','#302f2d'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#b18c70']}};const front=d.z-d.d/2;avatarRig(d.x-.65,front+3.02,0,Math.PI,'idle',t*.35,outfits[d.id]||outfits.books);}}for(const [i,n] of streetNPCs.entries()){const cloth={jacket:['npc'+i,'Jacket',['#667b70','#7d695e','#556b79','#80745b'][i%4]],pants:['p'+i,'Pants','#4b5558'],shoes:['s'+i,'Shoes','#353b3d'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#a88770']};avatarRig(n.x,n.z,0,Math.atan2(n.fx||0,-(n.fz||1)),n.pause>0?'idle':'walk',t+n.phase,cloth);}}
 
 // Deliberate four-block district plan and sidewalk pedestrian simulation.
 const cityRoads={vertical:freshCity.roadsX,horizontal:freshCity.roadsZ,bounds:{l:-38,r:42,u:-29,d:42}};
@@ -938,7 +938,7 @@ function resetStreetNPCs(){
  }));
  streetNPCs=clearRoutes.map((route,i)=>{
   const offset=.55+(i%5)*.38;
-  return {x:route[0][0]+offset,z:route[0][1],fx:1,fz:0,route,i:1,pause:(i%4)*.16,speed:.72+(i%6)*.075,phase:i*1.713,destination:i%4,behavior:i%5===0?'browse':'walk_to_destination'};
+  return {x:route[0][0]+offset,z:route[0][1],fx:1,fz:0,route,i:1,pause:(i%4)*.16,speed:.72+(i%6)*.075,phase:i*1.713,destination:i%4,behavior:i%5===0?'browse':i%3===0?'shopper':'walk_to_destination'};
  });
 }
 function cityLifeTick(dt){
@@ -946,7 +946,7 @@ function cityLifeTick(dt){
  for(const n of streetNPCs){
   if(n.pause>0){n.pause=Math.max(0,n.pause-dt);n.fx=n.fz=0;continue;}
   const q=n.route[n.i],dx=q[0]-n.x,dz=q[1]-n.z,d=Math.hypot(dx,dz);
-  if(d<.32){n.i=(n.i+1)%n.route.length;n.destination=n.i;n.pause=n.behavior==='browse'?1.2+Math.abs(Math.sin(n.phase))*1.8:.12+Math.abs(Math.sin(n.phase))*.28;continue;}
+  if(d<.32){n.i=(n.i+1)%n.route.length;n.destination=n.i;n.pause=(n.behavior==='browse'?1.2:n.behavior==='shopper'?2.4:.12)+Math.abs(Math.sin(n.phase))*(n.behavior==='shopper'?2.2:n.behavior==='browse'?1.8:.28);continue;}
   const ux=dx/d,uz=dz/d,step=Math.min(d,n.speed*dt),X=n.x+ux*step,Z=n.z+uz*step;
   const crowded=streetNPCs.some(o=>o!==n&&Math.hypot(o.x-X,o.z-Z)<.78);
   if(!blocked(X,Z,.24)&&!crowded){n.x=X;n.z=Z;n.fx=ux;n.fz=uz;}
