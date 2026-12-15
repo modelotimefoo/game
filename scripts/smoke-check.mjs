@@ -41,4 +41,7 @@ assert.ok(js.includes("['Financial overview',cityFinancePanel]"), 'the finance d
 assert.ok(js.includes('Recent ledger'), 'the financial overview must show recent transactions');
 assert.ok(js.includes('avatarRig(d.x-.65,front+3.02,0,Math.PI'), 'each visitable storefront interior must be staffed by a visible clerk');
 assert.ok(js.includes("i%3===0?'shopper'"), 'street pedestrian routes must include shopper behavior');
+assert.ok(js.includes("avatarRig(d.x+1.18,front+3.22,0,Math.PI,'idle'"), 'store interiors must show customer footfall alongside clerks');
+assert.ok(js.includes('Briar Books neighborhood directory') && js.includes('Union Barber professional trim') && js.includes('Southline Gallery art commission'), 'local storefronts must offer paid services recorded in the economy ledger');
+assert.ok(js.includes("frontRep(2)") && js.includes("frontRep(3)"), 'local shop services must feed public-facing reputation progression');
 console.log('BLACKLEDGER source smoke checks passed.');
