@@ -64,3 +64,9 @@ assert.ok(js.includes('function launchLoyaltyCampaign('), 'owned fronts must off
 assert.ok(js.includes('L.rivalPressure[id]=clamp((L.rivalPressure[id]||0)+8,0,60)'), 'front renovations must attract competitive pressure');
 assert.ok(js.includes('(1-rivals*.004)'), 'rival pressure must reduce operating demand');
 assert.ok(js.includes('Rival pressure:'), 'front and operations panels must surface competitive pressure');
+
+assert.ok(js.includes("const rivalCompanies={print:'Northstar Press'"), 'owned business categories must have named rival companies');
+assert.ok(js.includes('function resolveRivalOffer(accept)'), 'rival offers must have accept and decline outcomes');
+assert.ok(js.includes('Fund counter-campaign · $250'), 'operations board must expose a paid rival response');
+assert.ok(js.includes('Rival promotion gains ground'), 'declining rival offers must increase pressure');
+assert.ok(js.includes("e.kind==='rival_offer'"), 'rival promotion events must resolve separately from generic events');
