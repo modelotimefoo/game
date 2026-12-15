@@ -51,3 +51,7 @@ assert.ok(js.includes('r.stash=Math.min(5000,r.stash+m.net-paid)'), 'positive op
 assert.ok(js.includes('Hire staff ·'), 'business safe management must support paid staffing expansion');
 assert.ok(js.includes('Manage operations'), 'the headquarters finance dashboard must expose live business margins and staffing');
 console.log('BLACKLEDGER source smoke checks passed.');
+
+assert.ok(js.includes('function businessMarketPulse('), 'business demand must respond to a rotating local market cycle');
+assert.ok(js.includes('Community event nearby') && js.includes('Competitor promotion'), 'market conditions must include positive and negative demand events');
+assert.ok(js.includes('m.pulse.label') && js.includes('changes in ${m.pulse.nextChange} min.'), 'business operations and finance views must explain current market conditions');
