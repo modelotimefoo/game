@@ -1,3 +1,4 @@
+import './city-plan-check.mjs';
 import { Script } from 'node:vm';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
