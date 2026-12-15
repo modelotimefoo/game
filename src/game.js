@@ -792,12 +792,18 @@ function paybackAlarmOff(){const el=$('paybackAlarm');if(el)el.hidden=true;}
 const incomeRates={print:8,cafe:10,studio:12,tower:18,laundry:9};
 function economyState(){const b=biz();return b.economy||(b.economy={});}
 function economyRec(id){const e=economyState(),r=e[id]||(e[id]={level:0,last:Math.floor(now()/60000),stash:0});r.level=clamp(Number(r.level)||0,0,4);r.staff=clamp(Number(r.staff)||0,0,3);r.stash=Math.max(0,Number(r.stash)||0);r.arrears=Math.max(0,Number(r.arrears)||0);r.grossSales=Math.max(0,Number(r.grossSales)||0);r.operatingCosts=Math.max(0,Number(r.operatingCosts)||0);return r;}
+function businessMarketPulse(l,minute=Math.floor(now()/60000)){
+ const cycle=Math.floor(minute/30),seed=[...l.id].reduce((n,c)=>n+c.charCodeAt(0),0),phase=(cycle+seed)%8;
+ const events=[['Steady neighborhood trade',1],['Lunch-hour footfall',1.16],['Local promotion buzz',1.12],['Quiet shopping period',.86],['Community event nearby',1.20],['Routine weekday trade',.96],['Competitor promotion',.82],['Evening walk-ins',1.08]];
+ const event=events[phase];
+ return {label:event[0],multiplier:event[1],nextChange:(cycle+1)*30-minute%30};
+}
 function businessEconomyMetrics(l,r){
- const L=living(),frontLevel=L.frontLevels[l.id]||1;
- const demand=clamp(.72+L.frontRep*.006+(frontLevel-1)*.09,.55,1.5)*(shopOpen()?1:.45);
+ const L=living(),frontLevel=L.frontLevels[l.id]||1,pulse=businessMarketPulse(l);
+ const demand=clamp((.72+L.frontRep*.006+(frontLevel-1)*.09)*pulse.multiplier,.55,1.5)*(shopOpen()?1:.45);
  const sales=incomeRates[l.id]*(r.level+1)*demand*(1+r.staff*.18);
  const wages=r.staff*1.8,upkeep=1.25+r.level*.45+(frontLevel-1)*.35,costs=wages+upkeep;
- return {demand,sales,wages,upkeep,costs,net:sales-costs,open:shopOpen(),frontLevel};
+ return {demand,sales,wages,upkeep,costs,net:sales-costs,open:shopOpen(),frontLevel,pulse};
 }
 function economyTick(){
  const minute=Math.floor(now()/60000);
@@ -820,7 +826,7 @@ function businessSafePanel(id){
  const r=economyRec(id),m=businessEconomyMetrics(l,r),upgradeCost=650*(r.level+1),hireCost=300*(r.staff+1);
  const staffAction=r.staff<3?`Hire staff · ${dollars(hireCost)}`:'Staffing at capacity';
  panel('BRIAR DISTRICT / '+l.name.toUpperCase(),'Business Operations',
- `<p><b>Customer demand:</b> ${Math.round(m.demand*100)}% · ${m.open?'Open now':'After-hours reduced trade'} · Front level ${m.frontLevel}/5</p><div class="briefmeta"><strong>${dollars(r.stash)} profit stored</strong><span>${dollars(m.net)}/MIN NET · LEVEL ${r.level+1}</span></div><p><b>Sales:</b> ${dollars(m.sales)}/min · <b>Operating costs:</b> ${dollars(m.costs)}/min (${dollars(m.wages)} wages + ${dollars(m.upkeep)} upkeep).</p><p><b>Staff:</b> ${r.staff}/3 · <b>Operating arrears:</b> ${dollars(r.arrears)}.</p><p>Lifetime sales ${dollars(r.grossSales)} · operating costs ${dollars(r.operatingCosts)}. Positive operating cash flow clears arrears before it is added to the safe. Capacity: $5,000.</p>`,
+ `<p><b>Customer demand:</b> ${Math.round(m.demand*100)}% · ${m.open?'Open now':'After-hours reduced trade'} · Front level ${m.frontLevel}/5</p><p><b>Market pulse:</b> ${m.pulse.label} · changes in ${m.pulse.nextChange} min.</p><div class="briefmeta"><strong>${dollars(r.stash)} profit stored</strong><span>${dollars(m.net)}/MIN NET · LEVEL ${r.level+1}</span></div><p><b>Sales:</b> ${dollars(m.sales)}/min · <b>Operating costs:</b> ${dollars(m.costs)}/min (${dollars(m.wages)} wages + ${dollars(m.upkeep)} upkeep).</p><p><b>Staff:</b> ${r.staff}/3 · <b>Operating arrears:</b> ${dollars(r.arrears)}.</p><p>Lifetime sales ${dollars(r.grossSales)} · operating costs ${dollars(r.operatingCosts)}. Positive operating cash flow clears arrears before it is added to the safe. Capacity: $5,000.</p>`,
  [[`Collect ${dollars(r.stash)} profit`,()=>{if(r.stash>0){cash(r.stash,l.name+' safe profit');r.stash=0;save();}businessSafePanel(id);}],
  [staffAction,()=>{if(r.staff>=3)return notice('This business has its full staff complement.');if(profile.bank<hireCost)return notice('Not enough cash to hire staff.');cash(-hireCost,l.name+' staff hiring');r.staff++;save();businessSafePanel(id);}],
  [`Upgrade income · ${dollars(upgradeCost)}`,()=>{if(profile.bank<upgradeCost)return notice('Not enough cash to upgrade income.');if(r.level>=4)return notice('Income level is already maxed.');cash(-upgradeCost,l.name+' income upgrade');r.level++;save();officeBuild();businessSafePanel(id);}],
@@ -1044,7 +1050,7 @@ function cityMap(){const c=cityState(),pin=(a,b)=>[a*5+150,b*4.4+140], rect=(a,b
 function cityFinancePanel(){
  const b=businessUpgrade(),L=living(),owned=cityLots.filter(l=>cityState().lots[l.id]),active=businessMissionState().active;
  economyTick();const propertyReady=cityRent(),safeReady=owned.reduce((n,l)=>n+economyRec(l.id).stash,0),revenue=b.totals.revenue||0,expenses=b.totals.expenses||0;
- const rows=owned.map(l=>{const r=economyRec(l.id),m=businessEconomyMetrics(l,r);return '<article class="city-row"><b>'+l.name+'</b><small>'+dollars(m.sales)+'/min sales · '+dollars(m.costs)+'/min costs · '+dollars(m.net)+'/min net · '+r.staff+'/3 staff · '+dollars(r.stash)+' profit stored'+(r.arrears?' · '+dollars(r.arrears)+' arrears':'')+'</small><button data-finance-safe="'+l.id+'">Manage operations</button></article>';}).join('')||'<p>No owned businesses yet. Acquire a property to establish your first public-facing operation.</p>';
+ const rows=owned.map(l=>{const r=economyRec(l.id),m=businessEconomyMetrics(l,r);return '<article class="city-row"><b>'+l.name+'</b><small>'+dollars(m.sales)+'/min sales · '+dollars(m.costs)+'/min costs · '+dollars(m.net)+'/min net · '+r.staff+'/3 staff · '+dollars(r.stash)+' profit stored · '+m.pulse.label+(r.arrears?' · '+dollars(r.arrears)+' arrears':'')+'</small><button data-finance-safe="'+l.id+'">Manage operations</button></article>';}).join('')||'<p>No owned businesses yet. Acquire a property to establish your first public-facing operation.</p>';
  const recent=(b.ledger||[]).slice(0,6).map(q=>'<article class="city-row"><b>'+q.label+'</b><small class="'+(q.delta>=0?'positive':'negative')+'">'+(q.delta>=0?'+':'−')+dollars(Math.abs(q.delta))+'</small></article>').join('');
  panel('CORSONES CONSULTING / FINANCE','Financial overview',
  '<div class="briefmeta"><strong>'+dollars(profile.bank)+'</strong><span>AVAILABLE CASH</span></div>'+
