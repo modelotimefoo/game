@@ -36,4 +36,7 @@ assert.ok(js.includes('Third-person camera sits behind the operative'), 'third-p
 assert.ok(js.includes("$('cross').hidden=mode!=='play'||avatarMode===2;"), 'third-person aiming reticle must remain visible');
 assert.ok(js.includes('cycle third-/first-person camera'), 'camera switching must be documented in the controls');
 
+assert.ok(js.includes('function cityFinancePanel()'), 'the headquarters must provide a consolidated financial overview');
+assert.ok(js.includes("['Financial overview',cityFinancePanel]"), 'the finance dashboard must be reachable from headquarters navigation');
+assert.ok(js.includes('Recent ledger'), 'the financial overview must show recent transactions');
 console.log('BLACKLEDGER source smoke checks passed.');
