@@ -50,7 +50,6 @@ assert.ok(js.includes('r.arrears+=-m.net'), 'unprofitable operating periods must
 assert.ok(js.includes('r.stash=Math.min(5000,r.stash+m.net-paid)'), 'positive operating cash flow must repay arrears before becoming collectable profit');
 assert.ok(js.includes('Hire staff ·'), 'business safe management must support paid staffing expansion');
 assert.ok(js.includes('Manage operations'), 'the headquarters finance dashboard must expose live business margins and staffing');
-console.log('BLACKLEDGER source smoke checks passed.');
 
 assert.ok(js.includes('function businessMarketPulse('), 'business demand must respond to a rotating local market cycle');
 assert.ok(js.includes('Community event nearby') && js.includes('Competitor promotion'), 'market conditions must include positive and negative demand events');
@@ -66,7 +65,8 @@ assert.ok(js.includes('(1-rivals*.004)'), 'rival pressure must reduce operating 
 assert.ok(js.includes('Rival pressure:'), 'front and operations panels must surface competitive pressure');
 
 assert.ok(js.includes("const rivalCompanies={print:'Northstar Press'"), 'owned business categories must have named rival companies');
-assert.ok(js.includes('function resolveRivalOffer(accept)'), 'rival offers must have accept and decline outcomes');
+assert.ok(js.includes("resolveRivalOffer('pay')") && js.includes("resolveRivalOffer('ignore')"), 'rival offers must have accept and decline outcomes');
 assert.ok(js.includes('Fund counter-campaign · $250'), 'operations board must expose a paid rival response');
 assert.ok(js.includes('Rival promotion gains ground'), 'declining rival offers must increase pressure');
 assert.ok(js.includes("e.kind==='rival_offer'"), 'rival promotion events must resolve separately from generic events');
+console.log('BLACKLEDGER source smoke checks passed.');

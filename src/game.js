@@ -54,7 +54,7 @@ const opsData=[
 ['Whiteout Protocol','Station Nine','Svalbard, Norway','defuse','Enter the station to start a 95-second clock. Isolate both overheating coolant banks before the timer runs out.','#a5b6c5','#798c9a',[.65,.83,1.1],10,[[7,2,7,12,4,8,9],[13,4,13,14,6,10,11],[2,6,6,6,4],[14,9,18,9,15],[8,12,12,12,10]],[[4,3,'Heat exchanger','ice'],[16,6,'Cryo lab','ice'],[10,9,'Snow corridor','ice'],[16,13,'Backup plant','crane']],[],[[4,3,'Isolate coolant A'],[17,13,'Isolate coolant B']],['Airlock','Snowcat ramp','Maintenance lock']],
 ['Sour Grapes','Vila Fantasma','Douro Valley, Portugal','hunt','Eliminate the three armed rival vintners. Circle through the vines or cut through the barrel cellar.', '#aa8b67','#695d49',[.99,.73,.46],10,[[3,4,8,4,6],[12,4,17,4,14],[3,8,8,8,6],[12,8,17,8,14],[3,12,8,12,6],[12,12,17,12,14]],[[10,5,'Long cellar aisle','wine'],[5,10,'West vines','vine'],[15,10,'East vines','vine'],[10,2,'Press room','wine']],[[5,6],[15,6],[10,3]],[],['Tasting gate','West vines','Press court']],
 ['One Last Ride','Luna Refund Park','Quebec, Canada','escape','Flip the midway override, then escape through the south Turnstile before it locks. The other doors are entry only.','#925f89','#4b4d6c',[.94,.58,1.04],10,[[3,4,3,12,8,9],[17,4,17,12,7,8],[6,5,14,5,8,12],[6,11,14,11,7,10,13],[7,6,7,10,8],[13,6,13,10,8]],[[10,8,'Carousel island','carousel'],[5,6,'Prize lane','arcade'],[15,10,'Bumper cars','arcade'],[10,14,'Exit midway','neon']],[],[[10,8,'Flip midway override']],['Turnstile','Prize loading gate','Ride maintenance']],
-['The Quiet Ledger','Sundial Capital Annex','Dubai, UAE','sequence','Enter the annex without raising the alarm. Copy the corporate ledger and boardroom access key in either order, then upload the evidence package and extract.','#92745d','#65665c',[.93,.67,.44],10,[[4,6,7,6,6],[13,6,16,6,14],[4,10,7,10,5],[13,10,16,10,15],[7,3,13,3,9,10,11],[7,13,13,13,9,10,11]],[[10,8,'Executive atrium','dish'],[4,5,'Records archive','crane'],[16,11,'Boardroom access','crane'],[10,2,'Operations floor','neon']],[],[[4,5,'Copy corporate ledger'],[16,11,'Clone boardroom access key'],[10,8,'Upload evidence package']],['Survey road','Relay trench','Service apron']],
+['The Quiet Ledger','Sundial Capital Annex','Dubai, UAE','sequence','Enter the annex without raising the alarm. Copy the corporate ledger and boardroom access key in either order, then upload the evidence package and extract. The ledger funds one free counter-campaign at the office computer.','#92745d','#65665c',[.93,.67,.44],10,[[4,6,7,6,6],[13,6,16,6,14],[4,10,7,10,5],[13,10,16,10,15],[7,3,13,3,9,10,11],[7,13,13,13,9,10,11]],[[10,8,'Executive atrium','dish'],[4,5,'Records archive','crane'],[16,11,'Boardroom access','crane'],[10,2,'Operations floor','neon']],[],[[4,5,'Copy corporate ledger'],[16,11,'Clone boardroom access key'],[10,8,'Upload evidence package']],['Survey road','Relay trench','Service apron']],
 ['Crash the Auction','Masquerade Exchange','Venice, Italy','intercept','Eliminate the courier before they get to the service gate, then extract. The chase starts when you enter or trip the site alert.','#a57564','#755e72',[.99,.69,.82],9,[[3,5,8,5,5,6],[12,5,17,5,14,15],[3,11,8,11,5,6],[12,11,17,11,14,15],[7,7,7,9,8],[13,7,13,9,8]],[[10,8,'Auction ballroom','palazzo'],[5,8,'Mask gallery','palazzo'],[15,8,'Canal arcade','canal'],[17,3,'Courier dock','canal']],[[6,8]],[],['Grand stairs','Mask arcade','Canal service gate']],
 ['Hostile Takeover','The Lunar Annex','Fictional Moon base','finale','Eliminate the two rival directors, then hold the reactor shutdown zone. Extract by any airlock.','#74869e','#455971',[.61,.75,1.12],10,[[5,5,8,5,7],[12,5,15,5,13],[5,11,8,11,7],[12,11,15,11,13],[5,6,5,10,8],[15,6,15,10,8],[8,3,12,3,10],[8,13,12,13,10]],[[10,8,'Gravity reactor','reactor'],[3,8,'West airlock ring','lunar'],[17,8,'East airlock ring','lunar'],[10,2,'Command bridge','lunar']],[[3,4],[17,12]],[[10,8,'Begin reactor shutdown']],['Crew airlock','Cargo airlock','Emergency airlock']]
 ];
@@ -997,7 +997,14 @@ function districtMiniMap(){const c=$('districtMini'),ctx=c?.getContext('2d');if(
 
 const frontProfiles={print:{cover:'Commercial printing',shadow:'Off-books document jobs'},cafe:{cover:'Cafe and catering',shadow:'Private after-hours exchanges'},studio:{cover:'Photography studio',shadow:'High-risk private commissions'},tower:{cover:'Property management',shadow:'Secure meeting and storage network'}};
 const recurringPeople=[['Mara','Printworks employee'],['Cal','Cafe employee'],['June','Studio employee'],['Theo','Property caretaker'],['Rin','Courier'],['Nico','Local resident'],['Sol','Shop employee'],['Ari','Night customer'],['Pax','Delivery driver'],['Bea','Resident']];
-function living(){const b=biz();return b.living??=( {minute:8*60,day:1,heat:0,frontRep:1,event:null,eventUntil:0,lastEvent:-99,trophies:{},frontLevels:{print:1,cafe:1,studio:1,tower:1},rivalPressure:{}});}
+function living(){const b=biz();const L=b.living??=( {minute:8*60,day:1,heat:0,frontRep:1,event:null,intel:0,trophies:{},frontLevels:{print:1,cafe:1,studio:1,tower:1},rivalPressure:{}});
+ L.rivalPressure??={};
+ // Earlier saves used the session timer, which resets on page load.
+ if(L.event && !Number.isFinite(L.deadline))L.deadline=cityMinute(L)+150;
+ L.intel??=0;
+ return L;
+}
+function cityMinute(L){return L.day*1440+L.minute;}
 function clockText(){const L=living(),h=Math.floor(L.minute/60)%24,m=Math.floor(L.minute%60);return 'DAY '+L.day+' · '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');}
 function shopOpen(){const h=(living().minute/60)%24;return h>=7&&h<22;}
 function heat(delta,why=''){const L=living();L.heat=clamp(L.heat+delta,0,100);if(why)notice(why+' · HEAT '+Math.round(L.heat));save();}
@@ -1007,12 +1014,82 @@ function launchLoyaltyCampaign(id){const L=living(),cost=450;if(!cityLots.some(l
 function frontPanel(id){const l=cityLots.find(q=>q.id===id),L=living(),lvl=L.frontLevels[id]||1,p=frontProfiles[id];panel('BUSINESS FRONT / '+l.name,l.name,`<p><b>Public operation:</b> ${p.cover}</p><p><b>Private operation:</b> ${p.shadow}</p><p>Front level <b>${lvl}/5</b> · Local reputation <b>${Math.round(L.frontRep)}</b> · Heat <b>${Math.round(L.heat)}</b></p><p><b>Local competitor:</b> ${rivalName(id)} · <b>Rival pressure:</b> ${Math.round(L.rivalPressure[id]||0)}/60 · each point trims customer demand by 0.4%. Renovations attract competitors as your operation grows.</p><p>Higher front levels improve the visible legitimate operation and passive earnings while keeping this a small network rather than city ownership.</p>`,[[lvl<5?'Renovate front · '+dollars(900*lvl):'Front fully upgraded',()=>upgradeFront(id)],['Run customer-retention campaign · $450',()=>launchLoyaltyCampaign(id)],['Business safe',()=>businessSafePanel(id)],['Back',()=>play()]]);}
 const rivalCompanies={print:'Northstar Press',cafe:'Copper Kettle Group',studio:'Verdant Wellness',tower:'Meridian Leisure'};
 function rivalName(id){return rivalCompanies[id]||'District Holdings';}
-function rivalOffer(){const L=living(),owned=cityLots.filter(q=>cityState().lots[q.id]);if(!owned.length)return null;const lot=owned[(L.day+Math.floor(L.minute/120))%owned.length],rival=rivalName(lot.id);return {kind:'rival_offer',name:rival+' promotion',copy:rival+' is offering discounts near '+lot.name+'. Fund a customer-response campaign to blunt the impact.',target:lot.id,rival,cost:250,pressure:12};}
-function resolveRivalOffer(accept){const L=living(),e=L.event;if(!e||e.kind!=='rival_offer')return;if(accept){if(profile.bank<e.cost)return notice('Not enough cash to counter the rival promotion.');cash(-e.cost,'Counter-campaign against '+e.rival);L.rivalPressure[e.target]=clamp((L.rivalPressure[e.target]||0)-e.pressure,0,60);frontRep(1);fitToast('Counter-campaign launched',e.target+' is holding its customers.');}else{L.rivalPressure[e.target]=clamp((L.rivalPressure[e.target]||0)+6,0,60);fitToast('Rival promotion gains ground',e.rival+' increased pressure at '+e.target+'.');}L.event=null;save();operationsBoard();}
-function livingEvent(){const L=living();if(L.event&&t<L.eventUntil)return;const rival=rivalOffer(),pool=[['Rush client','A legitimate rush order is available.',240,2],['Private commission','A discreet fictional client has a time-sensitive job.',520,8],['Equipment fault','A front needs repairs before the next payout.',-180,0],['Neighborhood festival','Foot traffic is raising legitimate sales.',310,-2],['Unwanted attention','Someone has been asking questions around the block.',0,10]];const e=pool[(L.day+Math.floor(L.minute/90))%pool.length];L.event=(rival&&(L.day+Math.floor(L.minute/120))%3===0)?rival:{name:e[0],copy:e[1],value:e[2],heat:e[3]};L.eventUntil=t+150;fitToast(L.event.name,L.event.copy);save();}
-function resolveLivingEvent(){const L=living(),e=L.event;if(!e)return;if(e.kind==='rival_offer')return resolveRivalOffer(false);if(e.value){cash(e.value,e.name);frontRep(e.value>0?1:-1);}if(e.heat)heat(e.heat,e.name);L.event=null;save();}
-function livingTick(dt){const L=living();L.minute+=dt*1.15;if(L.minute>=1440){L.minute-=1440;L.day++;L.heat=Math.max(0,L.heat-7);}if(L.heat>0)L.heat=Math.max(0,L.heat-dt*.008);if(!L.event&&t-L.lastEvent>105){L.lastEvent=t;livingEvent();}if(L.event&&t>=L.eventUntil)L.event=null;}
-function operationsBoard(){const L=living(),owned=cityLots.filter(q=>cityState().lots[q.id]);panel('CORSONES CONSULTING / OPERATIONS','Front network',`<p class="chips">${clockText()} · REPUTATION ${Math.round(L.frontRep)} · HEAT ${Math.round(L.heat)}</p><p>The public businesses generate ordinary foot traffic and income. Private jobs increase rewards but can increase heat.</p><p><b>Known competitors:</b> ${[...new Set(owned.map(q=>rivalName(q.id)))].join(' · ')||'No active rivals'}</p>${L.event?`<article class="city-row"><b>${L.event.name}</b><small>${L.event.copy}</small></article>`:''}<div class="shop-grid">${owned.map(q=>`<section><h2>${q.name}</h2><p>${frontProfiles[q.id].cover}</p><small class="stocktag">FRONT LEVEL ${L.frontLevels[q.id]||1}/5</small><button data-front="${q.id}">Manage</button></section>`).join('')}</div>`,[...(L.event?.kind==='rival_offer'?[['Fund counter-campaign · $250',()=>resolveRivalOffer(true)],['Ignore rival promotion',()=>resolveRivalOffer(false)]]:L.event?[['Handle current event',resolveLivingEvent]]:[]),['Back to office',()=>play()]]);document.querySelectorAll('[data-front]').forEach(e=>e.onclick=()=>frontPanel(e.dataset.front));}
+function rivalOffer(){const L=living(),owned=cityLots.filter(q=>cityState().lots[q.id]);if(!owned.length)return null;const lot=owned[Math.floor(cityMinute(L)/360)%owned.length],rival=rivalName(lot.id);return {kind:'rival_offer',name:rival+' promotion',copy:rival+' is offering discounts near '+lot.name+'. Fund a customer-response campaign to blunt the impact.',target:lot.id,rival,cost:250,pressure:12};}
+function resolveRivalOffer(response){
+ const useIntel=response==='intel',accept=useIntel||response==='pay';
+ const L=living(),e=L.event;
+ if(!e||e.kind!=='rival_offer')return;
+ const lot=cityLots.find(q=>q.id===e.target);
+ if(useIntel&&!L.intel)return;
+ if(response==='pay'&&profile.bank<e.cost)return fitToast('Insufficient cash','You need '+dollars(e.cost)+' to counter this promotion.');
+ L.event=null;
+ L.deadline=cityMinute(L);
+ L.rivalPressure[e.target]=clamp((L.rivalPressure[e.target]||0)+(accept?-e.pressure:6),0,60);
+ if(accept){
+  if(useIntel)L.intel--;
+  else cash(-e.cost,'Counter-campaign against '+e.rival);
+  frontRep(1);
+  fitToast('Counter-campaign launched',lot.name+' is holding its customers.');
+ }else fitToast('Rival promotion gains ground',e.rival+' increased pressure at '+lot.name+'.');
+ save();
+ if(response!=='expire')operationsBoard();
+}
+function livingEvent(){
+ const L=living();
+ if(L.event)return;
+ const rival=rivalOffer(),pool=[['Rush client','A legitimate rush order is available.',240,2],['Private commission','A discreet fictional client has a time-sensitive job.',520,8],['Equipment fault','A front needs repairs before the next payout.',-180,0],['Neighborhood festival','Foot traffic is raising legitimate sales.',310,-2],['Unwanted attention','Someone has been asking questions around the block.',0,10]];const e=pool[(L.day+Math.floor(L.minute/90))%pool.length];L.event=(rival&&(L.day+Math.floor(L.minute/120))%3===0)?rival:{name:e[0],copy:e[1],value:e[2],heat:e[3]};
+ L.deadline=cityMinute(L)+150;
+ fitToast(L.event.name,L.event.copy+' Office PC → Operations.');
+ save();
+}
+function resolveLivingEvent(){
+ const L=living(),e=L.event;
+ if(!e||e.kind==='rival_offer')return;
+ L.event=null;
+ L.deadline=cityMinute(L);
+ if(e.value){cash(e.value,e.name);frontRep(e.value>0?1:-1);}
+ if(e.heat)heat(e.heat,e.name);
+ save();
+ operationsBoard();
+}
+function livingTick(dt){
+ const L=living();
+ L.minute+=dt*1.15;
+ if(L.minute>=1440){L.minute-=1440;L.day++;L.heat=Math.max(0,L.heat-7);}
+ if(L.heat>0)L.heat=Math.max(0,L.heat-dt*.008);
+ const minute=cityMinute(L);
+ if(L.event&&minute>=L.deadline){
+  if(L.event.kind==='rival_offer')resolveRivalOffer('expire');
+  else {L.event=null;save();}
+ }else if(!L.event&&(!Number.isFinite(L.deadline)||minute>=L.deadline+105))livingEvent();
+}
+function operationsBoard(){
+ const L=living(),owned=cityLots.filter(q=>frontProfiles[q.id]&&cityState().lots[q.id]),e=L.event;
+ const actions=[];
+ let eventCard='<p>No pending events.</p>';
+ if(e){
+  let terms;
+  if(e.kind==='rival_offer'){
+   const pressure=L.rivalPressure[e.target]||0;
+   terms='Pressure '+pressure+'/60 · Counter → '+Math.max(0,pressure-e.pressure)+' and +1 rep · Ignore or expire → '+Math.min(60,pressure+6);
+   if(L.intel)actions.push(['Use Sundial intel · Free',()=>resolveRivalOffer('intel')]);
+   if(profile.bank>=e.cost)actions.push(['Fund counter-campaign · $250',()=>resolveRivalOffer('pay')]);
+   else terms+=' · Need '+dollars(e.cost)+' for a paid campaign';
+   actions.push(['Ignore rival promotion',()=>resolveRivalOffer('ignore')]);
+  }else{
+   terms=(e.value<0?'Cost ':'Income ')+dollars(Math.abs(e.value))+' · Heat '+(e.heat>0?'+':'')+e.heat;
+   actions.push(['Handle current event',resolveLivingEvent]);
+  }
+  eventCard=`<article class="city-row"><b>${e.name} · ${Math.max(0,Math.ceil(L.deadline-cityMinute(L)))} game min left</b><small>${e.copy}</small><small>${terms}</small></article>`;
+ }
+ actions.push(['Financial overview',cityFinancePanel],['Back to office',()=>play()]);
+ panel('OFFICE / OPERATIONS','Operations',`
+  <p class="chips">${clockText()} · ${dollars(profile.bank)} · REP ${Math.round(L.frontRep)} · HEAT ${Math.round(L.heat)}</p>
+  ${eventCard}
+  <p><b>Sundial intel · ${L.intel||0}</b> · Each extraction from The Quiet Ledger earns one free counter-campaign.</p>
+  <div class="shop-grid">${owned.map(q=>`<section><h2>${q.name}</h2><p>${rivalName(q.id)} · Pressure ${L.rivalPressure[q.id]||0}/60</p><button data-front="${q.id}">Manage</button></section>`).join('')||'<p>No storefronts acquired yet.</p>'}</div>`,actions);
+ document.querySelectorAll('[data-front]').forEach(el=>el.onclick=()=>frontPanel(el.dataset.front));
+}
 function trophyOfficeMesh(){const L=living();if(biz().jobs>=1)atlasFrame('FIRST CONTRACT',3.62,2.30,-5.29,1.55);if(biz().jobs>=5)atlasFrame('FIVE JOBS',2.00,2.30,-5.29,1.25);if(cityLots.some(q=>cityState().lots[q.id]))atlasFrame('FIRST FRONT',-3.42,2.30,-5.29,1.45);if(profile.raidDone>=3)box(4.25,1.18,3.92,.34,.63,.34,gold,6);}
 function namedNpcMesh(){for(let i=0;i<streetNPCs.length;i++){const n=streetNPCs[i];n.person??=recurringPeople[i%recurringPeople.length];}}
 
@@ -1020,8 +1097,7 @@ const enterpriseSet=new Set(['print','studio','tower']);
 const enterpriseInfo={print:{name:'Briar Jewelers',sign:'BRIAR JEWELERS',cover:'Jewelry repair and resale',private:'fictional jewelry-score and stolen-goods storylines',missions:[['Display Case Job',260,1],['Private Collection',440,2],['Midnight Showcase',680,3],['Collector Exchange',940,4],['Vault Night',1300,5],['High Society Score',1750,6]]},studio:{name:'Juniper Apothecary',sign:'JUNIPER',cover:'Health and wellness storefront',private:'fictional contraband-trade storylines',missions:[['Backroom Pickup',300,1],['Missing Parcel',500,2],['Quiet Delivery',760,3],['Night Inventory',1040,4],['Private Client',1420,5],['Closed-Door Exchange',1900,6]]},tower:{name:'Foundry Social Club',sign:'SOCIAL CLUB',cover:'Members club and gaming lounge',private:'casino management and high-stakes storylines',missions:[['Opening Night',340,1],['VIP Table',560,2],['Problem Guest',820,3],['Tournament Night',1120,4],['High Roller',1500,5],['House Special',2050,6]]}};
 function enterpriseApply(){for(const l of cityLots){const q=enterpriseInfo[l.id];if(q){l.name=q.name;l.sign=q.sign;businessMissions[l.id]=q.missions;const f=frontProfiles[l.id];f.cover=q.cover;f.shadow=q.private;}}}
 function autoExtractTick(){if(hub||raid||survival||!approach||task!==taskList.length||!activeJob&&!biz().inFlight)return false;const e=objectives.find(o=>o.kind==='exit'&&available(o));if(!e||Math.hypot(e.x-x,e.z-z)>1.22)return false;const job=activeJob||biz().inFlight;if(job)job.extractedVia='Walked out';finish(true);return true;}
-function quickOfficePC(){panel('OFFICE PC','Office computer','<p>Your desk is for records and business oversight. Equipment, construction, vehicles, weapons, and individual enterprises are handled at their physical locations.</p>',[['Operations',compactOperations],['Records',records],['Close',()=>play()]]);}
-function compactOperations(){const L=living(),owned=cityLots.filter(q=>enterpriseSet.has(q.id)&&cityState().lots[q.id]);panel('OFFICE / OPERATIONS','Operations',`<p class="chips">${clockText()} · REP ${Math.round(L.frontRep)} · HEAT ${Math.round(L.heat)}</p><p>Use each business location for upgrades, inventory, and its missions. This screen is only the overview.</p>${owned.map(q=>`<article class="city-row"><b>${q.name}</b><small>${enterpriseInfo[q.id].cover} · LV ${L.frontLevels[q.id]||1}/5</small></article>`).join('')||'<p>No enterprises acquired yet.</p>'}`,[[...(L.event?[['Current event',resolveLivingEvent]]:[])][0]||['Refresh status',()=>compactOperations()],['Close',()=>play()]]);}
+function quickOfficePC(){panel('OFFICE PC','Office computer','<p>Your desk is for records and business oversight. Equipment, construction, vehicles, weapons, and individual enterprises are handled at their physical locations.</p>',[['Operations',operationsBoard],['Records',records],['Close',()=>play()]]);}
 
 let walkInSeller=null;
 function requestWalkInGoods(){if(walkInSeller)return notice('A seller is already approaching.');walkInSeller={x:-18,z:-9,tx:cityLots.find(q=>q.id==='print').x,tz:cityLots.find(q=>q.id==='print').z+cityLots.find(q=>q.id==='print').d/2+.9,phase:0,ready:false};fitToast('Walk-in seller','A citizen is on the way to Briar Jewelers. Meet them at the storefront.');play();}
@@ -1141,7 +1217,10 @@ function officeDesk(){if(biz().paper)return signContract();if(dueRaid())return r
 function officeAim(){const f=base()[2];let best=null,high=0;for(const o of [...officeStations(),...(!survival?[atlasArchivePoint,atlasLightsPoint,...cityPoints()]:[])]){const a=o.x-x,b=o.z-z,d=(o.y??(o.kind==='stairs'||o.kind==='delivery'?.21:1.06))-height,r=Math.hypot(a,b,d),q=(a*f[0]+d*f[1]+b*f[2])/Math.max(.001,r);if(r<2.72&&(o.kind==='door'||o.kind==='cityRear'||ray(x,z,o.x,o.z,height,height+d))&&q>Math.max(o.kind==='delivery'||o.kind==='stairs'?.57:.73,best?high:.0)){best=o;high=q;}}return best;}
 function pause(err=''){if(survival){panel('SECRET ARCADE PAUSED','Gnome of the Dead','<p>Unlimited reserve ammo. Press R to reload.</p>',[['Resume wave',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),["End round and reset office",()=>endSurvival(false)]]);return;}if(devRun){panel('OPERATION PAUSED','Developer test run','<p>Career bank, items and progress are unchanged.</p>',[['Resume test',()=>play()],['Select another map',devMenu],['Return to main menu',main]]);return;}if(!session)return main();if(raid){panel('PAYBACK PAUSED','Defend the office','<p>Your safe is protected. Leaving a live raid counts as a loss.</p>',[['Resume defense',()=>play()],['Retreat from office',()=>raidEnd(false)]]);return;}if(hub){panel('SAFEHOUSE PAUSED','Corsones Consulting','<p>'+err+'</p>'+settings(),[['Resume office',()=>play()],['Main menu',main]]);bindSettings();return;}panel('OPERATION PAUSED',M.name,'<p>'+err+'</p>'+controls+settings(),[['Resume',()=>play()],['Abandon contract',()=>{mode='play';finish(false); }]]);bindSettings();}
 
-function finish(win){if(devRun)return devResult(win);if(mode!=='play'&&mode!=='menu')return;if(raid)return raidEnd(win);const b=businessUpgrade(),job=activeJob||b.inFlight;if(!job)return;activeJob=null;b.inFlight=null;const reward=win?job.price+(bonus?175:0)+(alerts===0?125:0):0;if(win){fitLootAward();b.returnCycle=(b.returnCycle??b.fieldClears??0)+1;b.siteClears??={};b.siteClears[mi]=true;b.fieldClears++;b.rep=clamp(b.rep+1,0,12);if(b.fieldClears%2===0){b.escrow={...job,amount:reward};save();panel('AFTER ACTION / CONTRACT','Payback inbound','<p>'+dollars(reward)+' is on hold. Return to the office and protect the payout.</p>',[['Return to Briar Street',enterOffice]],'end');return;}b.jobs++;}recordJob(job,reward,win?'Extracted':'Failed');if(reward)cash(reward,'Contract: '+job.title);else save();sfx(win?'win':'loss');panel('AFTER ACTION / CONTRACT',win?'Job complete':'Job failed','<p>'+job.title+' · '+job.name+'</p>'+(win&&job.extractedVia?'<p>Extraction: '+job.extractedVia+'</p>':'')+'<p>Payout: <b>'+dollars(reward)+'</b> · Bank: '+dollars(profile.bank)+'</p>',[['Return to office',enterOffice]],'end');}
+function finish(win){if(devRun)return devResult(win);if(mode!=='play'&&mode!=='menu')return;if(raid)return raidEnd(win);const b=businessUpgrade(),job=activeJob||b.inFlight;if(!job)return;activeJob=null;b.inFlight=null;const reward=win?job.price+(bonus?175:0)+(alerts===0?125:0):0;const intel=win&&missions[job.mission]?.name==='The Quiet Ledger';
+const intelReport=intel?'<p><b>Sundial intel secured</b> · Use it in Office computer → Operations to counter one rival promotion for free.</p>':'';
+if(intel){const L=living();L.intel++;}
+if(win){fitLootAward();b.returnCycle=(b.returnCycle??b.fieldClears??0)+1;b.siteClears??={};b.siteClears[mi]=true;b.fieldClears++;b.rep=clamp(b.rep+1,0,12);if(b.fieldClears%2===0){b.escrow={...job,amount:reward};save();panel('AFTER ACTION / CONTRACT','Payback inbound','<p>'+dollars(reward)+' is on hold. Return to the office and protect the payout.</p>'+intelReport,[['Return to Briar Street',enterOffice]],'end');return;}b.jobs++;}recordJob(job,reward,win?'Extracted':'Failed');if(reward)cash(reward,'Contract: '+job.title);else save();sfx(win?'win':'loss');panel('AFTER ACTION / CONTRACT',win?'Job complete':'Job failed','<p>'+job.title+' · '+job.name+'</p>'+(win&&job.extractedVia?'<p>Extraction: '+job.extractedVia+'</p>':'')+'<p>Payout: <b>'+dollars(reward)+'</b> · Bank: '+dollars(profile.bank)+'</p>'+intelReport,[['Return to office',enterOffice]],'end');}
 function blocked(a,b,r=.23){return sol.some(o=>a>o.l-r&&a<o.r+r&&b>o.f-r&&b<o.k+r);}
 function ray(a,b,c,d,h1=1.23,h2=h1){const l=Math.hypot(c-a,d-b);for(let s=.09;s<l-.13;s+=.15){const f=s/l,X=a+(c-a)*f,Z=b+(d-b)*f,Y=h1+(h2-h1)*f;if(sol.some(o=>X>o.l&&X<o.r&&Z>o.f&&Z<o.k&&Y>o.v&&Y<o.t))return false;}return true;}
 function pathfind(a,b,c,d){const [u,v]=tile(a,b),[h,k]=tile(c,d);let path=[],start=idx(u,v),end=idx(h,k);if(u<0||u>=cols||v<0||v>=rows||h<0||h>=cols||k<0||k>=rows)return path;const prev=new Int16Array(cols*rows).fill(-1),q=[start];prev[start]=start;let best=start,delta=999;for(let i=0;i<q.length;i++){const j=q[i],U=j%cols,W=Math.floor(j/cols),D=Math.abs(U-h)+Math.abs(W-k);if(D<delta){best=j;delta=D;}if(j===end)break;for(const [A,B] of [[U-1,W],[U+1,W],[U,W-1],[U,W+1]]){const K=idx(A,B);if(ord(A,B)==='#'||prev[K]!==-1||blocked(...world(A,B),.22))continue;prev[K]=j;q.push(K);}}for(let j=best;j!==start;j=prev[j])path.unshift(world(j%cols,Math.floor(j/cols)));return path;}
