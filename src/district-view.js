@@ -12,7 +12,7 @@ function districtLight(){
 function districtControls(){
  const text=driving?'W/S Accelerate & brake · A/D Steer · Space Brake · E Serve · G Park · M Map':
  districtInterior?'E Counter or exit · M Map · B Camera · Esc Pause':
- hub&&!raid?'WASD Move · Shift Sprint · E Interact · G Drive · M Map · B Camera · Esc Pause':
+ hub&&!raid?'WASD Move · Shift Sprint · E Interact · H Shove · G Drive · M Map · B Camera · Esc Pause':
  'WASD Move · Shift Sprint · C Crouch · E Interact · M Map · B Camera · Esc Pause';
  if($('keys').textContent!==text)$('keys').textContent=text;
 }

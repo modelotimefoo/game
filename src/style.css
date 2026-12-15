@@ -70,3 +70,4 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
  .district-guide .city-map{max-height:calc(100dvh - 238px);min-height:280px}
  #modal:not(.title-screen):has(.district-guide) #buttons button{flex:1 1 auto;width:auto}
 }
+#streetStatus{position:absolute;left:50%;top:17%;transform:translateX(-50%);padding:.55em 1em;background:#15252ee8;border-left:3px solid #efae65;color:#ffdaae;font:600 14px system-ui;pointer-events:none}

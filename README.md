@@ -127,3 +127,11 @@ npm run preview
 The build checks the source and creates `dist/` with the entry page, its local scripts, stylesheet, 16 material files and a SHA-256 manifest. It excludes the original uploads, model archives, tests and build tooling. Add new runtime resources to the build if the game starts loading additional files.
 
 After a production push, compare the public [release manifest](https://game.corsonesconsulting.workers.dev/release.json) with the local `dist/release.json`. Then open the [live game](https://game.corsonesconsulting.workers.dev/) in a fresh browser session. GitHub validation and the Cloudflare deployment are separate checks.
+
+## Street encounters and contracts
+
+Face a pedestrian within 1.85 metres in free roam. J greets them. The first three different people greeted per game day each add one reputation point. H shoves. Residents within 27 metres react, with at most two nearby witnesses chosen to push back per initial crowd. Red dots on the district map mark those witnesses. Move away to disengage. Repeated shoves raise heat and refresh a 20% customer demand loss lasting 30 game minutes. Clerks remain available for transactions. Street encounters are disabled indoors, in vehicles and during missions.
+
+M cycles the mission map. Mint squares show exits, blue marks an entry-only door and dotted lines lead to available task stations or extraction. The planner samples collision geometry every 33 cm. Moving characters can temporarily obstruct the route.
+
+The two rigged meshes, four hairstyles and face and eye textures under models come from the FBX, glTF and PNG files in this repository. Run Blender in background mode with scripts/pack-people.py to regenerate the binary meshes. Clothing, hats and glasses are built at runtime. The lightweight character models remain as a loading fallback. Run scripts/resident-check.cjs and scripts/mission-check.cjs with Node and Playwright against GAME_URL, optionally setting CHROME_BIN.

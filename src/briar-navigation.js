@@ -51,7 +51,7 @@ function trafficStep(dt){
    districtCars.some(q=>q!==car&&(q.at-car.at+lapLength)%lapLength<5.6);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
   const at=(car.at+car.speed*dt)%lapLength,next=lanePoint(at);
-  if(Math.hypot(next.x-x,next.z-z)>(driving?3.65:2.04))car.at=at;
+  if(!streetNPCs.some(n=>n.mood&&Math.hypot(next.x-n.x,next.z-n.z)<2.34)&&Math.hypot(next.x-x,next.z-z)>(driving?3.65:2.04))car.at=at;
   else car.speed=0;
  }
 }
@@ -68,7 +68,8 @@ function trafficAt(a,b,r=.24){
  });
 }
 function driveClear(a,b,angle,q){
- return vehicleClear(a,b,angle,q)&&!trafficAt(a,b,q.kind==='bike'?.92:q.kind==='van'?1.87:1.66);
+ const hit=carBody(a,b,angle,q);
+ return !streetNPCs.some(n=>hit(n.x,n.z,.28,.28))&&vehicleClear(a,b,angle,q)&&!trafficAt(a,b,q.kind==='bike'?.92:q.kind==='van'?1.87:1.66);
 }
 function playerClear(a,b){
  const street=hub&&!ofloor&&!districtInterior&&!cityDefenseArea(a,b);
@@ -101,6 +102,7 @@ function cityLifeTick(dt){
  if(!hub||raid||survival||districtInterior||ofloor)return;
  trafficStep(dt);
  for(const n of streetNPCs){
+  if(StreetLife.react(n,dt))continue;
   if(n.pause>0){n.pause-=dt;continue;}
   const q=n.route[n.i],dx=q[0]-n.x,dz=q[1]-n.z,d=Math.hypot(dx,dz);
   if(d<.025){n.i=1-n.i;n.pause=n.behavior==='shopper'?2.1:.37;continue;}
@@ -131,6 +133,10 @@ function districtMiniMap(){
  ctx.fillStyle='#0c2025';ctx.fillRect(0,0,c.width,c.height);
  mapRects((a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);});
  markDestination(ctx,X,Z);
+ for(const n of streetNPCs)if(n.mood==='defend'||n.mood==='flee'){
+  ctx.fillStyle=n.mood==='defend'?'#ff7159':'#b1d0d3';
+  ctx.beginPath();ctx.arc(X(n.x),Z(n.z),n.mood==='defend'?3.6:1.7,0,Math.PI*2);ctx.fill();
+ }
  ctx.save();ctx.translate(X(x),Z(z));ctx.rotate(yaw);ctx.fillStyle='#ffcf70';ctx.strokeStyle='#16212b';
  ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
  ctx.fillStyle='#e5dac3';ctx.font='bold 10px sans-serif';ctx.fillText('N ↑',6,12);

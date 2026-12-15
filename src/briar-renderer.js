@@ -341,6 +341,7 @@ const CityRender=(()=>{
    gl.uniform2f(sh.loc('scale'),sx,sy);gl.uniform1f(sh.loc('day'),day);gl.uniform1f(sh.loc('warm'),1-Math.abs(2*day-1));gl.uniform1f(sh.loc('clock'),t);
   }
   const sh=gpu.main;uniforms(sh);
+  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,gpu.maps[6]);gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(sh.loc('loaded'),state.ready?1:0);gl.uniform1f(sh.loc('shadeReady'),state.shadows?1:0);
   useMesh(scene.mesh);
   for(const b of scene.ranges){

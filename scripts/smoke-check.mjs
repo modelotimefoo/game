@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync('index.html', 'utf8');
-for(const file of ['briar-fleet.js','briar-people.js','briar-plan.js', 'briar-renderer.js', 'briar-architecture.js', 'briar-world.js', 'briar-navigation.js','district-jobs.js','district-view.js','van-routes.js']){
+for(const file of ['mission-atlas.js','street-life.js','residents.js','briar-fleet.js','briar-people.js','briar-plan.js', 'briar-renderer.js', 'briar-architecture.js', 'briar-world.js', 'briar-navigation.js','district-jobs.js','district-view.js','van-routes.js']){
  const script='src/'+file;
  assert.ok(html.includes(script)&&html.indexOf(script)<html.indexOf('src/game.js'),script+' must load before the engine');
  const source=readFileSync(script,'utf8');
@@ -12,7 +12,7 @@ for(const file of ['briar-fleet.js','briar-people.js','briar-plan.js', 'briar-re
  new Script(source,{filename:script});
 }
 const css = readFileSync('src/style.css', 'utf8');
-const js = readFileSync('src/game.js','utf8')+readFileSync('src/briar-navigation.js','utf8')+readFileSync('src/briar-world.js','utf8');
+const js = readFileSync('src/street-life.js','utf8')+readFileSync('src/game.js','utf8')+readFileSync('src/briar-navigation.js','utf8')+readFileSync('src/briar-world.js','utf8');
 
 assert.match(html, /href=["']src\/style\.css["']/i, 'index.html must load the game stylesheet');
 assert.match(html, /src=["']src\/game\.js["']/i, 'index.html must load the game engine');

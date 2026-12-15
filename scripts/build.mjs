@@ -24,9 +24,15 @@ for(const file of assets){
  if(data.toString('ascii',8,12)!=='WEBP')throw Error('Invalid material '+file);
  files.set(file,data);
 }
+for(const name of ['male.bin','female.bin','male.webp','female.webp','eyes.webp']){
+ const file='models/'+name,data=readFileSync(file);
+ if(name.endsWith('.bin')&&232+24*data.readUInt32LE(0)+2*data.readUInt32LE(12)!==data.length)throw Error('Invalid rig '+file);
+ files.set(file,data);
+}
 const hashes = {};
 for(const [path,source] of files) hashes[path]=createHash('sha256').update(source).digest('hex');
 rmSync(out,{force:true,recursive:true});
+mkdirSync(join(out,'models'),{recursive:true});
 mkdirSync(join(out,'textures'),{recursive:true});
 mkdirSync(join(out,'src'),{recursive:true});
 for(const [path,source] of files) writeFileSync(join(out,path),source);
