@@ -37,3 +37,18 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
  #districtMapHud:not([hidden]) ~ #fitToasts{top:105px;right:auto;left:12px;width:min(48vw,250px)}
  #fitToasts .fit-toast:not(:last-child){display:none}
 }
+.scoop-row{display:flex;gap:6px;flex-wrap:wrap}
+.scoop-row span{display:grid;place-items:center;min-width:48px;min-height:38px;padding:0 8px;border:1px dashed #79968c;border-radius:20px;font-weight:700}
+.scoop-row .flavor-0{background:#f5e2b6;color:#3e3424}
+.scoop-row .flavor-1{background:#e999a6;color:#37131a}
+.scoop-row .flavor-2{background:#6b412c;color:#fff2d9}
+.scoop-row .flavor-3{background:#91d8bc;color:#132e23}
+#modal[data-screen=vending] #buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#modal[data-screen=vending] #buttons button:not(:last-child){display:flex;gap:10px;align-items:center;min-height:54px;background:#183136;color:#f6f3e5;border-color:#52796d}
+#modal[data-screen=vending] #buttons button:last-child{grid-column:1/-1}
+#modal[data-screen=vending] #buttons button:not(:last-child)::before{content:"";display:inline-block;width:24px;height:24px;border-radius:50%;box-shadow:inset -4px -4px 0 #0002,0 0 0 2px #ffffff2b}
+#modal[data-screen=vending] .flavor-0::before{background:#f5e2b6}
+#modal[data-screen=vending] .flavor-1::before{background:#e999a6}
+#modal[data-screen=vending] .flavor-2::before{background:#885742}
+#modal[data-screen=vending] .flavor-3::before{background:#91d8bc}
+#modal[data-screen=vending] #buttons button:not(:last-child):hover{background:#2d554b}

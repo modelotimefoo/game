@@ -10,7 +10,7 @@ function districtLight(){
  };
 }
 function districtControls(){
- const text=driving?'W/S Accelerate & brake · A/D Steer · Space Handbrake · G Park · M Map':
+ const text=driving?'W/S Accelerate & brake · A/D Steer · Space Brake · E Serve · G Park · M Map':
  districtInterior?'E Counter or exit · M Map · B Camera · Esc Pause':
  hub&&!raid?'WASD Move · Shift Sprint · E Interact · G Drive · M Map · B Camera · Esc Pause':
  'WASD Move · Shift Sprint · C Crouch · E Interact · M Map · B Camera · Esc Pause';
@@ -44,7 +44,7 @@ function movingVehicle(id=vehicleState().active,x0=x,z0=z,angle=yaw,braking=keys
   part(0,.32,0,w+.04,.13,d+.06,'#30363c');
   part(0,van?1.25:1.10,truck?-.33:.07,w-.15,van?.87:.48,van?d-.45:truck?1.1:1.65,'#233e48');
   part(0,van?1.72:1.37,truck?-.33:.07,w-.12,.09,van?d-.4:truck?1.14:1.68,q.color);
-  if(van)part(0,1.23,.44,w-.10,.96,2.15,q.color);
+  if(van){part(0,1.23,.44,w-.10,.96,2.15,'#f3dfa8',0);vanTrim();}
   if(truck)part(0,.91,.79,w-.2,.06,1.08,'#242e32');
   for(const side of [-1,1]){
    for(const j of [-1,1]){
@@ -107,6 +107,7 @@ function trafficMesh(){
  }
 }
 function marketStreetMesh(){
+ vanRoad();
  for(const [a,b,c,d] of marketCircuit){
   if(a!==c&&b!==d)continue;
   floor((a+c)/2,(b+d)/2,Math.abs(a-c)+3.8,Math.abs(b-d)+3.8,0,'#40494b',-.022);

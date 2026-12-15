@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync('index.html', 'utf8');
-for(const file of ['district-jobs.js','district-view.js']){
+for(const file of ['district-jobs.js','district-view.js','van-routes.js']){
  const script='src/'+file;
  assert.ok(html.includes(script)&&html.indexOf(script)<html.indexOf('src/game.js'),script+' must load before the engine');
  const source=readFileSync(script,'utf8');

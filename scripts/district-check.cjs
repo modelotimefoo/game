@@ -48,7 +48,7 @@ const {chromium}=require('playwright');
   // Exercise every lead and both payout branches using isolated stage fixtures.
   const count=await page.evaluate(()=>{
    let n=0;
-   Object.assign(cityState().lots,{studio:1,tower:1});
+   Object.assign(cityState().lots,{studio:1,tower:1,laundry:1,cafe:1});
    const state=businessMissionState();
    for(const id of Object.keys(districtLeads)){
     for(const [i,lead] of districtLeads[id].entries()){
@@ -77,7 +77,7 @@ const {chromium}=require('playwright');
    }
    return n;
   });
-  assert.equal(count,36);
+  assert.equal(count,60);
   assert.deepEqual(await page.evaluate(()=>{
    const lot=cityLots.find(q=>q.id==='print'),r=economyRec('print');
    const improved=businessEconomyMetrics(lot,r);
@@ -91,7 +91,21 @@ const {chromium}=require('playwright');
   await click('Cancel district job');
   await click('Cancel job');
   assert.equal(await page.evaluate(()=>businessMissionState().active),null);
+  // Existing saves may contain an unfinished timed job from an earlier build.
+  await page.evaluate(()=>{
+   const state=businessMissionState();
+   state.done.laundry=0;
+   state.active={id:'laundry',name:'Hotel Linens',i:0,pay:150,ready:now()-1};
+   frontPanel('laundry');
+  });
+  const previous=await page.evaluate(()=>profile.bank);
+  await click('Mission board');
+  await click('Collect job payout');
+  assert.deepEqual(await page.evaluate(()=>[profile.bank,businessMissionState().done.laundry]),[previous+150,1]);
+  await page.evaluate(()=>frontPanel('cafe'));
+  await click('Mission board');
+  assert.match(await page.locator('#text').innerText(),/District Food Contract/);
   assert.deepEqual(errors,[]);
-  console.log('District route, reload, collision and 36 payout checks passed.');
+  console.log('District route, reload, collision and 60 payout checks passed.');
  }finally{await browser.close();}
 })();

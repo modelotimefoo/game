@@ -2,6 +2,22 @@
 
 // A lead at the first counter unlocks a choice between closing now and a second stop.
 const districtLeads = {
+ cafe:[
+  ['books','Deliver breakfast for the reading group','The barber’s first appointments are running long.','barber','Drop off the spare pastries'],
+  ['pharmacy','Hand over the lunch boxes','The gallery staff missed the lunch cutoff.','gallery','Deliver the reserved sandwiches'],
+  ['barber','Set up the block party coffee bar','The bookseller can lend a second urn.','books','Collect the spare urn'],
+  ['gallery','Lay out the sponsor breakfast','A guest requested a list of ingredients.','books','Pick up printed menu cards'],
+  ['books','Confirm the conference headcount','The pharmacy team is joining the afternoon session.','pharmacy','Collect the extra meal vouchers'],
+  ['gallery','Sign the district catering agreement','A neighboring business wants a standing order.','barber','Confirm the weekly coffee delivery']
+ ],
+ laundry:[
+  ['barber','Collect the linen bags','The curator also has linens ready for pickup.','gallery','Collect the exhibition tablecloths'],
+  ['pharmacy','Deliver the pressed uniforms','The barber needs clean aprons before opening.','barber','Exchange the apron bundles'],
+  ['gallery','Return the banquet linens','The bookshop is holding a second reception.','books','Deliver the spare runners'],
+  ['books','Collect the resort laundry manifest','The client needs a sample of the finished work.','gallery','Present the sample set'],
+  ['barber','Check the regional uniform order','The pharmacy added two new employees.','pharmacy','Register the extra uniforms'],
+  ['pharmacy','Confirm the district pickup schedule','The bookseller can bind the final agreement.','books','Collect the signed contract']
+ ],
  print:[
   ['gallery','Check the display sketch','The stand needs a narrower base.','books','Pick up the revised mounting guide'],
   ['books','Match the collector’s catalogue','The owner marked an unsigned miniature.','gallery','Confirm the artist’s initials'],
@@ -70,8 +86,8 @@ function routeCounter(d){
   panel('DISTRICT / JOB REPORT',job.name,
    `<div class="briefmeta"><strong>+${dollars(amount)}</strong><span>${extra?'FOLLOW-UP COMPLETE':'JOB COMPLETE'}</span></div>
    <p>Front reputation +${L.frontRep-rep} · Balance ${dollars(profile.bank)}</p>
-   <p>${enterpriseInfo[job.id].name} now earns <b>+${jobSalesBonus(job.id)}% sales</b> from completed jobs.</p>
-   <p>${next?'Unlocked '+next[0]+' at '+enterpriseInfo[job.id].name+'.':enterpriseInfo[job.id].name+' · All six jobs complete.'}</p>`,
+   <p>${cityLots.find(l=>l.id===job.id).name} now earns <b>+${jobSalesBonus(job.id)}% sales</b> from completed jobs.</p>
+   <p>${next?'Unlocked '+next[0]+' at '+cityLots.find(l=>l.id===job.id).name+'.':cityLots.find(l=>l.id===job.id).name+' · All six jobs complete.'}</p>`,
    [['Leave store',leaveDistrictInterior],['Visit counter',districtShopUse]]);
  }]];
  if(!extra)actions.push(['Take follow-up · +'+dollars(routeBonus(job)),()=>{
@@ -91,6 +107,7 @@ function routeCounter(d){
 let districtPin=null;
 function destination(){
  const job=biz().businessMissions?.active;
+ if(job?.vanRoute)return vanTarget(job);
  const d=stopFor(job)||districtStop(districtPin);
  if(d)return {id:d.id,name:d.name,x:d.x,z:d.z-d.d/2-1.04};
  if(!districtPin)return null;
@@ -104,6 +121,7 @@ function directionLabel(){
  const target=destination();
  if(!target)return '';
  const job=biz().businessMissions?.active;
+ if(job?.vanRoute)return vanDirections(job);
  if(ofloor)return 'Use the lift to reach the ground floor';
  if(districtInterior)return districtInterior===target.id?'E · '+(leadFor(job)?routeDescription(job):'Visit the counter'):'Leave the shop for '+target.name;
  if(!doorOpen&&cityDefenseArea(x,z))return 'E · Open the front door for '+target.name;
@@ -115,7 +133,8 @@ function districtDirectory(){
  const job=businessMissionState().active;
  const choices=[['home','Headquarters'],['motors','Briar Motors'],...districtBuildings.filter(d=>d.kind==='visit').map(d=>[d.id,d.name]),...cityLots.map(l=>[l.id,l.name])];
  const actions=[['Return to game',()=>play()],['City properties',()=>cityPanel('lots')]];
- if(leadFor(job))actions.push(['Cancel district job',()=>panel('DISTRICT / ROUTE','Cancel '+job.name+'?',
+ if(job?.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
+ if(leadFor(job)||job?.vanRoute)actions.push(['Cancel district job',()=>panel('DISTRICT / ROUTE','Cancel '+job.name+'?',
   '<p>No payment will be issued. Completed stages are safe and you can restart this job at the business.</p>',
   [['Keep job',districtDirectory],['Cancel job',()=>{
    if(businessMissionState().active===job){businessMissionState().active=null;save();}
@@ -124,7 +143,7 @@ function districtDirectory(){
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
  panel('BRIAR DISTRICT / NAVIGATION','District map',`<div class="district-guide">${cityMap()}<div>
- ${leadFor(job)?routeBrief(job):'<p>Choose a destination to mark it on your minimap.</p><div class="pin-grid">'+choices.map(([id,name])=>'<button data-pin="'+id+'">'+name+'</button>').join('')+'</div>'}
+ ${job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>Choose a destination to mark it on your minimap.</p><div class="pin-grid">'+choices.map(([id,name])=>'<button data-pin="'+id+'">'+name+'</button>').join('')+'</div>'}
  </div></div>`,actions);
  document.querySelectorAll('[data-pin]').forEach(el=>el.onclick=()=>{districtPin=el.dataset.pin;play();});
 }
@@ -135,14 +154,15 @@ let districtField=null;
 function districtTrail(target){
  if(!target||districtInterior||ofloor)return [];
  if(!doorOpen&&cityDefenseArea(x,z))target={id:'lobby',x:.95,z:4.8};
+ const clearance=target.vanStop&&driving?1.60:.24;
  const w=273,h=305,key=(a,b)=>Math.round((a+34)*4)+w*Math.round((b+32)*4);
  const point=k=>[(k%w)/4-34,Math.floor(k/w)/4-32];
- if(districtField?.scene!==sol||districtField.id!==target.id){
+ if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
-   const left=Math.max(0,Math.ceil((o.l+34-.24)*4)),right=Math.min(w-1,Math.floor((o.r+34+.24)*4));
+   const left=Math.max(0,Math.ceil((o.l+34-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+34+clearance)*4));
    if(left>right)continue;
-   for(let j=Math.max(0,Math.ceil((o.f+32-.24)*4));j<=Math.min(h-1,Math.floor((o.k+32+.24)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
+   for(let j=Math.max(0,Math.ceil((o.f+32-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+32+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   let tail=0;
   for(let r=0;r<=5&&!tail;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
@@ -156,7 +176,7 @@ function districtTrail(target){
     queue[tail++]=j;next[j]=k;
    }
   }
-  districtField={scene:sol,id:target.id,next};
+  districtField={scene:sol,id:target.id,next,clearance};
  }
  const {next}=districtField;
  let k=key(x,z);

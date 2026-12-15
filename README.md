@@ -17,6 +17,7 @@ Open [http://localhost:8000](http://localhost:8000) in a browser with WebGL enab
 - `index.html` — game markup and entry point.
 - `src/game.js` — game logic, WebGL rendering, city simulation, missions, business progression, and controls.
 - `src/district-jobs.js` — neighborhood jobs, route selection, walking paths and payouts.
+- `src/van-routes.js` — van dispatch, customer tickets, stop markers and vending progression.
 - `src/district-view.js` — daylight, traffic, driving camera and storefront furnishings.
 - `src/style.css` — HUD and menu styling.
 - `assets/` and root-level model/texture files — game art and environment resources.
@@ -32,13 +33,21 @@ The in-game HUD displays the current controls. Core movement uses WASD and mouse
 2. Press **M** in gameplay and select **Briar Jewelers**. Open the office front door with **E** and follow the mint line. It shows a walking route, which can use gaps too narrow for a car.
 3. Face the shop entrance, press **E**, and choose **Mission board → Start job**. The map tracks your destination automatically.
 4. At Southline Gallery, use **E** at the door and again at the counter. Select **Display Case Job**. Collect $260 here or take the mounting guide request to Briar Books & Records for $365 total. The second stop also earns one extra reputation point.
-5. Each stage adds 2.5% to sales at the originating business. Complete all six to reach 15%. Juniper Apothecary and Foundry Social Club have separate job chains and bonuses.
+5. Each stage adds 2.5% to sales at the originating business. Complete all six to reach 15%. Juniper Apothecary, Foundry Social Club, Switchyard Cafe and Briar Wash & Fold each have their own six jobs and sales bonuses.
 
-Only one business job can be active. The current stop survives a reload. To abandon a route without payment, open **M → Cancel district job** and confirm. Earlier stages stay complete. Existing timed jobs remain collectible from their boards. Café, laundry and van jobs still use timers.
+Only one business job can be active. The current stop survives a reload. To abandon a route without payment, open **M → Cancel district job** and confirm. Earlier stages stay complete. Existing timed jobs from older saves remain collectible from their boards. All newly started business jobs require player actions.
+
+## Ice cream routes
+
+After seven paid consulting contracts, buy the $7,200 ice cream van at Briar Motors. Open **Business missions → Start job → Start at depot**. Dispatch puts you in the van on East Broad. The route list shows each stop before departure.
+
+- Follow the mint line, brake with **Space** inside the ring, then press **E** while still driving. Select the flavors in order from bottom to top. A first-try order earns $25. A wrong scoop resets that order and costs only that stop’s tip.
+- Fees and tips pay out after the last stop. Completed stops are saved. After a reload use **M → Resume at van depot** to drive from the depot to the next outstanding stop. Canceling forfeits the current route fee and tips.
+- Each of the six routes adds $90 per minute to passive vending income. At level six that’s $540 per minute, capped at $6,480 between collections. Open **Financial overview → Manage routes → Collect van income** to bank it. Finishing a new route also pays out income accrued at the previous level.
 
 ## Driving and city life
 
-Select an owned vehicle at Briar Motors, find an open stretch of street and press **G**. Use **W/S** for throttle and reverse, **A/D** to steer, **Space** to brake and **G** to return to walking. Park before interacting. Three vehicles circulate around the market and slow for nearby pedestrians and the player. Traffic is confined to that circuit. Street lighting and sky color follow the saved district clock.
+Select an owned vehicle at Briar Motors, find an open stretch of street and press **G**. Use **W/S** for throttle and reverse, **A/D** to steer, **Space** to brake and **G** to return to walking. Park before entering a building or using a business counter. Three vehicles circulate around the market and slow for nearby pedestrians and the player. Traffic is confined to that circuit. Street lighting and sky color follow the saved district clock.
 
 ## Validation
 
@@ -65,10 +74,12 @@ npx playwright install chromium
 node scripts/street-check.cjs
 node scripts/district-check.cjs
 node scripts/operations-check.cjs
+node scripts/van-check.cjs
 ```
 
 Set `GAME_URL` or `CHROME_BIN` to override the address or browser executable. Each test uses an isolated browser profile.
 
 - Street checks advance rendered frames in all camera modes, drive and brake, check the traffic circuit against static collisions, and verify storefront entrance and exit positions.
-- District checks buy the first shop and use keyboard and menu interactions to complete its first follow-up across a reload. The test advances along route coordinates and checks collisions. Separate fixtures exercise 36 settlement paths, duplicate collection, cancellation and the sales bonus.
+- District checks buy the first shop and use keyboard and menu interactions to complete its first follow-up across a reload. The test advances along route coordinates and checks collisions. Separate fixtures exercise 60 settlement paths, duplicate collection, cancellation, legacy timed jobs and the sales bonus.
 - Operations checks simulate the extraction result and verify the Sundial reward, promotion responses, timeouts and reload behavior.
+- Van checks simulate driving and braking on the first two routes. Later stages follow collision-checked route coordinates. The checks cover all 16 orders, retries, reloads, tips, income banking and the six-level cap.
