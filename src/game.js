@@ -824,7 +824,7 @@ function cityStreets(){
 }
 function randomCityBuildings(){
  const xs=[-34,-22,-10,2,14,26,38],zs=[-18,-6,6,18,30];let k=0;
- for(const z0 of zs)for(let i=0;i<xs.length-1;i++){const X=(xs[i]+xs[i+1])/2;if(freshCity.squares.some(q=>Math.hypot(q[0]-X,q[1]-z0)<8))continue;if(Math.abs(X)<7&&z0<1)continue;const h=2.8+((i*7+k*3)%4)*.75,w=6.6,d=5.5,col=['#746b62','#665f59','#7b756b','#5f6967','#766458'][k%5];box(X,h/2,z0,w,h,d,col,1,true);const front=z0-d/2-.02;for(let y=.95;y<h-.4;y+=1.25)for(let xx=X-w*.35;xx<=X+w*.35;xx+=1.35)box(xx,y,front,.58,.55,.04,'#66868a',6);if(k%3===0)atlasFrame(['DELI','BOOKS','CAFE','FLORIST'][k%4],X,2.25,front-.05,2.7);k++;}
+ for(const z0 of zs)for(let i=0;i<xs.length-1;i++){const X=(xs[i]+xs[i+1])/2;if(freshCity.squares.some(q=>Math.hypot(q[0]-X,q[1]-z0)<8))continue;if(Math.abs(X)<7&&z0<1)continue;const h=2.8+((i*7+k*3)%4)*.75,w=5.0,d=4.5,col=['#746b62','#665f59','#7b756b','#5f6967','#766458'][k%5];box(X,h/2,z0,w,h,d,col,1,true);const front=z0-d/2-.02;for(let y=.95;y<h-.4;y+=1.25)for(let xx=X-w*.35;xx<=X+w*.35;xx+=1.35)box(xx,y,front,.58,.55,.04,'#66868a',6);if(k%3===0)atlasFrame(['DELI','BOOKS','CAFE','FLORIST'][k%4],X,2.25,front-.05,2.7);k++;}
 }
 function cityWayfinding(){const labels=[[-28,-27,'RIVER'],[-16,-27,'MARKET'],[-4,-27,'BULL'],[8,-27,'DRAYTON'],[20,-27,'LINCOLN'],[32,-27,'EAST BROAD']];for(const [X,Z,T] of labels){atlasPole(X,Z,2.3,'#445356');atlasFrame(T,X+.45,2.1,Z,1.75);}}
 function cityLifeBuild(){cityStreets();randomCityBuildings();cityWayfinding();districtBuildings.forEach(d=>districtBuildingMesh(d));enterpriseInteriorMesh();if(!streetNPCs.length)resetStreetNPCs();}
@@ -834,7 +834,7 @@ function enterpriseInteriorMesh(){for(const l of cityLots){if(!enterpriseSet.has
 
 function cityLifePoints(){return districtBuildings.map(d=>({kind:'districtBuilding',building:d.id,x:d.x,z:d.z-d.d/2-.55,y:1.15,label:d.kind==='filler'?d.name:d.name+' / visit'}));}
 function cityLifeTickLegacy(dt){if(!hub||raid||survival)return;for(const n of streetNPCs){n.phase+=dt*(.55+(Math.abs(n.x+n.z)%4)*.08);const oldx=n.x,oldz=n.z;if(Math.floor(n.phase/7)%2===0){n.x+=n.fx*dt*.72;if(Math.abs(n.x)>22){n.fx*=-1;n.x=clamp(n.x,-22,22);}}else{n.z+=(Math.floor(n.phase/14)%2?1:-1)*dt*.68;if(n.z>30)n.z=-13;if(n.z<-14)n.z=30;}n.fx=n.x-oldx;n.fz=n.z-oldz;}}
-function cityLifeMesh(){if(!hub)return;walkInMesh();for(const [i,n] of streetNPCs.entries()){const cloth={jacket:['npc'+i,'Jacket',['#667b70','#7d695e','#556b79','#80745b'][i%4]],pants:['p'+i,'Pants','#4b5558'],shoes:['s'+i,'Shoes','#353b3d'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#a88770']};avatarRig(n.x,n.z,0,Math.atan2(n.fx||0,-(n.fz||1)),'walk',t+n.phase,cloth);}}
+function cityLifeMesh(){if(!hub)return;walkInMesh();for(const [i,n] of streetNPCs.entries()){const cloth={jacket:['npc'+i,'Jacket',['#667b70','#7d695e','#556b79','#80745b'][i%4]],pants:['p'+i,'Pants','#4b5558'],shoes:['s'+i,'Shoes','#353b3d'],hat:['none','No hat','#555'],accessory:['none','None','#777'],hands:['plain','Hands','#a88770']};avatarRig(n.x,n.z,0,Math.atan2(n.fx||0,-(n.fz||1)),n.pause>0?'idle':'walk',t+n.phase,cloth);}}
 
 // Deliberate four-block district plan and sidewalk pedestrian simulation.
 const cityRoads={vertical:freshCity.roadsX,horizontal:freshCity.roadsZ,bounds:{l:-38,r:42,u:-29,d:42}};
