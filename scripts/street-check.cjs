@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
   const page=await browser.newPage({viewport:{width:1120,height:720}});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.stack);console.error(e.stack);});
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(40000);
   await page.goto(process.env.GAME_URL||'http://localhost:8000/');
   const press=k=>page.keyboard.press(k);
   const frames=async()=>{

@@ -28,7 +28,33 @@ function vehicleView(){
  const c=Math.cos(tilt),s=Math.sin(tilt);
  return {eye:[x-distance*fx,lift,z-distance*fz],r:[-fz,0,fx],u:[fx*s,c,fz*s],f:[fx*c,-s,fz*c]};
 }
+// Expand the four supplied indexed meshes once. Only the position, normals
+// and brake lamps change at draw time, independently of the source OBJ axes.
+const fleetCache=new Map();
+function streetCar(id,X,Z,yaw,braking,display=false){
+ if(!fleetCache.has(id)){
+  const raw=Uint8Array.from(atob(fleetData[id]),c=>c.charCodeAt(0));
+  const data=new DataView(raw.buffer),word=i=>data.getInt16(i*2,true);
+  const points=Array.from({length:word(0)},(_,i)=>[1,2,3].map(n=>word(i*3+n)/1000));
+  const palette=[vehicles[id].color,'#1e2127','#939999','#344958','#fff5c9','#9d2821','#662a24'];
+  const saved=V;V=[];
+  for(let i=1+points.length*3;i<raw.length/2;i+=4){
+   const m=word(i);
+   atlasTri(points[word(i+1)],points[word(i+2)],points[word(i+3)],palette[m],m===3?42:m===4?6:m===5?47:m===1?40:46);
+  }
+  fleetCache.set(id,new Float32Array(V));V=saved;
+ }
+ const buf=fleetCache.get(id),s=Math.sin(yaw),c=Math.cos(yaw);
+ for(let i=0;i<buf.length;i+=10){
+  const m=buf[i+9],stop=m===47&&braking;
+  V.push(X+c*buf[i]-s*buf[i+2],buf[i+1]-(display?.014:.049),Z+s*buf[i]+c*buf[i+2],
+   c*buf[i+3]-s*buf[i+5],buf[i+4],s*buf[i+3]+c*buf[i+5],
+   stop?1:buf[i+6],buf[i+7],buf[i+8],stop?6:display?m:m===6?6:m===42?19:0);
+ }
+
+}
 function movingVehicle(id=vehicleState().active,x0=x,z0=z,angle=yaw,braking=keys.has('Space')||keys.has('KeyS')){
+ if(fleetData[id])return streetCar(id,x0,z0,angle,braking);
  const q=vehicles[id],start=V.length;
  const van=q.kind==='van',bike=q.kind==='bike',truck=q.kind==='truck';
  const w=van?1.64:1.48,d=van?3.1:truck?2.85:2.55;
@@ -65,65 +91,6 @@ function movingVehicle(id=vehicleState().active,x0=x,z0=z,angle=yaw,braking=keys
   V[i+3]=c*nx-s*nz;V[i+5]=s*nx+c*nz;
  }
  if(bike)avatarRig(x,z,0,yaw,'crouch',t,outfit());
-}
-function vehicleClear(a,b,angle,q){
- const bike=q.kind==='bike',radius=bike?.27:q.kind==='van'?.83:.76;
- const end=bike?.54:q.kind==='van'?.73:q.kind==='truck'?.68:.55;
- return [-end,0,end].every(offset=>!blocked(a+Math.sin(angle)*offset,b-Math.cos(angle)*offset,radius));
-}
-
-// A one-way circuit joins the two market streets. Rounded corners keep cars
-// tangent to the lane, including at the seam between laps.
-const marketCircuit=[
- [3,-12,11,-12],[11,-12,13,-14],[13,-14,13,-20],[13,-20,11,-22],
- [11,-22,3,-22],[3,-22,1,-20],[1,-20,1,-14],[1,-14,3,-12]
-];
-const lapLength=28+4*Math.PI;
-const districtCars=['compact','coupe','sedan'].map((id,i)=>({id,at:i*lapLength/3,speed:0}));
-function lanePoint(distance){
- let t=(distance%lapLength+lapLength)%lapLength;
- for(const [i,[a,b,c,d]] of marketCircuit.entries()){
-  const bend=i%2===1,len=bend?Math.PI:Math.hypot(c-a,d-b);
-  if(t>len&&i<7){t-=len;continue;}
-  const yaw=Math.PI/2-Math.floor(i/2)*Math.PI/2;
-  if(!bend)return {x:a+(c-a)*t/len,z:b+(d-b)*t/len,yaw};
-  return {x:a+2*(Math.cos(yaw-t/2)-Math.cos(yaw)),z:b+2*(Math.sin(yaw-t/2)-Math.sin(yaw)),yaw:yaw-t/2};
- }
-}
-function trafficStep(dt){
- for(const car of districtCars){
-  const p=lanePoint(car.at),near=lanePoint(car.at+2.8);
-  const inLane=(a,b,r)=>Math.hypot(p.x-a,p.z-b)<r||Math.hypot(near.x-a,near.z-b)<r;
-  const wait=inLane(x,z,driving?3.2:2.1)||streetNPCs.some(n=>inLane(n.x,n.z,1.85))||
-   districtCars.some(q=>q!==car&&(q.at-car.at+lapLength)%lapLength<5);
-  car.speed=clamp(car.speed+(wait?-8:2.3)*dt,0,3.5);
-  car.at=(car.at+car.speed*dt)%lapLength;
- }
-}
-function trafficMesh(){
- for(const car of districtCars){
-  const p=lanePoint(car.at);
-  if(Math.hypot(p.x-x,p.z-z)<40)movingVehicle(car.id,p.x,p.z,p.yaw,car.speed<.4);
- }
-}
-function marketStreetMesh(){
- vanRoad();
- for(const [a,b,c,d] of marketCircuit){
-  if(a!==c&&b!==d)continue;
-  floor((a+c)/2,(b+d)/2,Math.abs(a-c)+3.8,Math.abs(b-d)+3.8,0,'#40494b',-.022);
- }
- for(let i=0;i<lapLength;i+=2.4){
-  const p=lanePoint(i),dx=Math.cos(p.yaw),dz=Math.sin(p.yaw);
-  for(const side of [-1,1])box(p.x+dx*side*1.54,-.008,p.z+dz*side*1.54,.12,.01,.12,'#d2cbaa',6);
- }
- for(const a of [8.76,21.24]){
-  for(let j=0;j<5;j++){
-   const z0=9.2+j*1.83;
-   box(a,2.23,z0,.09,2.88,1.66,'#253e47',21);
-   box(a+(a<10?-.06:.06),2.26,z0,.04,2.59,1.47,j%2?'#678387':'#56757d',21);
-   box(a,3.79,z0,.19,.06,1.82,'#ebca86',6);
-  }
- }
 }
 function counterDressing(d){
  const a=d.x,b=d.z+d.d/2,front=d.z-d.d/2;
@@ -168,4 +135,64 @@ function counterDressing(d){
    for(let i=0;i<6;i++)box(a+sign*1.98,1.09+i*.28,b-.37,.10,.10,.09,'#ffe4ad',6);
   }
  }
+}
+
+// Interiors use the same footprint as the shop shell. Leave an unobstructed
+// central aisle between the front counter and rear displays.
+function shopInterior(d){
+ const X=d.x,Z=d.z,front=Z-d.d/2,back=Z+d.d/2;
+ const finish={books:'#83482e',pharmacy:'#387870',barber:'#733834',gallery:'#435268'}[d.id];
+ const timber='#886344',brass='#d4ac67';
+ boundary(X-.65,front+3.68,.58,.39);
+ boundary(X+1.92,front+2.04,.55,.41);
+ boundary(X,back-.45,d.id==='gallery'?5.36:4.94,.51);
+ for(const side of [-1,1]){
+  boundary(X+side*(d.w/2-.70),back-.8,.8,.8);
+  const wall=X+side*(d.w/2-.29);
+  for(const y of [.16,2.77])box(wall,y,Z,.08,.19,d.d-.35,finish,2);
+  for(let i=0;i<4;i++)box(wall,1.45,Z+(i-1.5)*d.d*.225,.085,2.5,.12,timber,2);
+  const a=X+side*(d.w/2-1.08);
+  for(const shift of [-.24,.24]){
+   const b=Z+d.d*shift;
+   if(d.id==='books'||d.id==='pharmacy'){
+    box(a,.94,b,.58,1.88,2,timber,2,true);
+    for(let row=0;row<4;row++){
+     const y=.32+row*.42;
+     box(a-side*.29,y,b,.37,.067,2.09,finish,2);
+     for(let j=0;j<11;j++){
+      const h=.225+.031*((j+row)%4),z=b+(j-5)*.174;
+      const c=d.id==='pharmacy'?(j%4?'#dfdfd2':'#74ab92'):['#994e38','#b19155','#487378','#855065'][(j*3+row)%4];
+      box(a-side*.352,y+h/2+.032,z,.16,h,.14,c,5);
+      box(a-side*.438,y+.13,z,.016,.053,.12,d.id==='pharmacy'?finish:brass);
+     }
+    }
+    boundary(a-side*.38,b,.21,2.09);
+   }else if(d.id==='gallery'){
+    box(a,.54,b,.88,1.08,.88,'#ede4d9',19,true);
+    atlasLathe(a,b,[[1.08,.24],[1.28,.13],[1.56,.38],[1.73,.32],[2.02,.14],[2.19,.19],[2.2,0]],side===1?brass:finish,4,9);
+   }else{
+    box(a,.54,b,.73,.17,.84,finish,5);
+    box(a+side*.31,.96,b,.18,.78,.85,finish,5);
+    for(const j of [-1,1])box(a,.74,b+.42*j,.71,.082,.07,timber,2);
+    atlasLathe(a,b,[[.01,.36],[.09,.34],[.13,.11],[.48,.09]],brass,4,9);
+    boundary(a,b,.81,.91);
+    box(wall-side*.085,1.61,b,.08,1.39,1.37,brass,4);
+    box(wall-side*.14,1.61,b,.045,1.27,1.27,'#728f95',21);
+   }
+  }
+ }
+ const span=d.d-5.1;
+ for(let i=0;i<3;i++){
+  const b=front+4.48+span*(i+.15)/3;
+  box(X,3.156,b,d.w-.4,.14,.16,timber,2);
+  for(const j of [-1,1]){
+   const a=X+j*d.w*.28;
+   box(a,2.97,b,.04,.37,.04,brass,4);
+   atlasLathe(a,b,[[2.71,.29],[2.81,.26],[2.94,.074]],finish,4,12);
+   box(a,2.696,b,.28,.053,.28,'#ffe8bc',6);
+  }
+ }
+ const runner=Z+1.47;
+ box(X,.008,runner,2.3,.018,d.d*.48,finish,5);
+ for(const side of [-1,1])box(X+side*1.04,.021,runner,.065,.006,d.d*.46,brass,5);
 }

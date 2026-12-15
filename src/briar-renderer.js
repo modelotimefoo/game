@@ -1,0 +1,357 @@
+'use strict';
+
+// Urban materials have their own program. No per-object program or texture changes.
+const cityMaps=['clean_asphalt','concrete_pavement','red_brick','sandstone_blocks_05',
+ 'weathered_brown_planks','concrete_wall_004','aerial_grass_rock','grey_roof_01'];
+const cityFiles=cityMaps.flatMap(name=>['','-n'].map(s=>'textures/'+name+s+'.webp'));
+const CityRender=(()=>{
+ const state={ready:false,errors:[],vertices:0,shadows:false};
+ let gpu=null,scene=null,signs=[],labelCanvas=null;
+ const proj=`
+ vec3 lightSpace(vec3 p){
+   return vec3((p.x+.72*p.y)/81.,(p.z-.43*p.y)/74.,(30.-p.y)/45.);
+ }`;
+ const vertex=`
+ attribute vec3 pos,norm,col;
+ attribute float material;
+ uniform vec3 eye,r,u,f;
+ uniform vec2 scale;
+ varying vec3 w,n,c;
+ varying float m,depth;
+ void main(){
+  w=pos;n=norm;c=col;m=material;
+  vec3 v=pos-eye;
+  depth=dot(v,f);
+  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,depth*1.00071-.11,depth);
+ }`;
+ const fragment=`
+ precision highp float;
+ varying vec3 w,n,c;
+ varying float m,depth;
+ uniform sampler2D baseA,baseB,normals,lettering,shadeMap;
+ uniform vec3 eye,sky;
+ uniform float day,warm,clock,loaded,shadeReady;
+ ${proj}
+ float hash(vec2 v){return fract(sin(dot(v,vec2(41.7,273.3)))*16348.32);}
+ float shade(vec3 N){
+  vec3 p=lightSpace(w+N*.048);
+  vec2 q=p.xy*.5+.5;
+  if(shadeReady<.5||max(abs(p.x),abs(p.y))>.998)return 1.;
+  float z=p.z*.5+.5-.00072;
+  float sum=0.;
+  for(int i=0;i<2;i++)for(int j=0;j<2;j++){
+   vec2 off=(vec2(float(i),float(j))-.5)/2048.;
+   vec2 v=texture2D(shadeMap,q+off).rg;
+   sum+=step(z,v.r+v.g/255.);
+  }
+  return sum*.25;
+ }
+ vec2 coords(vec2 uv,vec2 tile,vec2 grid){
+  return (tile+clamp(fract(uv),vec2(.003),vec2(.997)))/grid;
+ }
+ void main(){
+  float id=floor(m+.5);
+  vec3 N=normalize(n),albedo=c;
+  vec3 view=normalize(eye-w),sun=normalize(vec3(-.72,1.,.43));
+  float up=abs(N.y);
+  vec2 uv=up>.6?w.xz:abs(N.x)>.6?vec2(w.z,-w.y):vec2(w.x,-w.y);
+  float vis=shade(N);
+  float fog=smoothstep(18.,156.,depth);
+  vec3 result;
+  if(id==50.){ // printed sign, UV in color.xy
+    vec3 ink=texture2D(lettering,c.xy).rgb;
+    result=ink*(.96+.09*day);
+  }else if(id==44.||id==6.){
+    result=c*(1.25-.26*day);
+  }else if(id==42.||id==43.){
+    // Layered sky, neighbouring roofs and warm rooms behind the glazing.
+    vec3 mirror=reflect(-view,N);
+    float v=mirror.y+.065*sin(mirror.x*24.+mirror.z*33.);
+    float fres=pow(1.-abs(dot(view,N)),3.);
+    float roof=.07+.21*hash(floor(mirror.xz*12.));
+    float horizon=smoothstep(roof-.014,roof+.014,v);
+    vec3 reflection=mix(vec3(.08,.14,.18),sky*vec3(.83,.96,1.)+.10,horizon);
+    float slat=smoothstep(.84,.89,fract(uv.y*8.+uv.x*.04));
+    vec3 room=(id==43.?vec3(1.,.68,.33):vec3(.11,.16,.18))*(1.-day*.61);
+    result=mix(room,reflection,.26+.37*day+.23*fres)+slat*.035+c*.13;
+    result+=vec3(1.,.8,.55)*pow(max(0.,dot(mirror,sun)),65.);
+  }else if(id==48.){
+    vec2 a=w.xz*.41;
+    float ripple=sin(a.x*4.+a.y*9.+clock)*.35+sin(a.y*23.-clock*1.3+a.x)*.24;
+    result=mix(vec3(.05,.25,.29),sky,.35+ripple*.19)*(.38+.62*day);
+    result+=vec3(.96,.85,.58)*smoothstep(.47,.59,ripple)*.48;
+  }else{
+    float mat=id-30.;
+    if(id<30.)mat=id==1.?2.:id==2.?4.:id==3.?1.:id==4.?5.:-1.;
+    float spec=0.;
+    if(mat>=0.&&mat<8.&&loaded>.5){
+      float size=mat==0.?4.:mat==1.?3.6:mat==2.?1.71:mat==3.?3.3:mat==4.?2.6:mat==6.?5.:3.1;
+      uv/=size;
+      vec2 tile=vec2(mod(mat,2.),mod(floor(mat*.5),2.));
+      vec2 at=coords(uv,tile,vec2(2.));
+      vec2 nm=coords(uv,vec2(mod(mat,4.),floor(mat/4.)),vec2(4.,2.));
+      // Differentiate the unwrapped coordinates to avoid a coarse mip seam.
+      #ifdef ATLAS_GRAD
+       vec2 dx=dFdx(uv)*.5,dy=dFdy(uv)*.5;
+       vec3 tex=mat<4.?texture2DGradEXT(baseA,at,dx,dy).rgb:texture2DGradEXT(baseB,at,dx,dy).rgb;
+       vec3 normal=texture2DGradEXT(normals,nm,dx*vec2(.5,1.),dy*vec2(.5,1.)).rgb*2.-1.;
+      #else
+       vec3 tex=mat<4.?texture2D(baseA,at).rgb:texture2D(baseB,at).rgb;
+       vec3 normal=texture2D(normals,nm).rgb*2.-1.;
+      #endif
+      vec3 tangent=up>.6?vec3(1,0,0):abs(N.x)>.6?vec3(0,0,1):vec3(1,0,0);
+      vec3 bitangent=up>.6?vec3(0,0,-1):vec3(0,1,0);
+      N=normalize(N+(normal.x*tangent+normal.y*bitangent)*.57*(1.-smoothstep(10.,52.,depth)));
+      albedo*=tex*(mat==0.?3.14:mat==1.?2.06:mat==2.?2.07:mat==3.?1.55:mat==4.?3.0:mat==5.?2.07:mat==6.?2.33:2.63);
+      if(mat==0.){
+       vec2 lane=abs(abs(w.xz)-vec2(18.,12.));
+       lane=min(lane,abs(abs(w.xz)-vec2(52.,40.)));
+       float curb=min(lane.x,lane.y);
+       float rubber=1.-smoothstep(.07,.38,abs(abs(curb-1.71)-.72));
+       albedo*=1.-.095*rubber-.29*smoothstep(2.97,3.54,curb);
+       spec=.074*pow(1.-max(0.,dot(view,N)),3.);
+      }
+      if(mat==6.)albedo*=vec3(.98,.95,1.16);
+    }
+    if(id==41.||id==45.){
+     vec2 p=uv*31.;
+     albedo*=.90+.13*hash(floor(p))+.04*hash(floor(p*3.));
+    }
+    if(id==45.)albedo*=.82+.18*sin(w.x*3.+w.z*2.);
+    if(id==46.)spec=.35*pow(max(.0,dot(reflect(-view,N),sun)),18.);
+    float ndl=max(dot(N,sun),0.);
+    float baseOcclusion=mix(.63,1.,smoothstep(0.,.98,w.y)+up*(1.-smoothstep(0.,.98,w.y)));
+    vec3 ambient=mix(vec3(.205,.268,.38),vec3(.54,.63,.72),day)*(.91+.14*N.y);
+    vec3 direct=vec3(1.,.866,.66)*day*(.97+.18*warm)*ndl*vis;
+    vec3 light=ambient*baseOcclusion+direct;
+    if(day<.95){
+     float x=min(abs(abs(w.x)-18.),abs(abs(w.x)-52.));
+     float z=min(abs(abs(w.z)-12.),abs(abs(w.z)-40.));
+     float pool=min(length(vec2(x-4.42,mod(w.z+7.,14.)-7.)),length(vec2(z-4.42,mod(w.x+8.5,17.)-8.5)));
+     light+=vec3(1.,.66,.30)*(1.-day)*max(0.,1.-pool*.19)*max(0.,1.-w.y*.22);
+    }
+    result=albedo*light+spec*vis*day;
+  }
+  result=mix(result,sky*.87+vec3(.13,.12,.095)*day,fog*.87);
+  gl_FragColor=vec4(result/(1.+max(vec3(0.),result-.84)*.85),1.);
+ }`;
+ const skyVS=`
+ attribute vec2 pos;
+ varying vec3 dir;
+ uniform vec3 r,u,f;
+ uniform vec2 scale;
+ void main(){dir=f+r*pos.x/scale.x+u*pos.y/scale.y;gl_Position=vec4(pos,1.,1.);}`;
+ const skyFS=`
+ precision highp float;
+ varying vec3 dir;
+ uniform float day,warm,clock;
+ uniform vec3 sky;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(34.43,91.17)))*3841.743);}
+ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
+ void main(){
+  vec3 d=normalize(dir);
+  float h=max(d.y,0.);
+  vec3 c=mix(sky+vec3(.38,.24,.13)*day+vec3(.30,.08,.01)*warm,sky*vec3(.47,.69,.94),smoothstep(.0,.67,h));
+  vec2 st=d.xz/(.12+h)*2.4+vec2(clock*.002,0.);
+  float cloud=noise(st)*.57+noise(st*2.1)*.26+noise(st*4.3)*.13+noise(st*9.)*.06;
+  c=mix(c,vec3(.995,.95,.86)*(.20+.8*day),smoothstep(.52,.80,cloud)*smoothstep(.0,.20,h)*.74);
+  float s=max(0.,dot(d,normalize(vec3(-.72,1.,.43))));
+  c+=day*vec3(1.,.82,.51)*(.52*pow(s,18.)+.83*pow(s,320.)+step(.99955,s));
+  c+=(1.-day)*smoothstep(.998,1.,hash(floor(d.xz/(.12+h)*340.)))*.7;
+  gl_FragColor=vec4(c,1.);
+ }`;
+ const shadowVS='attribute vec3 pos;'+proj+'void main(){gl_Position=vec4(lightSpace(pos),1.);}';
+ const shadowFS='precision highp float;void main(){float d=gl_FragCoord.z*255.;gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);}';
+ function program(vs,fs){
+  const p=gl.createProgram();
+  for(const [kind,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+   const sh=gl.createShader(kind);gl.shaderSource(sh,source);gl.compileShader(sh);
+   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+   gl.attachShader(p,sh);
+  }
+  ['pos','norm','col','material'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+  const locations={};
+  return {p,loc:key=>locations[key]??=gl.getUniformLocation(p,key)};
+ }
+ function buffer(data){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;}
+ function useMesh(b){
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);}
+ }
+ function texture(unit,w,h,point=false){
+  const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,point?gl.NEAREST:gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,point?gl.NEAREST:gl.LINEAR);
+  for(const mode of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,mode,gl.CLAMP_TO_EDGE);
+  return tex;
+ }
+ function mip(unit,tex){
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  const ext=gl.getExtension('EXT_texture_filter_anisotropic');
+  if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+ }
+ async function materials(){
+  const max=gl.getParameter(gl.MAX_TEXTURE_SIZE),low=max<4096||navigator.deviceMemory<4;
+  const size=low?1024:2048,normal=low?512:1024;
+  const layers=[[2,size*2,size*2],[3,2048,2048],[4,normal*4,normal*2]];
+  for(const [unit,w,h] of layers)gpu.maps[unit]=texture(unit,w,h);
+  gl.activeTexture(gl.TEXTURE0);
+  const read=async(path,i)=>{
+   const image=new Image();image.src=path;
+   try{await image.decode();}catch{
+    image.src=path+'?retry=1';
+    try{await image.decode();}catch{throw Error('Cannot decode '+path);}
+   }
+   let source=image;
+   const k=i>>1,unit=i%2?4:k<4?2:3,dim=unit===4?normal:unit===2?size:1024;
+   if(image.width!==dim){
+    const el=document.createElement('canvas');el.width=dim;el.height=dim;el.getContext('2d').drawImage(image,0,0,dim,dim);source=el;
+   }
+   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gpu.maps[unit]);
+   gl.texSubImage2D(gl.TEXTURE_2D,0,(k%(unit===4?4:2))*dim,(unit===4?k>>2:(k%4)>>1)*dim,gl.RGBA,gl.UNSIGNED_BYTE,source);
+   gl.activeTexture(gl.TEXTURE0);
+  };
+  await Promise.all(cityFiles.map(read));
+  for(const [unit] of layers)mip(unit,gpu.maps[unit]);
+  gl.activeTexture(gl.TEXTURE0);state.ready=true;
+ }
+ // Ground-contact pass. A small quad fades across each footprint. It follows
+ // animation positions without rebaking the static sunlight atlas every frame.
+ const contactVS=`
+ attribute vec3 pos,norm;
+ uniform vec3 eye,r,u,f;
+ uniform vec2 scale;
+ varying vec3 footprint;
+ void main(){
+  vec3 v=pos-eye;
+  float z=dot(v,f);
+  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,z*1.00071-.11,z);
+  footprint=norm;
+ }`;
+ const contactFS=`
+ precision mediump float;
+ varying vec3 footprint;
+ void main(){
+  float fade=1.-smoothstep(.08,1.,dot(footprint.xy,footprint.xy));
+  gl_FragColor=vec4(.045,.063,.083,footprint.z*fade);
+ }`;
+ function contacts(uniforms){
+  if(raid||survival)return;
+  const data=[];
+  const stamp=(a,z0,y,rx,rz,angle,alpha)=>{
+   const c=Math.cos(angle),s=Math.sin(angle);
+   for(const [u,v] of [[-1,-1],[-1,1],[1,1],[-1,-1],[1,1],[1,-1]]){
+    data.push(a+c*u*rx-s*v*rz,y+.008,z0+s*u*rx+c*v*rz,u,v,alpha);
+   }
+  };
+  if(!driving&&avatarMode&&mode==='play'&&!cityDefenseArea(x,z)){
+   stamp(x,z,briarGround(x,z),.47,.33,yaw,.57/(1+jumpY));
+  }
+  const shadeCar=(id,a,b,yaw)=>{
+   const bike=id==='bike';
+   stamp(a,b,-.05,bike?.38:1.16,id==='icecream'?2.12:bike?1.04:1.74,yaw,.72);
+  };
+  if(driving)shadeCar(vehicleState().active,x,z,yaw);
+  for(const n of streetNPCs)if(Math.hypot(n.x-x,n.z-z)<26)stamp(n.x,n.z,-.016,.44,.32,0,.55);
+  for(const q of districtCars){
+   const p=lanePoint(q.at);
+   if(Math.hypot(p.x-x,p.z-z)<45)shadeCar(q.id,p.x,p.z,p.yaw);
+  }
+  if(!data.length)return;
+  uniforms(gpu.contact);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gpu.stream);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STREAM_DRAW);
+  for(let i=0;i<2;i++)gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  gl.drawArrays(gl.TRIANGLES,0,data.length/6);gl.depthMask(true);gl.disable(gl.BLEND);
+ }
+ function init(){
+  if(gpu)return;
+  const grad=gl.getExtension('EXT_shader_texture_lod')&&gl.getExtension('OES_standard_derivatives');
+  const ext=grad?'#extension GL_EXT_shader_texture_lod : enable\n#extension GL_OES_standard_derivatives : enable\n#define ATLAS_GRAD\n':'';
+  gpu={contact:program(contactVS,contactFS),stream:gl.createBuffer(),main:program(vertex,ext+fragment),sky:program(skyVS,skyFS),depth:program(shadowVS,shadowFS),
+   tri:buffer(new Float32Array([-1,-1,3,-1,-1,3])),maps:{}};
+  const g=gpu;
+  g.maps[5]=texture(5,2048,2048);
+  g.maps[6]=texture(6,2048,2048,true);
+  g.fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,g.fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,g.maps[6],0);
+  const dep=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,dep);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,2048,2048);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dep);
+  state.shadows=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  materials().catch(e=>{state.errors.push(e.message);console.error(e);});
+  gl.useProgram(g.main.p);
+  ['baseA','baseB','normals','lettering','shadeMap'].forEach((name,i)=>gl.uniform1i(g.main.loc(name),i+2));
+  gl.useProgram(prog);gl.activeTexture(gl.TEXTURE0);
+ }
+ function label(text,fg,bg){
+  const key=[text,fg,bg].join('|');
+  let i=signs.indexOf(key);
+  if(i<0){
+   i=signs.push(key)-1;
+   if(i>=64)throw Error('Sign atlas capacity exceeded');
+   const ctx=labelCanvas.getContext('2d'),x=(i%4)*512,y=(i>>2)*128;
+   ctx.fillStyle=bg;ctx.fillRect(x,y,512,128);
+   ctx.fillStyle=fg;ctx.font='bold 66px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(text,x+256,y+67,468);
+  }
+  return [(i%4)*.25+.003,(i>>2)*.0625+.003,.244,.0565];
+ }
+ function bake(){
+  const glv=gl.getParameter(gl.VIEWPORT);
+  if(state.shadows){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,gpu.fbo);gl.viewport(0,0,2048,2048);
+   gl.clearColor(1,1,1,1);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
+   gl.useProgram(gpu.depth.p);gl.disable(gl.CULL_FACE);useMesh(scene.mesh);
+   gl.drawArrays(gl.TRIANGLES,0,state.vertices);
+   gl.enable(gl.CULL_FACE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(...glv);
+  }
+  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,gpu.maps[5]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,labelCanvas);
+  mip(5,gpu.maps[5]);gl.activeTexture(gl.TEXTURE0);gl.useProgram(prog);bind(vbo);
+ }
+ function attach(){
+  init();
+  const key=JSON.stringify([cityState().lots,renovated('wing'),renovated('sign'),living().frontLevels]);
+  if(scene?.key!==key){
+   const prev=V,previousSol=sol;V=[];sol=[];signs=[];
+   labelCanvas=document.createElement('canvas');labelCanvas.width=labelCanvas.height=2048;
+   const ranges=[];
+   function batch(cx,cz,radius,fn){
+    const first=V.length/10;fn();ranges.push({cx,cz,radius,first,count:V.length/10-first});
+   }
+   buildBriar(batch);
+   state.vertices=V.length/10;
+   if(scene)gl.deleteBuffer(scene.mesh);
+   scene={key,mesh:buffer(new Float32Array(V)),sol,ranges};V=prev;sol=previousSol;
+   bake();labelCanvas=null;
+  }
+  sol.push(...scene.sol);
+ }
+ function draw(eye,r,u,f,sx,sy,light){
+  const day=clamp((light.light[1]-.18)/.72,0,1);
+  function uniforms(sh){
+   gl.useProgram(sh.p);
+   for(const [name,value] of Object.entries({eye,r,u,f,sky:light.sky}))gl.uniform3fv(sh.loc(name),value);
+   gl.uniform2f(sh.loc('scale'),sx,sy);gl.uniform1f(sh.loc('day'),day);gl.uniform1f(sh.loc('warm'),1-Math.abs(2*day-1));gl.uniform1f(sh.loc('clock'),t);
+  }
+  const sh=gpu.main;uniforms(sh);
+  gl.uniform1f(sh.loc('loaded'),state.ready?1:0);gl.uniform1f(sh.loc('shadeReady'),state.shadows?1:0);
+  useMesh(scene.mesh);
+  for(const b of scene.ranges){
+   const dx=b.cx-eye[0],dz=b.cz-eye[2],along=dx*f[0]+dz*f[2],across=dx*r[0]+dz*r[2];
+   if(b.radius<80&&(along < -b.radius-9||Math.abs(across)>Math.max(0,along)/sx+b.radius*2.3+12))continue;
+   gl.drawArrays(gl.TRIANGLES,b.first,b.count);
+  }
+  contacts(uniforms);
+  uniforms(gpu.sky);gl.bindBuffer(gl.ARRAY_BUFFER,gpu.tri);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.depthFunc(gl.LEQUAL);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS);
+  gl.useProgram(prog);bind(vbo);
+ }
+ return {label,state,attach,draw};
+})();

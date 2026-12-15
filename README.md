@@ -23,9 +23,34 @@ Open [http://localhost:8000](http://localhost:8000) in a browser with WebGL enab
 - `assets/` and root-level model/texture files — game art and environment resources.
 - `Download the full animation build.html` — preserved original single-file build.
 
+## Briar District
+
+The playable city spans 120 by 96 metres. Four avenues cross four streets. The office, west annex and optional east wing occupy the centre block. Briar Motors and its two display vehicles occupy the southeast block. The market and kiosks face Briar Street, with the parks and waterfront beyond them. Use **M** to choose any of the 15 destinations.
+
+- `src/briar-plan.js` holds the street axes, building footprints, protected entrances and parks. The independent checks in `src/city-plan.mjs` read the same data and include the dealership forecourt. The road corridor includes a one-metre minimum setback on each side.
+- `src/briar-world.js` and `src/briar-architecture.js` generate static geometry and solids. Streets have disjoint asphalt sections, raised curbs and explicit intersections. Streets terminate at the perimeter. Decorative background buildings across the water are outside the playable area.
+- `src/briar-renderer.js` stores the static city in a GPU buffer and culls batches behind the camera. It bakes a 2048-pixel shadow map when buildings change. Sun direction is fixed. The district clock changes the sky, window lighting and streetlights. Reflections are approximations. Lower-memory devices use smaller texture atlases. A colored fallback draws while materials stream in.
+- `src/briar-navigation.js` shares street dimensions with the minimap, route planner and vehicle collision checks. Doors and building fronts keep their collision boxes. Pedestrian routes are checked against solids. Moving people and passing traffic can temporarily obstruct a route.
+- `src/briar-people.js` supplies shaped mesh profiles for the animated character rig. `node scripts/pack-cars.mjs` regenerates `src/briar-fleet.js` from NormalCar1, NormalCar2, SportsCar and SportsCar2 in this repository. The compact, sedan, coupe and luxury vehicles use these meshes. The bike, pickup and ice cream van retain their specialized geometry.
+
+### Materials and design references
+
+The [Poly Haven CC0 collection](https://polyhaven.com/license) supplied the following surfaces. Each has a color texture and an OpenGL normal map, converted to WebP for local delivery. The first four use 2048-pixel color textures. Other color maps and all normal maps use 1024 pixels.
+
+- [Clean asphalt](https://polyhaven.com/a/clean_asphalt)
+- [Concrete pavement](https://polyhaven.com/a/concrete_pavement)
+- [Red brick](https://polyhaven.com/a/red_brick)
+- [Sandstone blocks](https://polyhaven.com/a/sandstone_blocks_05)
+- [Weathered brown planks](https://polyhaven.com/a/weathered_brown_planks)
+- [Concrete wall](https://polyhaven.com/a/concrete_wall_004)
+- [Grass and rock](https://polyhaven.com/a/aerial_grass_rock)
+- [Grey roof](https://polyhaven.com/a/grey_roof_01)
+
+Design references include [NACTO lane widths](https://nacto.org/publication/urban-street-design-guide/street-design-elements/lane-width/), [MDN WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) and [LearnOpenGL shadow mapping](https://learnopengl.com/Advanced-Lighting/Shadows/Shadow-Mapping). Dimensions are tuned for gameplay.
+
 ## Controls
 
-The in-game HUD displays the current controls. Core movement uses WASD and mouse look. Career gameplay starts in third-person; press B to cycle third-person, first-person, and front-facing outfit camera views. Shift sprints, C crouches, E interacts, G enters/exits vehicles, and M opens the map.
+The in-game HUD displays the current controls. Core movement uses WASD and mouse look. Career gameplay starts in third-person. Press B to cycle third-person, first-person, and front-facing outfit camera views. Shift sprints, C crouches, E interacts, G enters/exits vehicles, and M opens the map.
 
 ## Play a district job
 
@@ -47,7 +72,7 @@ After seven paid consulting contracts, buy the $7,200 ice cream van at Briar Mot
 
 ## Driving and city life
 
-Select an owned vehicle at Briar Motors, find an open stretch of street and press **G**. Use **W/S** for throttle and reverse, **A/D** to steer, **Space** to brake and **G** to return to walking. Park before entering a building or using a business counter. Three vehicles circulate around the market and slow for nearby pedestrians and the player. Traffic is confined to that circuit. Street lighting and sky color follow the saved district clock.
+Select an owned vehicle at Briar Motors, find an open stretch of street and press **G**. Use **W/S** for throttle and reverse, **A/D** to steer, **Space** to brake and **G** to return to walking. Park before entering a building or using a business counter. Seven vehicles circulate around the western blocks and yield to the player. Traffic is confined to that circuit. Street lighting and sky color follow the saved district clock.
 
 ## Validation
 
@@ -71,6 +96,7 @@ With the server running on port 8000, install Playwright and Chromium for testin
 ```bash
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
+node scripts/briar-check.cjs
 node scripts/street-check.cjs
 node scripts/district-check.cjs
 node scripts/operations-check.cjs
@@ -79,6 +105,7 @@ node scripts/van-check.cjs
 
 Set `GAME_URL` or `CHROME_BIN` to override the address or browser executable. Each test uses an isolated browser profile.
 
+- Briar checks load all textures, verify WebGL state, sweep all eight roads, and check entrances, counters, both office doors, the full vehicle roster and sidewalk routes in a fresh and upgraded district.
 - Street checks advance rendered frames in all camera modes, drive and brake, check the traffic circuit against static collisions, and verify storefront entrance and exit positions.
 - District checks buy the first shop and use keyboard and menu interactions to complete its first follow-up across a reload. The test advances along route coordinates and checks collisions. Separate fixtures exercise 60 settlement paths, duplicate collection, cancellation, legacy timed jobs and the sales bonus.
 - Operations checks simulate the extraction result and verify the Sundial reward, promotion responses, timeouts and reload behavior.
@@ -97,6 +124,6 @@ npx wrangler deploy --dry-run
 npm run preview
 ```
 
-The build checks the source and creates `dist/` with the entry page, its local scripts and stylesheet, and a SHA-256 manifest. It excludes the original uploads, model archives, tests and build tooling. Add new runtime resources to the build if the game starts loading additional files.
+The build checks the source and creates `dist/` with the entry page, its local scripts, stylesheet, 16 material files and a SHA-256 manifest. It excludes the original uploads, model archives, tests and build tooling. Add new runtime resources to the build if the game starts loading additional files.
 
 After a production push, compare the public [release manifest](https://game.corsonesconsulting.workers.dev/release.json) with the local `dist/release.json`. Then open the [live game](https://game.corsonesconsulting.workers.dev/) in a fresh browser session. GitHub validation and the Cloudflare deployment are separate checks.

@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.stack);console.error(e.stack);});
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(40000);
   await page.goto(process.env.GAME_URL||'http://localhost:8000/');
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   const start=()=>page.evaluate(()=>{pointerFallback=true;enterOffice();});

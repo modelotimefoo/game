@@ -1,0 +1,150 @@
+'use strict';
+
+// Test all four separating axes of an oriented car against an axis-aligned solid.
+function carBody(a,b,angle,q){
+ const w=q.kind==='bike'?.36:q.kind==='van'?.96:.87;
+ const h=q.kind==='bike'?.87:q.kind==='van'?1.61:q.kind==='truck'?1.49:1.34;
+ const s=Math.sin(angle),c=Math.cos(angle),S=Math.abs(s),C=Math.abs(c);
+ return (X,Z,u,v)=>{
+  const dx=a-X,dz=b-Z;
+  return Math.abs(dx)<u+w*C+h*S && Math.abs(dz)<v+w*S+h*C &&
+   Math.abs(c*dx+s*dz)<w+u*C+v*S && Math.abs(s*dx-c*dz)<h+u*S+v*C;
+ };
+}
+function vehicleClear(a,b,angle,q){
+ const intersects=carBody(a,b,angle,q);
+ if(Math.abs(a)>57.8||Math.abs(b)>45.8)return false;
+ // Subtract all pavement rectangles, including corners at junctions.
+ for(const o of pavements)if(intersects(...o))return false;
+ return !sol.some(o=>intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
+}
+const pavements=(()=>{
+ const bands=(list,end)=>[-end,...list.map(v=>v+Briar.half)].map((a,i)=>{
+  const b=i<list.length?list[i]-Briar.half:end;
+  return [(a+b)/2,(b-a)/2];
+ });
+ return bands(Briar.east,60).flatMap(([x,w])=>bands(Briar.south,48).map(([z,d])=>[x,z,w,d]));
+})();
+
+// Clockwise loop in the right-hand lanes around the two western blocks.
+const lane={l:Briar.east[0]+1.75,r:Briar.east[1]-1.75,f:Briar.south[0]+1.75,k:Briar.south[2]-1.75,radius:2.65};
+const lapLength=2*(lane.r-lane.l+lane.k-lane.f-4*lane.radius)+2*Math.PI*lane.radius;
+const districtCars=['compact','coupe','sedan','luxury','compact','sedan','coupe'].map((id,i)=>({id,at:i*lapLength/7,speed:0}));
+function lanePoint(distance){
+ const {l,r,f,k,radius:R}=lane;
+ let t=(distance%lapLength+lapLength)%lapLength;
+ for(const [a,b,angle,len] of [[l+R,f,Math.PI/2,r-l-2*R],[r,f+R,Math.PI,k-f-2*R],[r-R,k,Math.PI*1.5,r-l-2*R],[l,k-R,Math.PI*2,k-f-2*R]]){
+  const X=Math.sin(angle),Z=-Math.cos(angle);
+  if(t<=len)return {x:a+t*X,z:b+t*Z,yaw:angle};
+  t-=len;
+  if(t<=Math.PI*R/2+1e-8){
+   const yaw=angle+t/R;
+   return {x:a+len*X+R*(Math.cos(angle)-Math.cos(yaw)),z:b+len*Z+R*(X-Math.sin(yaw)),yaw};
+  }
+  t-=Math.PI*R/2;
+ }
+}
+function trafficStep(dt){
+ for(const car of districtCars){
+  const p=lanePoint(car.at),near=lanePoint(car.at+2.8);
+  const wait=Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?4.3:2.35)||
+   districtCars.some(q=>q!==car&&(q.at-car.at+lapLength)%lapLength<5.6);
+  car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
+  const at=(car.at+car.speed*dt)%lapLength,next=lanePoint(at);
+  if(Math.hypot(next.x-x,next.z-z)>(driving?3.65:2.04))car.at=at;
+  else car.speed=0;
+ }
+}
+function trafficMesh(){
+ for(const car of districtCars){
+  const p=lanePoint(car.at);
+  if(Math.hypot(p.x-x,p.z-z)<62)movingVehicle(car.id,p.x,p.z,p.yaw,car.speed<.4);
+ }
+}
+function trafficAt(a,b,r=.24){
+ return districtCars.some(car=>{
+  const p=lanePoint(car.at);
+  return Math.hypot(a-p.x,b-p.z)<r+2&&carBody(p.x,p.z,p.yaw,vehicles[car.id])(a,b,r,r);
+ });
+}
+function driveClear(a,b,angle,q){
+ return vehicleClear(a,b,angle,q)&&!trafficAt(a,b,q.kind==='bike'?.92:q.kind==='van'?1.87:1.66);
+}
+function playerClear(a,b){
+ const street=hub&&!ofloor&&!districtInterior&&!cityDefenseArea(a,b);
+ if(blocked(a,b,street?.30:.23))return false;
+ if(!hub||raid||survival||ofloor||districtInterior)return true;
+ if(trafficAt(a,b,.31))return false;
+ return !streetNPCs.some(n=>{
+  const d=Math.hypot(a-n.x,b-n.z);
+  return d<.58&&d<Math.hypot(x-n.x,z-n.z);
+ });
+}
+function resetStreetNPCs(){
+ streetNPCs=[];
+ function add(route){
+  if(!route.every((p,i)=>{
+   const q=route[(i+1)%route.length];
+   return walkLine(p[0],p[1],q[0],q[1]);
+  }))return;
+  const i=streetNPCs.length;
+  const [a,b]=route[0],[c,d]=route[1],amount=.14+(i*17%71)/100;
+  streetNPCs.push({x:a+(c-a)*amount,z:b+(d-b)*amount,fx:1,fz:0,route,i:1,pause:0,speed:.88+(i%6)*.074,phase:i*1.713,behavior:i%3===0?'shopper':'walk'});
+ }
+ for(const {l,r,f,k} of Briar.blocks){
+  for(const z of [f+1.22,k-1.22])add([[l+1.24,z],[r-1.24,z]]);
+  for(const x of [l+1.21,r-1.21])add([[x,f+2.4],[x,k-2.4]]);
+ }
+ for(const z of [-44.61,44.69])add([[-54,z],[54,z]]);
+}
+function cityLifeTick(dt){
+ if(!hub||raid||survival||districtInterior||ofloor)return;
+ trafficStep(dt);
+ for(const n of streetNPCs){
+  if(n.pause>0){n.pause-=dt;continue;}
+  const q=n.route[n.i],dx=q[0]-n.x,dz=q[1]-n.z,d=Math.hypot(dx,dz);
+  if(d<.025){n.i=1-n.i;n.pause=n.behavior==='shopper'?2.1:.37;continue;}
+  const step=Math.min(d,n.speed*dt),X=n.x+dx/d*step,Z=n.z+dz/d*step;
+  if(Math.hypot(x-X,z-Z)<.61||blocked(X,Z,.22)||
+   streetNPCs.some(o=>o!==n&&Math.abs(o.x-X)<.6&&Math.abs(o.z-Z)<.6&&Math.hypot(o.x-X,o.z-Z)<.59)){
+   n.i=1-n.i;n.pause=.75;continue;
+  }
+  n.x=X;n.z=Z;n.fx=dx/d;n.fz=dz/d;
+ }
+}
+function mapColor(p){
+ if(p.kind==='lot')return cityState().lots[p.id]?'#357c64':'#706477';
+ return ({home:'#648e7d',visit:'#927044',row:'#33474c',market:'#347380',kiosk:'#347380',motors:'#347380'})[p.kind];
+}
+function mapRects(rect){
+ for(const a of Briar.east)rect(a,0,7.1,96,'#41555a');
+ for(const b of Briar.south)rect(0,b,120,7.1,'#41555a');
+ for(const p of Briar.parks)rect(p.x,p.z,p.w,p.d,'#386148');
+ for(const p of Briar.sites){
+  if(p.kind==='home'){
+   rect(-8.5,-1.1,7,8.8,mapColor(p));rect(renovated('wing')?3:0,0,renovated('wing')?16:10,11,mapColor(p));
+  }else rect(p.x,p.z,p.w,p.d,mapColor(p));
+ }
+}
+function districtMiniMap(){
+ const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/124,X=v=>c.width/2+v*S,Z=v=>c.height/2+v*S;
+ ctx.fillStyle='#0c2025';ctx.fillRect(0,0,c.width,c.height);
+ mapRects((a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);});
+ markDestination(ctx,X,Z);
+ ctx.save();ctx.translate(X(x),Z(z));ctx.rotate(yaw);ctx.fillStyle='#ffcf70';ctx.strokeStyle='#16212b';
+ ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ ctx.fillStyle='#e5dac3';ctx.font='bold 10px sans-serif';ctx.fillText('N ↑',6,12);
+}
+function cityMap(){
+ const target=destination();
+ let svg='<svg class="city-map" viewBox="-62 -50 124 100" role="img" aria-label="Briar District map"><rect x="-62" y="-50" width="124" height="100" fill="#12282d"/>';
+ mapRects((a,b,w,h,fill)=>{svg+='<rect x="'+(a-w/2)+'" y="'+(b-h/2)+'" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'"/>';});
+ function label(a,b,name,size=1.85){svg+='<text x="'+a+'" y="'+(b+.65)+'" text-anchor="middle" fill="#fff5da" font-size="'+size+'" font-weight="700">'+name+'</text>';}
+ const names={home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
+ for(const p of Briar.sites)if(names[p.id])label(p.x,p.z,names[p.id],p.w<10?1.55:1.85);
+ if(target){
+  svg+='<polyline points="'+districtTrail(target).map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#7afde9" stroke-width=".62"/><circle cx="'+target.x+'" cy="'+target.z+'" r="1.55" fill="#7afde9"/>';
+ }
+ label(-45,46,'GOLD / YOU');label(44,46,'NORTH ↑');
+ return svg+'<circle cx="'+x+'" cy="'+z+'" r="1.36" fill="#ffca6b" stroke="#102124" stroke-width=".32"/></svg>';
+}

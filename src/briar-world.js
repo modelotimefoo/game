@@ -1,0 +1,140 @@
+'use strict';
+
+function buildBriar(batch){
+ const {east,south,half,blocks,sites}=Briar;
+ const iron='#313e43',ivory='#e7dec1',sand='#bbb5a7';
+ const flat=(x,z,w,d,y,c,m=40)=>atlasQuad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],c,m);
+ const gaps=(list,end)=>[-end,...list.map(v=>v+half)].map((a,i)=>[a,i<list.length?list[i]-half:end]);
+ const xs=gaps(east,60),zs=gaps(south,48);
+ function street(){
+  for(const x of east)flat(x,0,half*2,96,-.05,'#646872',30);
+  for(const [a,b] of xs){
+   for(const z of south)flat((a+b)/2,z,b-a,half*2,-.05,'#646872',30);
+   for(const [c,d] of zs){
+    const x=(a+b)/2,z=(c+d)/2,w=b-a,h=d-c;
+    box(x,-.096,z,w,.16,h,'#b8b4ad',31);
+    for(const s of [-1,1]){
+     box(x+s*(w/2-.092),-.026,z,.184,.082,h,sand,35);
+     box(x,-.026,z+s*(h/2-.092),w-.368,.082,.184,sand,35);
+    }
+   }
+  }
+  function markings(axis,lines,intervals){
+   for(const q of lines)for(const [a,b] of intervals){
+    const stripe=(u,v,w,d,col=ivory,y=-.038)=>axis?flat(q+u,v,w,d,y,col):flat(v,q+u,d,w,y,col);
+    const span=b-a;
+    if(span<6)continue;
+    for(const s of [-1,1]){
+     stripe(s*3.23,(a+b)/2,.083,span-.7);
+     stripe(s*.11,(a+b)/2,.068,span-6.4,'#d5a44a');
+     const end=s>0?a:b;
+     for(let j=-6;j<=6;j++)stripe(j*.485,end+s*1.25,.28,1.72,'#dfdbcf');
+     stripe((axis?1:-1)*s*1.66,end+s*2.72,2.94,.24);
+     const drain=end+s*4;
+     stripe(3.37*s,drain,.26,.69,iron);
+     for(let n=-3;n<=3;n++)stripe(3.37*s,drain+n*.08,.24,.031,'#909391',-.029);
+    }
+   }
+  }
+  markings(true,east,zs);markings(false,south,xs);
+ }
+ function lamp(x,z,label){
+  atlasLathe(x,z,[[0,.17],[.16,.17],[.22,.108],[.65,.093],[.72,.068],[3.65,.049],[3.78,.16]],iron,46,8);
+  boundary(x,z,.34,.34);
+  box(x,4,z,.34,.48,.34,'#ffe3ac',44);
+  for(const s of [-.17,.17])for(const b of [-.17,.17])box(x+s,4,z+b,.034,.48,.034,iron);
+  atlasLathe(x,z,[[4.24,.35],[4.47,.052],[4.58,.012]],iron,46,8);
+  if(label){
+   box(x,2.91,z,1.85,.38,.1,'#184539');
+   for(const i of [0,2])BriarArt.siteFrame(x,z,i).sign(label,0,2.91,.056,1.8,.35,'#fff6cf','#184539');
+  }
+ }
+ // Irregular, closed leaf clusters. A repeatable seed keeps the silhouette stable across rebuilds.
+ function tree(x,z,s,seed){
+  let a=seed+221;
+  const rnd=()=>((a=Math.imul(1664525,a)+1013904223>>>0)/4294967296);
+  const bark='#694632';
+  flat(x,z,1,1,.027,'#685444',34);
+  for(const side of [-1,1])for(let i=0;i<4;i++)flat(x+side*(.23+i*.074),z,.041,.98,.035,iron);
+  boundary(x,z,.44*s,.44*s);
+  atlasLathe(x,z,[[0,.215*s],[.27,.158*s],[2.15*s,.103*s],[3.22*s,.055*s]],bark,34,7);
+  for(let i=0;i<6;i++){
+   const angle=i*2.4,r=i===5?0:(.82+rnd()*.45)*s;
+   const u=x+Math.cos(angle)*r,v=z+Math.sin(angle)*r,h=(i===5?5:3.54+rnd()*.86)*s;
+   atlasBeam([x,(1.97+rnd()*.54)*s,z],[u,h,v],.106*s,bark,34);
+   const rad=(1.02+rnd()*.45)*s,colors=['#496b38','#5f833e','#537a44','#84983f','#708847'];
+   const col=colors[(i+seed)%colors.length],rings=[];
+   for(let j=0;j<5;j++){
+    const row=[],t=Math.PI*j/4;
+    for(let k=0;k<7;k++){
+     const an=k*Math.PI*2/7+j*.48,extent=rad*Math.sin(t)*(.77+rnd()*.43);
+     row.push([u+Math.cos(an)*extent,h+rad*Math.cos(t)*.9+(j%4?(rnd()-.5)*.33:0),v+Math.sin(an)*extent]);
+    }
+    rings.push(row);
+   }
+   for(let j=0;j<4;j++)for(let k=0;k<7;k++){
+    const l=(k+1)%7,b=rings[j],c=rings[j+1];
+    if(j)atlasTri(b[k],b[l],c[k],col,45);
+    if(j<3)atlasTri(c[k],b[l],c[l],col,45);
+   }
+  }
+ }
+ function bench(x,z){
+  for(let j=-2;j<=2;j++)box(x,.47,z+j*.103,1.98,.075,.088,'#976644',34);
+  for(let j=0;j<3;j++)box(x,.68+j*.133,z+.26,1.98,.111,.062,'#9e694a',34);
+  for(const s of [-1,1]){
+   box(x+s*.76,.52,z+.23,.069,1.04,.065,iron);
+   box(x+s*.76,.22,z-.21,.069,.44,.065,iron);
+   box(x+s*.76,.665,z,.066,.05,.52,iron);
+  }
+  boundary(x,z,2,.59);
+ }
+ function perimeter(){
+  flat(0,79,245,62,-.65,'#398792',48);
+  for(const s of [-1,1]){
+   flat(70*s,0,20,96,-.2,'#756d62',35);
+   box(60.12*s,.59,0,.24,1.18,96,'#998575',33,true);
+   box(60.12*s,1.23,0,.3,.1,96,ivory,35);
+  }
+  flat(0,-60,165,24,-.2,'#756d62',35);
+  box(0,.65,-48.12,120,1.3,.24,'#a47b5f',32,true);
+  box(0,1.36,-48.12,120,.12,.32,ivory,35);
+  box(0,-.42,48.12,120,1.13,.24,sand,33,true);
+  for(let j=-60;j<=60;j+=2)box(j,.59,48,.094,1.18,.094,iron,46);
+  for(const h of [.37,.75,1.15])box(0,h,48,120,.065,.072,iron,46);
+  for(let j=-56;j<=56;j+=8){
+   box(j,.57,47.93,.46,1.14,.44,sand,33,true);
+   box(j,1.21,47.93,.56,.14,.54,ivory,35);
+  }
+  for(let i=-7;i<=7;i++){
+   const h=5+Math.abs((i*19)%14);
+   box(i*12,h/2,92,11,h,11,'#879492',35);
+   for(let j=2;j<h;j+=3)box(i*12,j,86.4,10,1.48,.2,iron,42);
+  }
+  BriarArt.skyline();
+ }
+ batch(0,0,200,()=>{street();perimeter();});
+ for(const p of sites)batch(p.x,p.z,Math.max(p.w,p.d)*.8+4,()=>p.kind==='home'?BriarArt.hq():BriarArt.build(p));
+ const names=['NORTH ST','FOUNDRY ST','BRIAR ST','THE QUAY'];
+ for(const {l,r,f,k,i,j} of blocks)batch((l+r)/2,(f+k)/2,23,()=>{
+  lamp(l+.45,f+.45,names[j]);lamp(r-.45,k-.45,names[j+1]);
+  for(const s of [-1,1]){
+   const X=s===1?r-.56:l+.56;
+   tree(X,(f+k)/2,.85+((i+j)%3)*.08,10+i+j*4+s);
+   const Z=s===1?k-.51:f+.51;
+   if(j!==2&&!(i===1&&j===0))tree((l+r)/2+s*7,Z,.86,23+i*3+j+s);
+  }
+ });
+ for(const [i,p] of Briar.parks.entries())batch(p.x,p.z,18,()=>{
+  for(const s of [-1,1]){
+   const X=p.x+s*(p.w+2)/4;
+   flat(X,p.z,p.w/2-1,p.d,.023,'#658066',36);
+   tree(X+s*2.8,p.z,1.1,i*9+5+s);
+   bench(X-s*2.4,p.z+.61);
+  }
+ });
+ for(const side of [-1,1])batch(side*57,0,55,()=>{
+  for(const j of [-33,-24,-18,-5,4,18,24,33])tree(side*57.83,j,1.04,j+41+side);
+  for(const j of [6,12,26,34,44]){tree(j*side,-45.97,1.08,j+side);bench(j*side,46.09);}
+ });
+}

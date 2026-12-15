@@ -52,3 +52,21 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
 #modal[data-screen=vending] .flavor-2::before{background:#885742}
 #modal[data-screen=vending] .flavor-3::before{background:#91d8bc}
 #modal[data-screen=vending] #buttons button:not(:last-child):hover{background:#2d554b}
+
+/* Keep the full district visible while choosing a destination. */
+#modal:has(.district-guide){place-items:center;background:#081218b0}
+#modal:not(.title-screen):has(.district-guide) article{width:min(1100px,100%);max-width:100%}
+.district-guide .city-map{width:100%;border-radius:6px}
+@media(min-width:790px){
+ .district-guide{grid-template-columns:1.57fr minmax(290px,1fr)}
+ .district-guide .pin-grid button{font-size:12px;line-height:1.18;padding:6px;min-height:34px}
+ .district-guide>div>p{margin:0 0 8px}
+ #modal:has(.district-guide) h1{font-size:26px;margin:5px 0}
+ #modal:has(.district-guide) .stationbar{display:none}
+ #modal:not(.title-screen):has(.district-guide) article{padding-top:12px}
+}
+#hint{top:40%;pointer-events:none}
+@media(min-width:790px){
+ .district-guide .city-map{max-height:calc(100dvh - 238px);min-height:280px}
+ #modal:not(.title-screen):has(.district-guide) #buttons button{flex:1 1 auto;width:auto}
+}

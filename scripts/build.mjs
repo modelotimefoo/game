@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import './smoke-check.mjs';
+import { packed } from './pack-cars.mjs';
+if(readFileSync('src/briar-fleet.js','utf8')!==packed)throw Error('Regenerate vehicle meshes with node scripts/pack-cars.mjs');
 
 // Only ship the browser entry point and local scripts/styles it references.
 const out = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -15,9 +17,17 @@ for(const [,path] of html.matchAll(/(?:src|href)="([^"]+)"/g)){
   if(path.endsWith('.js')) new Script(source,{filename:path});
   files.set(path,source);
 }
+const assets=new Script(files.get('src/briar-renderer.js')+';cityFiles').runInNewContext();
+for(const file of assets){
+ if(!/^textures\/[a-z0-9_-]+\.webp$/.test(file))throw Error('Invalid texture path');
+ const data=readFileSync(file);
+ if(data.toString('ascii',8,12)!=='WEBP')throw Error('Invalid material '+file);
+ files.set(file,data);
+}
 const hashes = {};
 for(const [path,source] of files) hashes[path]=createHash('sha256').update(source).digest('hex');
 rmSync(out,{force:true,recursive:true});
+mkdirSync(join(out,'textures'),{recursive:true});
 mkdirSync(join(out,'src'),{recursive:true});
 for(const [path,source] of files) writeFileSync(join(out,path),source);
 writeFileSync(join(out,'release.json'),JSON.stringify({files:hashes},null,2)+'\n');

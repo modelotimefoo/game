@@ -1,11 +1,11 @@
 'use strict';
 
 const vanStops=[
- {name:'East Broad Park',x:25,z:13},
- {name:'Foundry Terrace',x:25,z:23},
- {name:'Festival Green',x:17,z:29},
- {name:'South Promenade',x:8,z:29},
- {name:'Briar Stadium shuttle',x:1,z:29}
+ {name:'East Broad crossing',x:18,z:13},
+ {name:'Motor Row',x:18,z:25},
+ {name:'Festival Green',x:13,z:40},
+ {name:'South Promenade',x:6,z:40},
+ {name:'Briar Quay',x:-4,z:40}
 ].map((p,i)=>({...p,id:'van-'+i,vanStop:true}));
 const vanRoutes=[[0],[0,1],[1,2],[0,2,3],[1,3,4],[0,1,2,3,4]];
 const vanFlavors=['Vanilla','Strawberry','Chocolate','Mint'];
@@ -39,7 +39,7 @@ function dispatchVan(job){
  if(!hub||raid||survival||businessMissionState().active!==job||!vehicleState().owned.icecream)return;
  vehicleState().active='icecream';
  districtPin=null;districtInterior=null;ofloor=0;carry=null;
- x=25;z=5;yaw=Math.PI;pitch=0;height=STAND_EYE;land();
+ x=18;z=4;yaw=Math.PI;pitch=0;height=STAND_EYE;land();
  driveSpeed=driveWheel=0;driving=true;job.travel=0;
  officeBuild();save();play();notice('Drive to the mint ring and brake with Space.');
  fitToast(job.name,'Follow the mint line. Space to brake · E to serve');
@@ -118,24 +118,6 @@ function finishVanStop(job,stop){
 }
 
 // Painted service lane through East Broad and along the promenade.
-function vanRoad(){
- floor(25,16,3.8,29.8,19,'#465359',.018);
- floor(12,29,22.3,3.8,19,'#465359',.019);
- for(let i=3;i<27;i+=3){
-  box(25,.028,i,.08,.012,1.14,'#e3d8ae',6);
-  if(i<23)box(i,.029,29,1.14,.012,.08,'#e3d8ae',6);
- }
- for(let i=0;i<vanStops.length;i++){
-  const p=vanStops[i],side=i<2;
-  for(const j of [-1,1]){
-   box(p.x+(side?1.71:j*1.55),.045,p.z+(side?j*1.55:1.71),side?.46:.09,.02,side?.09:.46,'#f5d294',6);
-  }
-  const a=p.x+(side?2.02:0),b=p.z+(side?0:2.02);
-  box(a,1,b,.065,2,.065,'#495759',4);
-  box(a,1.85,b,.51,.51,.13,'#ffcf95',6);
-  box(a,1.86,b,.29,.29,.16,'#386a66',4);
- }
-}
 function vanTrim(){
  const cream='#ffefc4',mint='#5bb6ab',pink='#e58084';
  for(const side of [-1,1]){

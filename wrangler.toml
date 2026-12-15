@@ -3,7 +3,7 @@ compatibility_date = "2026-12-01"
 
 [build]
 command = "node scripts/build.mjs"
-watch_dir = ["src", "index.html"]
+watch_dir = ["src", "textures", "index.html"]
 
 [assets]
 directory = "./dist"

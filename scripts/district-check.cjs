@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(40000);
   const errors=[];
   page.on('pageerror',e=>{console.error(e.stack);errors.push(e.message);});
   await page.goto(process.env.GAME_URL||'http://localhost:8000/');

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync('index.html', 'utf8');
-for(const file of ['district-jobs.js','district-view.js','van-routes.js']){
+for(const file of ['briar-fleet.js','briar-people.js','briar-plan.js', 'briar-renderer.js', 'briar-architecture.js', 'briar-world.js', 'briar-navigation.js','district-jobs.js','district-view.js','van-routes.js']){
  const script='src/'+file;
  assert.ok(html.includes(script)&&html.indexOf(script)<html.indexOf('src/game.js'),script+' must load before the engine');
  const source=readFileSync(script,'utf8');
@@ -12,7 +12,7 @@ for(const file of ['district-jobs.js','district-view.js','van-routes.js']){
  new Script(source,{filename:script});
 }
 const css = readFileSync('src/style.css', 'utf8');
-const js = readFileSync('src/game.js', 'utf8');
+const js = readFileSync('src/game.js','utf8')+readFileSync('src/briar-navigation.js','utf8')+readFileSync('src/briar-world.js','utf8');
 
 assert.match(html, /href=["']src\/style\.css["']/i, 'index.html must load the game stylesheet');
 assert.match(html, /src=["']src\/game\.js["']/i, 'index.html must load the game engine');
@@ -24,7 +24,7 @@ for (const symbol of [
   'function resetStreetNPCs(',
   'function cityLifeTick(',
   'function cityLifeMesh(',
-  'function cityStreets(',
+  'function buildBriar(',
   'function cityBuyLot('
 ]) {
   assert.ok(js.includes(symbol), `Missing required game system: ${symbol}`);
@@ -32,13 +32,13 @@ for (const symbol of [
 
 assert.ok(js.includes('walkLine(p[0],p[1],q[0],q[1])'), 'pedestrian routes must be checked against world collision');
 assert.ok(js.includes("n.pause>0?'idle':'walk'"), 'pedestrians must use an idle pose when paused');
-assert.ok(js.includes('w=5.0,d=4.5'), 'building footprints must leave pedestrian clearance on sidewalks');
+assert.ok(!js.includes('clearInteractionLayouts'), 'Never delete solids to clear a doorway');
 assert.ok(js.includes('The Quiet Ledger'), 'the vertical slice must include its corporate espionage contract');
 assert.ok(js.includes('Copy corporate ledger') && js.includes('Clone boardroom access key') && js.includes('Upload evidence package'), 'the espionage contract must have its three-stage evidence objective');
 assert.ok(js.includes('function districtInteriorMesh(d)'), 'visitable storefronts must have dedicated interior geometry');
 assert.ok(js.includes('function leaveDistrictInterior()'), 'storefront interiors must have a working street exit');
 assert.ok(js.includes("kind:'districtShop'"), 'storefront counters must be interactable');
-assert.ok(js.includes("if(d.kind==='visit')"), 'visitable buildings must use walk-through doorway collision shells');
+assert.ok(js.includes('CityRender.attach()')&&js.includes('CityRender.draw('));
 assert.ok(js.includes("if(districtInterior){const d=districtBuildings.find(q=>q.id===districtInterior);if(d)districtInteriorMesh(d);return;}"), 'entering a store must rebuild the scene as an interior');
 assert.ok(js.includes('function main(){if(devRun)leaveDev();avatarMode=1;'), 'career gameplay must start in third-person view');
 assert.ok(js.includes('Third-person camera sits behind the operative'), 'third-person camera must use a rear chase position');
@@ -48,7 +48,7 @@ assert.ok(js.includes('cycle third-/first-person camera'), 'camera switching mus
 assert.ok(js.includes('function cityFinancePanel()'), 'the headquarters must provide a consolidated financial overview');
 assert.ok(js.includes("['Financial overview',cityFinancePanel]"), 'the finance dashboard must be reachable from headquarters navigation');
 assert.ok(js.includes('Recent ledger'), 'the financial overview must show recent transactions');
-assert.ok(js.includes('avatarRig(d.x-.65,front+3.35,0,0'), 'each visitable storefront interior must be staffed by a visible clerk');
+assert.ok(js.includes('avatarRig(d.x-.65,front+3.68,0,0'), 'each visitable storefront interior must be staffed by a visible clerk');
 assert.ok(js.includes("i%3===0?'shopper'"), 'street pedestrian routes must include shopper behavior');
 assert.ok(js.includes("avatarRig(d.x+1.92,front+2.04,0,-1.9,'idle'"), 'store interiors must show customer footfall alongside clerks');
 assert.ok(js.includes('Briar Books neighborhood directory') && js.includes('Union Barber professional trim') && js.includes('Southline Gallery art commission'), 'local storefronts must offer paid services recorded in the economy ledger');

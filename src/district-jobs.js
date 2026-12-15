@@ -111,11 +111,12 @@ function destination(){
  const d=stopFor(job)||districtStop(districtPin);
  if(d)return {id:d.id,name:d.name,x:d.x,z:d.z-d.d/2-1.04};
  if(!districtPin)return null;
- const lot=cityLots.find(l=>l.id===districtPin);
- if(lot)return {id:lot.id,name:lot.name,x:lot.x,z:lot.z+lot.d/2+1.18};
- if(districtPin==='home')return {id:'home',name:'Headquarters',x:.95,z:6.25};
- if(districtPin==='motors')return {...dealerPoint,id:'motors',name:'Briar Motors'};
- return null;
+ const p=Briar.byId[districtPin];
+ if(!p)return null;
+ const dest=Briar.door(p);
+ if(p.kind==='kiosk')dest.z=p.z-p.d/2+2.85;
+ if(p.kind==='market'){dest.x=2.9;dest.z=22.02;}
+ return dest;
 }
 function directionLabel(){
  const target=destination();
@@ -131,7 +132,7 @@ function directionLabel(){
 }
 function districtDirectory(){
  const job=businessMissionState().active;
- const choices=[['home','Headquarters'],['motors','Briar Motors'],...districtBuildings.filter(d=>d.kind==='visit').map(d=>[d.id,d.name]),...cityLots.map(l=>[l.id,l.name])];
+ const choices=[['home','Headquarters'],['motors','Briar Motors'],...Briar.sites.filter(p=>['market','kiosk'].includes(p.kind)).map(p=>[p.id,p.name]),...districtBuildings.filter(d=>d.kind==='visit').map(d=>[d.id,d.name]),...cityLots.map(l=>[l.id,l.name])];
  const actions=[['Return to game',()=>play()],['City properties',()=>cityPanel('lots')]];
  if(job?.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
  if(leadFor(job)||job?.vanRoute)actions.push(['Cancel district job',()=>panel('DISTRICT / ROUTE','Cancel '+job.name+'?',
@@ -154,15 +155,19 @@ let districtField=null;
 function districtTrail(target){
  if(!target||districtInterior||ofloor)return [];
  if(!doorOpen&&cityDefenseArea(x,z))target={id:'lobby',x:.95,z:4.8};
- const clearance=target.vanStop&&driving?1.60:.24;
- const w=273,h=305,key=(a,b)=>Math.round((a+34)*4)+w*Math.round((b+32)*4);
- const point=k=>[(k%w)/4-34,Math.floor(k/w)/4-32];
+ const clearance=target.vanStop&&driving?1.60:.31;
+ const w=481,h=385,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+48)*4);
+ const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-48];
  if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
-   const left=Math.max(0,Math.ceil((o.l+34-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+34+clearance)*4));
+   const left=Math.max(0,Math.ceil((o.l+60-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+60+clearance)*4));
    if(left>right)continue;
-   for(let j=Math.max(0,Math.ceil((o.f+32-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+32+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
+   for(let j=Math.max(0,Math.ceil((o.f+48-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+48+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
+  }
+  if(clearance>1)for(const [a,b,u,v] of pavements){
+   const left=Math.max(0,Math.ceil((a-u+60-clearance)*4)),right=Math.min(w-1,Math.floor((a+u+60+clearance)*4));
+   for(let j=Math.max(0,Math.ceil((b-v+48-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+48+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   let tail=0;
   for(let r=0;r<=5&&!tail;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
