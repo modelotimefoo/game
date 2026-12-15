@@ -55,3 +55,6 @@ console.log('BLACKLEDGER source smoke checks passed.');
 assert.ok(js.includes('function businessMarketPulse('), 'business demand must respond to a rotating local market cycle');
 assert.ok(js.includes('Community event nearby') && js.includes('Competitor promotion'), 'market conditions must include positive and negative demand events');
 assert.ok(js.includes('m.pulse.label') && js.includes('changes in ${m.pulse.nextChange} min.'), 'business operations and finance views must explain current market conditions');
+
+assert.ok(js.includes('gameMinute=minute??(L.day*1440+L.minute)'), 'market cycles must follow the saved in-game calendar rather than wall-clock time');
+assert.ok(js.includes('nextChange:(cycle+1)*30-gameMinute'), 'market pulse countdown must use in-game minutes');
