@@ -22,7 +22,7 @@ Open [http://localhost:8000](http://localhost:8000) in a browser with WebGL enab
 
 ## Controls
 
-The in-game HUD displays the current controls. Core movement uses WASD, mouse look, Shift to sprint, C to crouch, E to interact, G to enter/exit vehicles, and M for the map.
+The in-game HUD displays the current controls. Core movement uses WASD and mouse look. Career gameplay starts in third-person; press B to cycle third-person, first-person, and front-facing outfit camera views. Shift sprints, C crouches, E interacts, G enters/exits vehicles, and M opens the map.
 
 ## Validation
 
