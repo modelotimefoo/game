@@ -17,7 +17,7 @@ Open [http://localhost:8000](http://localhost:8000) in a browser with WebGL enab
 - `index.html` — game markup and entry point.
 - `src/game.js` — game logic, WebGL rendering, city simulation, missions, business progression, and controls.
 - `src/district-jobs.js` — neighborhood jobs, route selection, walking paths and payouts.
-- `src/van-routes.js` — van dispatch, customer tickets, stop markers and vending progression.
+- `src/van-routes.js` — van dispatch, stolen cargo, stop markers and smuggling progression.
 - `src/district-view.js` — daylight, traffic, driving camera and storefront furnishings.
 - `src/style.css` — HUD and menu styling.
 - `assets/` and root-level model/texture files — game art and environment resources.
@@ -54,21 +54,23 @@ The in-game HUD displays the current controls. Core movement uses WASD and mouse
 
 ## Play a district job
 
-1. Start a career and press **M → City properties**. Briar Jewelers costs $650 of your starting $800.
+1. Start a career and press **M → Businesses**. Briar Jewelers costs $650 of your starting $800.
 2. Press **M** in gameplay and select **Briar Jewelers**. Open the office front door with **E** and follow the mint line. It shows a walking route, which can use gaps too narrow for a car.
 3. Face the shop entrance, press **E**, and choose **Mission board → Start job**. The map tracks your destination automatically.
-4. At Southline Gallery, use **E** at the door and again at the counter. Select **Display Case Job**. Collect $260 here or take the mounting guide request to Briar Books & Records for $365 total. The second stop also earns one extra reputation point.
+4. At Southline Gallery, use **E** at the door and again at the counter. Select **Display Case Job**. Collect $260 here or take the stolen brooch to Briar Books & Records for $365 total. The second stop also earns one extra reputation point.
 5. Each stage adds 2.5% to sales at the originating business. Complete all six to reach 15%. Juniper Apothecary, Foundry Social Club, Switchyard Cafe and Briar Wash & Fold each have their own six jobs and sales bonuses.
 
 Only one business job can be active. The current stop survives a reload. To abandon a route without payment, open **M → Cancel district job** and confirm. Earlier stages stay complete. Existing timed jobs from older saves remain collectible from their boards. All newly started business jobs require player actions.
 
-## Ice cream routes
+After each job you can double-cross the crew. The original fee is banked. The bonus is about half of that fee, rounded to the nearest $5. You have 45 seconds to clear the red zone. Police respond and heat rises by 12. A citation or timeout forfeits the bonus. Replay scores after all six stages without increasing the sales cap.
 
-After seven paid consulting contracts, buy the $7,200 ice cream van at Briar Motors. Open **Business missions → Start job → Start at depot**. Dispatch puts you in the van on East Broad. The route list shows each stop before departure.
+## Contraband van routes
 
-- Follow the mint line, brake with **Space** inside the ring, then press **E** while still driving. Select the flavors in order from bottom to top. A first-try order earns $25. A wrong scoop resets that order and costs only that stop’s tip.
-- Fees and tips pay out after the last stop. Completed stops are saved. After a reload use **M → Resume at van depot** to drive from the depot to the next outstanding stop. Canceling forfeits the current route fee and tips.
-- Each of the six routes adds $90 per minute to passive vending income. At level six that’s $540 per minute, capped at $6,480 between collections. Open **Financial overview → Manage routes → Collect van income** to bank it. Finishing a new route also pays out income accrued at the previous level.
+After seven paid contracts, buy the $7,200 ice cream van at Briar Motors. Open **Business missions → Start job → Start at depot**. Dispatch puts you in the van on East Broad. The route list shows each stop before departure.
+
+- Follow the mint line, brake with **Space** inside the ring, then press **E** while still driving. Trade stolen goods in the order the buyer requests. A first-try handoff earns $25. A mistake costs the bonus and adds two heat once per stop.
+- Fees and bonuses pay out after the last stop. Completed stops are saved. After a reload use **M → Resume at van depot** to drive from the depot to the next outstanding stop. Canceling forfeits the current route fee and bonuses.
+- Each of the six routes adds $30 per minute to passive van racket income. At level six that’s $180 per minute, capped at $2,160 between collections. Open **Financial overview → Manage routes → Collect van income** to bank it. Finishing a new route also pays out income accrued at the previous level.
 
 ## Driving and city life
 
@@ -109,7 +111,7 @@ Set `GAME_URL` or `CHROME_BIN` to override the address or browser executable. Ea
 - Street checks advance rendered frames in all camera modes, drive and brake, check the traffic circuit against static collisions, and verify storefront entrance and exit positions.
 - District checks buy the first shop and use keyboard and menu interactions to complete its first follow-up across a reload. The test advances along route coordinates and checks collisions. Separate fixtures exercise 60 settlement paths, duplicate collection, cancellation, legacy timed jobs and the sales bonus.
 - Operations checks simulate the extraction result and verify the Sundial reward, promotion responses, timeouts and reload behavior.
-- Van checks simulate driving and braking on the first two routes. Later stages follow collision-checked route coordinates. The checks cover all 16 orders, retries, reloads, tips, income banking and the six-level cap.
+- Van checks simulate driving and braking on the first two routes. Later stages follow collision-checked route coordinates. The checks cover all 16 orders, retries, reloads, bonuses, income banking and the six-level cap.
 
 ## Publish the game on Cloudflare
 
@@ -156,7 +158,7 @@ Vehicle dimensions in metres are defined in src/briar-navigation.js. The mesh re
 
 ### Running a business
 
-Check rent and shop profit separately at a property. A hiring or upgrade preview shows the change in profit at current demand, estimated payback and the remaining balance. HQ's financial overview collects available rent, safe proceeds and vending income together. Existing properties stay owned. New rates also apply to elapsed time that has yet to be calculated. Use the up and down arrows at a counter, Enter to choose and Escape to back out where a back action is available. Music volume is saved with your profile.
+Check rent and shop profit separately at a property. A hiring or upgrade preview shows the change in profit at current demand, estimated payback and the remaining balance. HQ's financial overview collects available rent, safe proceeds and van racket income together. Existing properties stay owned. New rates also apply to elapsed time that has yet to be calculated. Use the up and down arrows at a counter, Enter to choose and Escape to back out where a back action is available. Music volume is saved with your profile.
 
 Run `node scripts/ledger-check.cjs` against the local server to check collections, investment previews and activity poses in both camera views.
 
@@ -172,8 +174,8 @@ Run `node scripts/navigation-check.cjs` to check 45 route connections, map inter
 
 Press M and choose North County. Follow either inner northbound road across North Street. The west farm is at the first rural crossing and the east airfield at the second. Approach the outdoor desks on foot and press E.
 
-Orchard Vale costs $450. Plant strawberries, peppers or blueberries. Time passes while the game is closed. Watering a batch once removes a quarter of its remaining time. Expand to four beds. Harvest and sell at the barn or select a delivery route and sell at Milepost Market for 40% extra. The packed produce remains in your save.
+Orchard Vale costs $450. Grow banned Emberbells, Goldwhisper or Void orchids. Time passes while the game is closed. Watering a batch once removes a quarter of its remaining time. Expand to four beds. Harvest and sell at the barn or select a delivery route and sell at Milepost Market for 40% extra. The contraband remains in your save.
 
-Northwind sells the Kestrel helicopter ($3,600) and Skylark plane ($5,200). Choose Fly at the airfield. Takeoff and altitude are automatic. Steer with A/D, use W/S to change speed and press G for automatic landing. Visit the farm from above before returning for a $165 helicopter charter or $215 plane charter. Flights stay over North County. Aircraft ownership is saved, flights are temporary.
+Northwind sells the Kestrel helicopter ($3,600) and Skylark plane ($5,200). Choose Fly at the airfield. Takeoff and altitude are automatic. Steer with A/D, use W/S to change speed and press G for automatic landing. Press E over the farm to drop the stolen art before returning for $165 by helicopter or $215 by plane. Returning without a drop pays nothing. Flights stay over North County. Aircraft ownership is saved, flights are temporary.
 
 Use scripts/county-check.cjs for road clearance, field and hangar access, growing, sales, purchase persistence and both flight modes.

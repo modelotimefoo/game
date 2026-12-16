@@ -39,17 +39,17 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
 }
 .scoop-row{display:flex;gap:6px;flex-wrap:wrap}
 .scoop-row span{display:grid;place-items:center;min-width:48px;min-height:38px;padding:0 8px;border:1px dashed #79968c;border-radius:20px;font-weight:700}
-.scoop-row .flavor-0{background:#f5e2b6;color:#3e3424}
+.scoop-row .flavor-0{background:#cfdce7;color:#3e3424}
 .scoop-row .flavor-1{background:#e999a6;color:#37131a}
-.scoop-row .flavor-2{background:#6b412c;color:#fff2d9}
+.scoop-row .flavor-2{background:#272637;color:#fff2d9}
 .scoop-row .flavor-3{background:#91d8bc;color:#132e23}
 #modal[data-screen=vending] #buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 #modal[data-screen=vending] #buttons button:not(:last-child){display:flex;gap:10px;align-items:center;min-height:54px;background:#183136;color:#f6f3e5;border-color:#52796d}
 #modal[data-screen=vending] #buttons button:last-child{grid-column:1/-1}
-#modal[data-screen=vending] #buttons button:not(:last-child)::before{content:"";display:inline-block;width:24px;height:24px;border-radius:50%;box-shadow:inset -4px -4px 0 #0002,0 0 0 2px #ffffff2b}
-#modal[data-screen=vending] .flavor-0::before{background:#f5e2b6}
+#modal[data-screen=vending] #buttons button:not(:last-child)::before{content:"";display:inline-block;width:24px;height:24px;clip-path:polygon(18% 0,82% 0,100% 33%,50% 100%,0 33%);box-shadow:inset -4px -4px 0 #0002,0 0 0 2px #ffffff2b}
+#modal[data-screen=vending] .flavor-0::before{background:#cfdce7}
 #modal[data-screen=vending] .flavor-1::before{background:#e999a6}
-#modal[data-screen=vending] .flavor-2::before{background:#885742}
+#modal[data-screen=vending] .flavor-2::before{background:#272637}
 #modal[data-screen=vending] .flavor-3::before{background:#91d8bc}
 #modal[data-screen=vending] #buttons button:not(:last-child):hover{background:#2d554b}
 
@@ -134,4 +134,15 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
 @media(max-height:620px),(max-width:760px){
  #stance.dashboard{bottom:12px;left:12px}
  #hud:has(#stance.dashboard:not([hidden])) #feed{bottom:103px}
+}
+
+.betrayal{margin:14px 0 4px;background:#342326;color:#efd5cb;border-left:3px solid #f2996f;padding:12px 15px;line-height:1.5;font-size:13px}
+.betrayal b{color:#ffc38e;letter-spacing:.03em}
+#modal article:has(.betrayal) #buttons button:last-child{border-color:#d59172;background:#4a2929;color:#ffe0c7}
+@media(min-width:700px) and (max-height:680px){
+ #modal:has(.betrayal) .stationbar{display:none}
+ #modal:has(.betrayal) h1{font-size:25px;margin:4px 0}
+ #modal:has(.betrayal) #text p{margin:7px 0}
+ #modal:has(.betrayal) #buttons{display:flex;gap:6px}
+ #modal:has(.betrayal) #buttons button{width:auto;flex:1 1 auto;font-size:13px;padding:9px}
 }

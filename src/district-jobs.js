@@ -1,46 +1,47 @@
 'use strict';
 
 // A lead at the first counter unlocks a choice between closing now and a second stop.
-const districtLeads = {
+// First stop, crime, lead, second stop, follow-up, board title and fee. Keep save indices stable.
+const districtLeads={
  cafe:[
-  ['books','Deliver breakfast for the reading group','The barber’s first appointments are running long.','barber','Drop off the spare pastries'],
-  ['pharmacy','Hand over the lunch boxes','The gallery staff missed the lunch cutoff.','gallery','Deliver the reserved sandwiches'],
-  ['barber','Set up the block party coffee bar','The bookseller can lend a second urn.','books','Collect the spare urn'],
-  ['gallery','Lay out the sponsor breakfast','A guest requested a list of ingredients.','books','Pick up printed menu cards'],
-  ['books','Confirm the conference headcount','The pharmacy team is joining the afternoon session.','pharmacy','Collect the extra meal vouchers'],
-  ['gallery','Sign the district catering agreement','A neighboring business wants a standing order.','barber','Confirm the weekly coffee delivery']
+  ["books", "Steal the banned first edition", "A collector will buy the margin notes separately.", "barber", "Fence the stolen notes", "Bootleg Press", 165],
+  ["pharmacy", "Lift the mayor’s silver service", "The buyer wants a matched set.", "gallery", "Steal the missing tray", "Silver Spoon", 260],
+  ["barber", "Take the bookie’s payments", "A second crew owes the house.", "books", "Collect the illegal wagers", "Coffee and Cash", 420],
+  ["gallery", "Rig the charity auction", "A losing bidder wants a refund off the books.", "books", "Sell a forged receipt", "Opening Bid", 590],
+  ["books", "Steal the private donor book", "The highest bidder wants an exclusive.", "pharmacy", "Sell the stolen list", "The Donor List", 820],
+  ["gallery", "Collect protection money", "The crew has one last debt outstanding.", "barber", "Collect the final protection payment", "Union Square", 1080]
  ],
  laundry:[
-  ['barber','Collect the linen bags','The curator also has linens ready for pickup.','gallery','Collect the exhibition tablecloths'],
-  ['pharmacy','Deliver the pressed uniforms','The barber needs clean aprons before opening.','barber','Exchange the apron bundles'],
-  ['gallery','Return the banquet linens','The bookshop is holding a second reception.','books','Deliver the spare runners'],
-  ['books','Collect the resort laundry manifest','The client needs a sample of the finished work.','gallery','Present the sample set'],
-  ['barber','Check the regional uniform order','The pharmacy added two new employees.','pharmacy','Register the extra uniforms'],
-  ['pharmacy','Confirm the district pickup schedule','The bookseller can bind the final agreement.','books','Collect the signed contract']
+  ["barber", "Steal the designer coats", "The auction house wants the whole collection.", "gallery", "Fence the stolen wardrobe", "Velvet Collar", 150],
+  ["pharmacy", "Trade counterfeit uniforms", "A buyer wants fake championship jackets too.", "barber", "Deliver the knockoffs", "Blue Ribbon", 245],
+  ["gallery", "Lift the silk exhibit", "A collector is looking for its original catalogue.", "books", "Sell the stolen silk", "Silk Road", 395],
+  ["books", "Pocket the costume grant", "A producer is offering another cut.", "gallery", "Take the second kickback", "The Wardrobe Fund", 560],
+  ["barber", "Steal the tailor’s designs", "The rival label pays for exclusivity.", "pharmacy", "Sell the stolen patterns", "Cut and Run", 790],
+  ["pharmacy", "Sell counterfeit designer labels", "The printer has a second banned run.", "books", "Take the bootleg stock", "Ghost Label", 1050]
  ],
  print:[
-  ['gallery','Check the display sketch','The stand needs a narrower base.','books','Pick up the revised mounting guide'],
-  ['books','Match the collector’s catalogue','The owner marked an unsigned miniature.','gallery','Confirm the artist’s initials'],
-  ['barber','Reserve a fitting for the host','The host wants an invitation for every guest.','books','Collect the guest cards'],
-  ['gallery','Verify the exchange receipt','The buyer requested a care kit.','pharmacy','Collect the polishing cloths'],
-  ['pharmacy','Pick up protective gloves','The curator can supervise the inventory.','gallery','Obtain the signed inventory'],
-  ['books','Review the gala guest book','A patron offered to sponsor the display.','barber','Confirm the sponsor’s pledge']
+  ["gallery", "Steal the sunstone brooch", "A collector wants the matching sketch.", "books", "Fence the stolen brooch", "Display Case Job", 260],
+  ["books", "Lift the collector’s signet", "A rival wants the family seal.", "gallery", "Sell the stolen signet", "Private Collection", 440],
+  ["barber", "Swap the stolen cufflinks", "A buyer wants the matching watch.", "books", "Trade the stolen watch", "Midnight Showcase", 680],
+  ["gallery", "Fence the stolen sapphire", "There is a second buyer for the setting.", "pharmacy", "Sell the stolen setting", "Collector Exchange", 940],
+  ["pharmacy", "Take the stolen heirlooms", "The curator has cash for the whole lot.", "gallery", "Fence the heirlooms", "Vault Night", 1300],
+  ["books", "Steal the gala tiara", "An anonymous bidder wants the entire set.", "barber", "Sell the stolen crown jewels", "High Society Score", 1750]
  ],
  studio:[
-  ['pharmacy','Collect the sealed samples','The shop has room for trial packs.','barber','Arrange a trial display'],
-  ['books','Trace the parcel receipt','A courier left the box with the curator.','gallery','Retrieve the missing box'],
-  ['barber','Deliver the sample case','The barber wants another batch for Friday.','pharmacy','Reserve Friday’s stock'],
-  ['pharmacy','Compare stock counts','The old supplier list is out of date.','books','Collect the new supplier directory'],
-  ['gallery','Review the client’s gift order','Each package needs a handwritten card.','books','Pick up the stationery'],
-  ['barber','Collect the unsold stock','The distributor agreed to an exchange.','pharmacy','Exchange the sealed cartons']
+  ["pharmacy", "Steal the banned moonbells", "A second florist wants a cutting.", "barber", "Sell the contraband blooms", "Night Bloom", 300],
+  ["books", "Claim the stolen orchid shipment", "The collector is paying double for rare colors.", "gallery", "Fence the stolen orchids", "The Lost Parcel", 500],
+  ["barber", "Sell banned glassvine", "A buyer wants the entire terrarium.", "pharmacy", "Trade the illicit collection", "Glass Garden", 760],
+  ["pharmacy", "Lift the rare seed stock", "A broker wants the field journal too.", "books", "Sell the stolen journal", "Midnight Inventory", 1040],
+  ["gallery", "Steal the protected star lilies", "A private garden has an open order.", "books", "Sell the banned lilies", "Private Reserve", 1420],
+  ["barber", "Fence the stolen specimen case", "The old curator wants one last forbidden bloom.", "pharmacy", "Trade the banned sun rose", "The Last Conservatory", 1900]
  ],
  tower:[
-  ['barber','Book the opening night quartet','The band needs a poster for the door.','gallery','Approve the poster proof'],
-  ['books','Collect the reservation list','The guest of honor was left off the list.','barber','Hand over a personal invitation'],
-  ['gallery','Approve the lounge artwork','The artist is available for a talk.','books','Reserve a signing table'],
-  ['books','Check the tournament draw','A local sponsor offered a prize.','gallery','Select a prize print'],
-  ['pharmacy','Collect the reception supplies','A guest requested a last-minute appointment.','barber','Arrange the appointment'],
-  ['gallery','Confirm the closing auction','The curator wants a permanent record.','books','Commission a bound catalogue']
+  ["barber", "Take illegal bets on opening night", "The house has a second pool running.", "gallery", "Pick up the side bets", "Opening Night", 340],
+  ["books", "Sell counterfeit club passes", "The guest list has another buyer.", "barber", "Sell the stolen guest list", "VIP Table", 560],
+  ["gallery", "Collect a rigged raffle payout", "The host is offering a cut of the pot.", "books", "Pocket the host’s bribe", "House Rules", 820],
+  ["books", "Rig the championship draw", "The promoter owes you a bonus.", "gallery", "Collect the kickback", "Fixed Odds", 1120],
+  ["pharmacy", "Steal the high roller’s chips", "The cashier has a private buyer.", "barber", "Fence the stolen chips", "High Roller", 1500],
+  ["gallery", "Take the underground casino pot", "A rival wants the house records.", "books", "Sell the stolen betting book", "The House Always Wins", 2050]
  ]
 };
 function jobSalesBonus(id){
@@ -58,11 +59,12 @@ function routeDescription(job){
  const lead=leadFor(job);
  return lead[job.extra?4:1]+' · '+stopFor(job).name;
 }
+function scoreHeat(job){return 3+job.i+(job.extra?4:0);}
 function routeBrief(job){
  const lead=leadFor(job);
- return `<section class="route-card"><small>${job.extra?'FOLLOW-UP':'DISTRICT JOB'} / ${job.name}</small>
+ return `<section class="route-card"><small>${job.extra?'FOLLOW-UP':'CREW JOB'} / ${job.name}</small>
  <h3>${routeDescription(job)}</h3>
- <p>${job.extra?lead[2]:'Enter the shop and speak to the clerk. Take the base payout or make one extra stop for a bonus.'}</p>
+ <p>${job.extra?lead[2]:'Meet the contact inside. Take your cut or chase the second score.'}</p>
  <b>${dollars(job.pay)} base · +${dollars(routeBonus(job))} bonus · +${job.extra?2:1} reputation</b></section>`;
 }
 function routeCounter(d){
@@ -74,21 +76,32 @@ function routeCounter(d){
  const actions=[['Collect '+dollars(job.pay+(extra?routeBonus(job):0)),()=>{
   if(!valid())return;
   const state=businessMissionState(),L=living();
-  if((state.done[job.id]||0)!==job.i)return;
+  if((state.done[job.id]||0)!==(job.repeat?6:job.i))return;
   economyTick();
   state.active=null;
-  state.done[job.id]=job.i+1;
+  if(job.repeat){
+   state.repeats??={};state.repeats[job.id]=(state.repeats[job.id]||0)+1;
+  }else state.done[job.id]=job.i+1;
+  L.heat=Math.min(100,L.heat+scoreHeat(job));
   const amount=job.pay+(extra?routeBonus(job):0),rep=L.frontRep;
   L.frontRep=Math.min(100,rep+(extra?2:1));
-  cash(amount,'Business job: '+job.name+(extra?' / follow-up':''));
-  const next=businessMissions[job.id][job.i+1];
+  cash(amount,'Crew job · '+job.name+(extra?' / follow-up':''));
+  const next=!job.repeat&&businessMissions[job.id][job.i+1];
+  const bonus=Math.round(amount*.5/5)*5,canBetray=!biz().getaway;
+  let offered=true;
+  const options=[['Leave store',leaveDistrictInterior],['Visit counter',districtShopUse]];
+  if(canBetray)options.push(['Double-cross · +'+dollars(bonus),()=>{
+   if(!offered||mode!=='menu'||districtInterior!==d.id)return;
+   offered=false;StreetJobs.betray(d.id,bonus);
+  }]);
   districtPin=next?job.id:null;
   panel('DISTRICT / JOB REPORT',job.name,
    `<div class="briefmeta"><strong>+${dollars(amount)}</strong><span>${extra?'FOLLOW-UP COMPLETE':'JOB COMPLETE'}</span></div>
-   <p>Front reputation +${L.frontRep-rep} · Balance ${dollars(profile.bank)}</p>
+   <p>Heat +${scoreHeat(job)} · Reputation +${L.frontRep-rep} · Balance ${dollars(profile.bank)}</p>
    <p>${cityLots.find(l=>l.id===job.id).name} now earns <b>+${jobSalesBonus(job.id)}% sales</b> from completed jobs.</p>
-   <p>${next?'Unlocked '+next[0]+' at '+cityLots.find(l=>l.id===job.id).name+'.':cityLots.find(l=>l.id===job.id).name+' · All six jobs complete.'}</p>`,
-   [['Leave store',leaveDistrictInterior],['Visit counter',districtShopUse]]);
+   <p>${next?'Unlocked '+next[0]+' at '+cityLots.find(l=>l.id===job.id).name+'.':cityLots.find(l=>l.id===job.id).name+' · All six jobs complete.'}</p>
+   ${canBetray?'<aside class="betrayal"><b>Double-cross the crew · +'+dollars(bonus)+'</b><br>Police pursuit · 45 seconds · Heat +12. Clear the red zone to keep the bonus. Your cut is already banked.</aside>':''}`,
+   options);
  }]];
  if(!extra)actions.push(['Take follow-up · +'+dollars(routeBonus(job)),()=>{
   if(!valid())return;
@@ -99,9 +112,9 @@ function routeCounter(d){
  }]);
  actions.push(['Back to counter',districtShopUse]);
  return ()=>panel('BRIAR DISTRICT / '+d.sign,lead[extra?4:1],
-  `<p>${extra?'The paperwork is signed. Your full payment is ready.':lead[2]}</p>
-  <p>Collect <b>${dollars(job.pay+(extra?routeBonus(job):0))}</b> and +${extra?2:1} reputation here.</p>`+
-  (extra?'':`<section class="route-card"><small>OPTIONAL FOLLOW-UP</small><h3>${lead[4]}</h3><p>${districtStop(lead[3]).name} · ${dollars(job.pay+routeBonus(job))} total · +2 reputation. Payment moves to the next counter.</p></section>`),actions);
+  `<p>${extra?'The buyer has the goods. Take your cut.':lead[2]}</p>
+  <p>Collect <b>${dollars(job.pay+(extra?routeBonus(job):0))}</b> and +${extra?2:1} reputation here. Heat +${scoreHeat(job)}.</p>`+
+  (extra?'':`<section class="route-card"><small>OPTIONAL FOLLOW-UP</small><h3>${lead[4]}</h3><p>${districtStop(lead[3]).name} · ${dollars(job.pay+routeBonus(job))} total · +2 reputation · Heat +${scoreHeat(job)+4}. Payment moves to the next counter.</p></section>`),actions);
 }
 
 let districtPin=null;
@@ -283,7 +296,7 @@ function markDestination(ctx,X,Z){
   const bearing=Math.atan2(u-x,z-v)-yaw;
   const deg=Math.round(Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI);
   const here=m<(driving?3:1.6);
-  const cue=here?(driving?(d.vanStop?'Serve':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
+  const cue=here?(driving?(d.vanStop?'Trade':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
   const text=cue+' · '+Math.ceil(m)+' m';
   if(guide.textContent!==text)guide.textContent=text;
   const angle=(here?0:deg)+'deg';

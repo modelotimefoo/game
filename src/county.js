@@ -6,9 +6,9 @@ const County=(()=>{
   field:{id:'field',name:'Northwind Airfield',x:32,z:-177,road:-170}
  };
  const crops=[
-  {name:'Strawberries',cost:30,seconds:60,value:95,color:'#ff4438'},
-  {name:'Golden peppers',cost:65,seconds:150,value:210,color:'#ffb531'},
-  {name:'Blueberries',cost:110,seconds:300,value:385,color:'#6450af'}
+  {name:'Emberbells',cost:30,seconds:60,value:95,color:'#ff4438'},
+  {name:'Goldwhisper',cost:65,seconds:150,value:210,color:'#ffb531'},
+  {name:'Void orchids',cost:110,seconds:300,value:385,color:'#6450af'}
  ];
  const fleet={heli:{name:'Kestrel helicopter',price:3600},plane:{name:'Skylark plane',price:5200}};
  let air=null;
@@ -33,12 +33,12 @@ const County=(()=>{
   const b=state(),value=delivered?sale():b.produce;
   if(!value)return;
   if(delivered&&districtPin==='mart')districtPin=null;
-  b.produce=0;cash(value,delivered?'Milepost produce delivery':'Farm stand sales');
-  play();animateAction('handoff',.85);notice('Produce sold · +'+dollars(value));
+  b.produce=0;heat(delivered?8:4);cash(value,delivered?'Milepost · contraband sale':'Farm · contraband sale');
+  play();animateAction('handoff',.85);notice('Contraband sold · +'+dollars(value));
  }
  function seed(){
   const b=state();
-  localPanel('Plant a bed',dollars(profile.bank)+' available · Delivery pays 40% extra',[
+  localPanel('Plant a bed',dollars(profile.bank)+' available · Banned seeds · Milepost pays 40% extra',[
    ...crops.map((c,i)=>[c.name+' · '+dollars(c.cost)+' / '+c.seconds+'s / sells for '+dollars(c.value),()=>{
     if(b.plants.length>=b.beds)return farm();
     if(profile.bank<c.cost)return localPanel('Short on cash','You need '+dollars(c.cost-profile.bank)+' more for this crop.',[['Back',seed,'back']], 'Orchard Vale');
@@ -59,13 +59,13 @@ const County=(()=>{
  }
  function farm(){
   const b=state(),due=b.plants.filter(ready);
-  if(!b.beds)return localPanel(sites.farm.name,'Plant fruit and vegetables. Sell at the stand or deliver to Milepost Market for a 40% bonus.',[['Buy farm · $450',buyBed],leaveLocal],'North County');
+  if(!b.beds)return localPanel(sites.farm.name,'Grow three outlawed flowers for the black market. Sell to the farm broker for +4 heat or deliver to Milepost for 40% extra and +8 heat.',[['Buy farm · $450',buyBed],leaveLocal],'North County');
   const list=b.plants.map(p=>'<div class="city-row">'+crops[p.type].name+(p.watered?' · Watered':'')+' · <span data-grow="'+p.until+'">'+(ready(p)?'Ready':Math.ceil((p.until-now())/1000)+'s left')+'</span></div>').join('');
   localPanel(sites.farm.name,statStrip([['Beds',b.plants.length+'/'+b.beds],['Ready',due.length],['Packed',dollars(b.produce)]])+list,[
    due.length&&['Harvest ready beds',harvest],
    b.plants.length<b.beds&&['Plant a bed',seed],
    b.plants.some(p=>!p.watered&&!ready(p))&&['Water crops · 25% less time',irrigate],
-   b.produce&&['Sell at farm · '+dollars(b.produce),()=>sell(false)],
+   b.produce&&['Sell to broker · '+dollars(b.produce),()=>sell(false)],
    b.produce&&!biz().businessMissions?.active&&['Route to Milepost · '+dollars(sale()),()=>{districtPin='mart';play();}],
    b.beds<4&&['Add bed · '+dollars(250*b.beds),buyBed],
    leaveLocal
@@ -79,13 +79,13 @@ const County=(()=>{
   }
   if(b.plants.length>due.length)setTimeout(refresh,500);
  }
- function delivery(){return profile.county?.produce&&['Deliver produce · '+dollars(sale()),()=>sell(true)];}
+ function delivery(){return profile.county?.produce&&['Sell contraband · '+dollars(sale()),()=>sell(true)];}
  function hangar(){
   const b=state();
-  localPanel(sites.field.name,dollars(profile.bank)+' available · Aircraft stay in your hangar. Fly over the farm and return for a charter fee.',[
+  localPanel(sites.field.name,dollars(profile.bank)+' available · Smuggle stolen art to Orchard Vale. Press E over the farm and G to return. Kestrel pays $165, Skylark pays $215. Heat +6 on delivery.',[
    ...Object.entries(fleet).map(([id,v])=>[b.owned[id]?'Fly '+v.name:v.name+' · '+dollars(v.price),()=>{
     if(b.owned[id])return launch(id);
-    localPanel(v.name, (id==='heli'?'Hover and survey the fields.':'Cruise faster across the valley.')+'<br>'+dollars(profile.bank)+' available · '+dollars(v.price)+' purchase price',[
+    localPanel(v.name, (id==='heli'?'Hover over the drop zone.':'Cruise faster across the valley.')+'<br>'+dollars(profile.bank)+' available · '+dollars(v.price)+' purchase price',[
      ['Back',hangar,'back'],profile.bank>=v.price&&['Buy aircraft · '+dollars(v.price),()=>{
       if(b.owned[id]||profile.bank<v.price)return;
       b.owned[id]=true;cash(-v.price,v.name);hangar();
@@ -102,7 +102,7 @@ const County=(()=>{
   const heli=id==='heli';
   air={id,h:0,home:[heli?32:49,heli?-154:-201],returning:false,seen:false,elapsed:0,bank:0,final:false};
   [x,z]=air.home;driving=true;driveSpeed=0;driveWheel=0;yaw=Math.PI;pitch=0;scoped=false;
-  play();notice('Fly over Orchard Vale · G for automatic return');
+  play();notice('Stolen art on board · E to drop over Orchard Vale');
  }
  function flight(dt,f,a){
   const q=air,heli=q.id==='heli';
@@ -122,8 +122,8 @@ const County=(()=>{
    if(q.h===0){
     const reward=q.seen?(heli?165:215):0;
     air=null;driving=false;x=32;z=-176.8;yaw=0;
-    if(reward)cash(reward,'Northwind sightseeing charter');
-    notice(reward?'Charter complete · +'+dollars(reward):'Landed at Northwind');
+    if(reward)cash(reward,'Stolen art · Northwind');
+    notice(reward?'Smuggling fee · +'+dollars(reward):'Cargo returned · No payout');
    }
    return;
   }
@@ -138,14 +138,19 @@ const County=(()=>{
   if(!q.final&&q.h<7)return;
   const nx=x+Math.sin(yaw)*driveSpeed*dt,nz=z-Math.cos(yaw)*driveSpeed*dt;
   x=clamp(nx,-57,57);z=clamp(nz,-218,-51);
-  if(!q.seen&&!q.returning&&Math.hypot(x+35,z+107)<16){
-   q.seen=true;tone(660,990,.15,.05,'sine');notice('Farm photographed · G to return for payment');
-  }
+ }
+ function inZone(){return air&&air.h>=7&&Math.hypot(x+35,z+107)<16;}
+ function drop(){
+  if(!air||air.returning||air.seen)return;
+  if(!inZone())return notice('Outside the drop zone · Fly over Orchard Vale');
+  air.seen=true;air.parcel={x,z,h:air.h,start:t};
+  heat(6);tone(660,990,.15,.05,'sine');notice('Cargo released · Heat +6 · G to collect payment');
  }
  function instruction(){
   if(air.returning)return 'Autopilot · Returning to Northwind';
   if(air.id==='plane'&&air.elapsed<2.5)return 'Northwind · Taking off';
-  if(air.seen)return 'Charter complete · G to land and collect';
+  if(air.seen)return 'Drop complete · G to land and collect';
+  if(inZone())return 'E · Drop stolen art now';
   if((Math.abs(x)>=56.9||z<=-217.9||z>=-51.1))return 'County boundary · Turn back or press G to land';
   const dx=-35-x,dz=-107-z,ang=Math.atan2(dx,-dz)-yaw;
   return 'Orchard Vale · '+Math.ceil(Math.hypot(dx,dz))+' m · '+(Math.cos(ang)>.98?'Straight ahead':Math.sin(ang)>0?'Turn right':'Turn left');
@@ -168,7 +173,7 @@ const County=(()=>{
   for(const d of Object.values(sites))if(Math.hypot(x-d.x,z-d.z)<2.8)return {kind:'county',id:d.id,label:d.name};
  }
  function open(id){if(districtPin===id)districtPin=null;return id==='farm'?farm():hangar();}
- return {sites,update,aim,open,delivery,flight,view,instruction,fleet,crops,get air(){return air;},land(){air.returning=true;},reset(){air=null;}};
+ return {sites,update,aim,open,delivery,drop,flight,view,instruction,fleet,crops,get air(){return air;},land(){air.returning=true;},reset(){air=null;}};
 })();
 
 function countyRects(draw){

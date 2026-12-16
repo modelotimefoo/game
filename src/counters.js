@@ -52,6 +52,13 @@ const StreetJobs=(()=>{
   Patrol.report(2);StreetLife.scatter(site.x,site.z);
   tactile('cash');play();notice('Get clear of '+site.name+' to keep '+dollars(value));
  }
+ function betray(id,amount){
+  const b=biz();
+  if(!present(id)||b.getaway||!rewards[id])return;
+  b.getaway={id,amount,expires:now()+45000,chain:2,betrayal:true};
+  heat(12);Patrol.report(2);leaveDistrictInterior();
+  notice('Double-cross · Clear the red zone for '+dollars(amount));
+ }
  function tick(){
   if(!hub||survival)return;
   const b=biz(),q=b.getaway;
@@ -62,6 +69,9 @@ const StreetJobs=(()=>{
   }
   if(!districtInterior&&!ofloor&&!cityDefenseArea(x,z)&&Math.hypot(x-site.x,z-site.z)>=22){
    b.getaway=null;b.escapes=(b.escapes||0)+1;
+   if(q.betrayal){
+    cash(q.amount,site.name+' · Double-cross');notice('Bonus secured · +'+dollars(q.amount));return;
+   }
    b.escapeChain=q.chain;b.streakUntil=now()+120000;
    cash(q.amount,site.name+' getaway');notice('Escaped · +'+dollars(q.amount)+' · Next store +'+dollars(Math.min(4,q.chain)*25)+' for 2 min');
   }
@@ -72,7 +82,7 @@ const StreetJobs=(()=>{
   if(!site)return '';
   const left=Math.max(0,Math.ceil((q.expires-now())/1000));
   const dist=Math.max(0,Math.ceil(22-Math.hypot(x-site.x,z-site.z)));
-  return '★'.repeat(q.chain)+'  '+dollars(q.amount)+'  /  '+(districtInterior?'Leave the store':dist?'Clear the red zone · '+dist+' m':'Return to the street')+' · '+left+'s';
+  return (q.betrayal?'DOUBLE-CROSS':'★'.repeat(q.chain))+'  '+dollars(q.amount)+'  /  '+(districtInterior?'Leave the store':dist?'Clear the red zone · '+dist+' m':'Return to the street')+' · '+left+'s';
  }
  function zone(ctx,X,Z){
   const q=biz().getaway,site=q&&Briar.byId[q.id];
@@ -86,7 +96,7 @@ const StreetJobs=(()=>{
   if(!seconds&&price(id)>rewards[id])return ' · Streak +'+dollars(price(id)-rewards[id]);
   return seconds?' · Register resets in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
  }
- return {offer,tick,prompt,zone,label};
+ return {offer,tick,prompt,zone,label,betray};
 })();
 function shopCounter(kind){
  Tour.counter(kind);
@@ -166,7 +176,7 @@ function localJobs(id){
  const owned=van?vehicleState().owned.icecream:cityState().lots[id];
  if(!owned)return play();
  const done=state.done[id]||0,list=businessMissions[id],next=list[done],job=state.active;
- const name=van?'Ice cream routes':lot.name;
+ const name=van?'Smuggling routes':lot.name;
  const actions=[];
  let info=done+'/'+list.length+' complete';
  if(job?.id===id){
@@ -178,9 +188,17 @@ function localJobs(id){
  }else if(job)info+=' · Finish '+job.name+' first';
  else if(next){
   info+=' · '+next[0]+' · '+dollars(next[1]);
-  if(van)info+=' · '+vanRoutes[done].length+' stops';
-  else if(districtLeads[id])info+=' · '+districtStop(districtLeads[id][done][0]).name;
+  if(van)info+=' · '+vanRoutes[done].length+' stops<p>Move stolen cargo in the ice cream van. Heat +'+(4+done)+'</p>';
+  else if(districtLeads[id]){
+   const lead=districtLeads[id][done];
+   info+='<section class="route-card"><small>'+districtStop(lead[0]).name+'</small><h3>'+lead[1]+'</h3>Heat +'+(3+done)+' · Optional second score +'+dollars(routeBonus({pay:next[1]}))+'</section>';
+  }
   actions.push(['Start job',()=>startBusinessMission(id,done)]);
+ }
+ if(!job&&!van&&done===list.length){
+  const i=(state.repeats?.[id]||0)%list.length;
+  info+='<p>Repeat score · '+districtLeads[id][i][1]+' · '+dollars(list[i][1])+'</p>';
+  actions.push(['Replay score',()=>startBusinessMission(id,i,true)]);
  }
  if(van&&vanIncome())actions.push(['Collect van income · '+dollars(vanIncome()),()=>{collectVanIncome();localJobs(id);}]);
  localPanel(name,info,[...actions,leaveLocal],'Mission board');

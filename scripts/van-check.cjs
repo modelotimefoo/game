@@ -54,7 +54,7 @@ const assert=require('node:assert/strict');
   await click('Start at depot');
   const next=await driveToStop();
   await page.keyboard.press('e');
-  await click(next[0]==='Mint'?'Vanilla':'Mint');
+  await click(next[0]==='Jade'?'Silver':'Jade');
   for(const flavor of next)await click(flavor);
   await page.reload();await start();
   assert.deepEqual(await page.evaluate(()=>[businessMissionState().active.stop,businessMissionState().active.tips]),[1,0]);

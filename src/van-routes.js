@@ -8,7 +8,7 @@ const vanStops=[
  {name:'Briar Quay',x:-4,z:40}
 ].map((p,i)=>({...p,id:'van-'+i,vanStop:true}));
 const vanRoutes=[[0],[0,1],[1,2],[0,2,3],[1,3,4],[0,1,2,3,4]];
-const vanFlavors=['Vanilla','Strawberry','Chocolate','Mint'];
+const vanFlavors=['Silver','Rubies','Onyx','Jade'];
 function vanTarget(job){return vanStops[vanRoutes[job.i][job.stop]];}
 function vanOrder(job){
  const count=2+Math.floor(job.i/2);
@@ -20,14 +20,14 @@ function vanOrder(job){
 }
 function vanBrief(job){
  const names=vanRoutes[job.i].map((id,i)=>i<job.stop?'✓ '+vanStops[id].name:vanStops[id].name);
- return `<section class="route-card"><small>ICE CREAM VAN · STOP ${job.stop+1} / ${names.length}</small>
+ return `<section class="route-card"><small>STOLEN CARGO · DROP ${job.stop+1} / ${names.length}</small>
  <h3>${job.name}</h3><p>${names.join(' → ')}</p>
- <p>Drive into the mint ring, brake with Space and press E. Build each order from the bottom up. A correct first attempt earns a $25 tip.</p>
- <b>${dollars(job.pay)} route fee · ${dollars(job.tips)} tips earned</b></section>`;
+ <p>Drive into the mint ring, brake with Space and press E. Hand over stolen goods in the buyer’s order. First try earns $25 extra. A mistake adds 2 heat.</p>
+ <b>${dollars(job.pay)} route fee · ${dollars(job.tips)} bonus earned</b></section>`;
 }
 function confirmVanRoute(i,name,pay){
  const job={id:'icecream',route:true,vanRoute:true,i,name,pay,stop:0,tips:0,orderSeed:Math.floor(Math.random()*4294967296)};
- panel('BRIAR MOTORS / DISPATCH',name,vanBrief(job)+'<p>Start at the East Broad depot in your ice cream van. Each completed route adds $30 per minute to mobile vending income.</p>',
+ panel('BRIAR MOTORS / DISPATCH',name,vanBrief(job)+'<p>Start at the East Broad depot in your ice cream van. Each completed route adds $30 per minute to smuggling income.</p>',
   [['Start at depot',()=>{
    const state=businessMissionState();
    if(state.active||(state.done.icecream||0)!==i||!vehicleState().owned.icecream||!hub||raid||survival)return;
@@ -42,13 +42,13 @@ function dispatchVan(job){
  x=18;z=4;yaw=Math.PI;pitch=0;height=STAND_EYE;land();
  driveSpeed=driveWheel=0;driving=true;job.travel=0;
  officeBuild();save();play();notice('Drive to the mint ring and brake with Space.');
- fitToast(job.name,'Follow the mint line. Space to brake · E to serve');
+ fitToast(job.name,'Follow the mint line. Space to brake · E to trade');
 }
 function vanDirections(job){
  const d=vanTarget(job);
  if(!driving||vehicleState().active!=='icecream')return 'M · Resume at van depot';
  const distance=Math.hypot(x-d.x,z-d.z);
- const hint=distance>2.35?Math.ceil(distance)+' m':Math.abs(driveSpeed)>.45?'Space · Brake':(job.travel||0)<3?'Drive through the ring':'E · Serve';
+ const hint=distance>2.35?Math.ceil(distance)+' m':Math.abs(driveSpeed)>.45?'Space · Brake':(job.travel||0)<3?'Drive through the ring':'E · Trade';
  return (job.stop+1)+'/'+vanRoutes[job.i].length+' · '+d.name+' · '+hint;
 }
 function vanMarker(){
@@ -67,27 +67,27 @@ function serveVan(){
  if(!job?.vanRoute||vehicleState().active!=='icecream')return notice('Press G to park before interacting.');
  const stop=job.stop,d=vanTarget(job);
  if(Math.hypot(x-d.x,z-d.z)>2.35||(job.travel||0)<3)return notice('Drive the van into the marked stop.');
- if(Math.abs(driveSpeed)>.45)return notice('Hold Space to stop before serving.');
+ if(Math.abs(driveSpeed)>.45)return notice('Hold Space to stop before trading.');
  driveSpeed=driveWheel=0;
  const order=vanOrder(job),scoops=[];
  function ticket(message=''){
   const index=scoops.length;
-  panel('VAN / '+d.name,'Build the order',
-   `<div class="route-card"><small>BOTTOM TO TOP · ${job.missed?'BASE PAY':'$25 TIP AVAILABLE'}</small>
-    <h3>${order.join(' → ')}</h3><p>${message||'Choose scoop '+(index+1)+' of '+order.length+'.'}</p>
+  panel('VAN / '+d.name,'Fence the stolen goods',
+   `<div class="route-card"><small>BUYER WANTS · ${job.missed?'BASE PAY':'$25 BONUS AVAILABLE'}</small>
+    <h3>${order.join(' → ')}</h3><p>${message||'Hand over item '+(index+1)+' of '+order.length+'.'}</p>
     <div class="scoop-row">${order.map((_,i)=>`<span class="flavor-${vanFlavors.indexOf(scoops[i])}">${scoops[i]||i+1}</span>`).join('')}</div></div>`,
    [...vanFlavors.map(flavor=>[flavor,()=>{
     if(businessMissionState().active!==job||job.stop!==stop||index!==scoops.length)return;
     if(flavor!==order[index]){
-     job.missed=true;save();scoops.length=0;
-     return ticket('Try again from the bottom. The route fee is safe.');
+     if(!job.missed)heat(2);job.missed=true;save();scoops.length=0;
+     return ticket('Buyer refused the goods. Bonus lost · Heat +2. Restart the handoff.');
     }
     scoops.push(flavor);
     if(scoops.length<order.length)return ticket();
     finishVanStop(job,stop);
    }]),['Back to driving',()=>play()]]);
   $('modal').dataset.screen='vending';
-  $('screenLabel').textContent='EAST BROAD / SERVICE WINDOW';
+  $('screenLabel').textContent='BLACK MARKET / HANDOFF';
   vanFlavors.forEach((_,i)=>$('buttons').children[i].classList.add('flavor-'+i));
  }
  ticket();
@@ -99,7 +99,7 @@ function finishVanStop(job,stop){
  job.tips+=tip;
  job.stop++;job.travel=0;job.missed=false;
  if(job.stop<vanRoutes[job.i].length){
-  save();play();fitToast(tip?'Perfect order · +$25':'Order served','Next stop · '+vanTarget(job).name);
+  save();play();fitToast(tip?'Clean handoff · +$25':'Cargo sold','Next stop · '+vanTarget(job).name);
   return;
  }
  const v=vehicleState(),banked=vanIncome();
@@ -108,12 +108,13 @@ function finishVanStop(job,stop){
  v.vanLevel=Math.max(v.vanLevel,job.i+1);
  v.vanPayout=Math.floor(now()/60000);
  const total=job.pay+job.tips;
- cash(total+banked,'Van: '+job.name+(banked?' + vending':''));
+ heat(4+job.i);
+ cash(total+banked,'Smuggling · '+job.name+(banked?' + smuggling income':''));
  driving=false;driveSpeed=0;
- panel('VAN / ROUTE REPORT',job.name,
+ panel('VAN / SMUGGLING REPORT',job.name,
   `<div class="briefmeta"><strong>+${dollars(total+banked)}</strong><span>LEVEL ${v.vanLevel} / 6</span></div>
-   <p>${dollars(job.pay)} fee · ${dollars(job.tips)} tips · ${dollars(banked)} prior vending income</p>
-   <p>Mobile vending now earns ${dollars(vanRate*v.vanLevel)}/min. Collect from Briar Motors before the 12-minute cap.</p>`,
+   <p>${dollars(job.pay)} fee · ${dollars(job.tips)} bonus · ${dollars(banked)} prior smuggling income</p>
+   <p>The van racket now earns ${dollars(vanRate*v.vanLevel)}/min. Collect from Briar Motors before the 12-minute cap.</p>`,
   [['Van routes',()=>businessMissionPanel('icecream')],['Return to street',()=>play()]]);
 }
 

@@ -45,7 +45,7 @@ const assert=require('node:assert/strict');
   await p.evaluate(()=>{if(districtPin!=='farm')throw Error('Map selection');x=-35;z=-99;yaw=0;pitch=0;});
   await snap('barn');
   await p.evaluate(()=>{z=-107;use();});
-  await click('Buy farm');await click('Confirm');await click('Plant a bed');await click('Strawberries');
+  await click('Buy farm');await click('Confirm');await click('Plant a bed');await click('Emberbells');
   await p.evaluate(()=>use());await click('Water crops');
   assert.ok(await p.evaluate(()=>profile.county.plants[0].watered&&profile.county.plants[0].until-now()<=45000));
   assert.equal(await p.evaluate(()=>profile.bank),11520);
@@ -62,7 +62,7 @@ const assert=require('node:assert/strict');
    const path=districtTrail(destination());if(!path.length)throw Error('Market path');
    [x,z]=path.at(-1);yaw=Math.PI;pitch=-.22;use();
   });
-  await click('Deliver produce');
+  await click('Sell contraband');
   assert.equal(await p.evaluate(()=>profile.bank),11653);
   await p.evaluate(()=>{x=32;z=-166;yaw=0;pitch=0;vehicleState().active=null;});
   await snap('hangar');
@@ -76,9 +76,13 @@ const assert=require('node:assert/strict');
    });
    await snap(id);
    await p.evaluate(()=>{
-    for(let i=0;i<400&&!County.air.seen;i++)driveStep(.04,1,0);
-    if(!County.air.seen)throw Error('Missed charter');
+    County.drop();
+    if(County.air.seen)throw Error('Dropped too early');
+    for(let i=0;i<400&&Math.hypot(x+35,z+107)>=14;i++)driveStep(.04,1,0);
+    if(County.air.seen)throw Error('Automatic payout');
    });
+   await p.keyboard.press('e');
+   assert.ok(await p.evaluate(()=>County.air.seen&&!!County.air.parcel));
    await p.keyboard.press('g');
    await p.evaluate(()=>{
     for(let i=0;i<500&&driving;i++)driveStep(.04,0,0);
@@ -91,7 +95,7 @@ const assert=require('node:assert/strict');
   await p.evaluate(()=>{pointerFallback=true;enterOffice();x=-35;z=-107;use();});
   for(let i=0;i<3;i++){await click('Add bed');await click('Confirm');}
   assert.equal(await p.evaluate(()=>profile.county.beds),4);
-  for(const crop of ['Strawberries','Golden peppers','Blueberries','Golden peppers']){
+  for(const crop of ['Emberbells','Goldwhisper','Void orchids','Goldwhisper']){
    await click('Plant a bed');await click(crop);await p.evaluate(()=>use());
   }
   await p.evaluate(()=>{
@@ -100,9 +104,9 @@ const assert=require('node:assert/strict');
   });
   await p.waitForFunction(()=>$('buttons').innerText.includes('Harvest ready'),null,{polling:100,timeout:3000});
   await click('Harvest ready');await p.evaluate(()=>use());
-  await click('Sell at farm');
+  await click('Sell to broker');
   assert.deepEqual(await p.evaluate(()=>[profile.bank,profile.county.plants.length,profile.county.produce]),[3233-1500-270+900,0,0]);
   assert.deepEqual(errors,[]);
-  console.log('County routes, planting, offline crop, delivery, two aircraft purchases, charters, landings and persistence passed');
+  console.log('County routes, planting, offline crop, delivery, two aircraft purchases, smuggling, landings and persistence passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

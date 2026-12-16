@@ -150,7 +150,7 @@ function districtMiniMap(){
   ctx.beginPath();ctx.arc(X(goal[0]),Z(goal[1]),9,0,Math.PI*2);
   ctx.strokeStyle='#ffdc8c';ctx.lineWidth=2;ctx.stroke();
   ctx.beginPath();ctx.moveTo(X(x),Z(z));ctx.lineTo(X(goal[0]),Z(goal[1]));ctx.stroke();
-  $('routeCue').removeAttribute('style');$('routeCue').textContent=q.seen||q.returning?'G · Return to base':'Survey the farm';
+  $('routeCue').removeAttribute('style');$('routeCue').textContent=q.seen||q.returning?'G · Return to base':'Drop stolen cargo';
  }else markDestination(ctx,X,Z);
  for(const n of streetNPCs)if(n.mood==='defend'||n.mood==='flee'){
   ctx.fillStyle=n.mood==='defend'?'#ff7159':'#b1d0d3';

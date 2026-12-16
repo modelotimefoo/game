@@ -49,6 +49,21 @@ function countyAircraft(id,X,Y,Z,angle,active=false){
 }
 function countyMotion(){
  if(County.air)countyAircraft(County.air.id,x,County.air.h,z,yaw,true);
+ if(County.air){
+  const parcel=County.air.parcel;
+  if(parcel){
+   const time=t-parcel.start,H=parcel.h-4.9*time*time;
+   if(H>.35){
+    box(parcel.x,H,parcel.z,1.18,.72,.84,'#ae6e39',4);
+    for(const s of [-1,1])box(parcel.x+s*.33,H,parcel.z,.1,.75,.87,'#302a22',4);
+   }
+  }else if(!County.air.returning){
+   for(let i=0;i<48;i++){
+    const a=Math.PI*i/24;
+    box(-35+15.8*Math.sin(a),1.6,-107+15.8*Math.cos(a),.37,.72,.37,'#ffcc66',6);
+   }
+  }
+ }
  if(z>-62)return;
  for(const id of ['plane','heli']){
   if(County.air?.id===id)continue;
