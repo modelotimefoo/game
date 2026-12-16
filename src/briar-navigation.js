@@ -132,6 +132,7 @@ function districtMiniMap(){
  const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/124,X=v=>c.width/2+v*S,Z=v=>c.height/2+v*S;
  ctx.fillStyle='#0c2025';ctx.fillRect(0,0,c.width,c.height);
  mapRects((a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);});
+ StreetJobs.zone(ctx,X,Z);
  markDestination(ctx,X,Z);
  for(const n of streetNPCs)if(n.mood==='defend'||n.mood==='flee'){
   ctx.fillStyle=n.mood==='defend'?'#ff7159':'#b1d0d3';

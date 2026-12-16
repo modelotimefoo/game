@@ -25,6 +25,7 @@ const {chromium}=require('playwright');
    return aim()?.building||aim()?.lot;
   });
   await press('m');
+  await click('Businesses');
   await click('Briar Jewelers');
   assert.equal(await follow(),'print');
   await press('e');
@@ -104,7 +105,7 @@ const {chromium}=require('playwright');
   assert.deepEqual(await page.evaluate(()=>[profile.bank,businessMissionState().done.laundry]),[previous+150,1]);
   await page.evaluate(()=>frontPanel('cafe'));
   await click('Mission board');
-  assert.match(await page.locator('#text').innerText(),/District Food Contract/);
+  assert.match(await page.locator('#text').innerText(),/6\/6 complete/);
   assert.deepEqual(errors,[]);
   console.log('District route, reload, collision and 60 payout checks passed.');
  }finally{await browser.close();}

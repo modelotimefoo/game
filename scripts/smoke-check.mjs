@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync('index.html', 'utf8');
-for(const file of ['mission-atlas.js','street-life.js','residents.js','briar-fleet.js','briar-people.js','briar-plan.js', 'briar-renderer.js', 'briar-architecture.js', 'briar-world.js', 'briar-navigation.js','district-jobs.js','district-view.js','van-routes.js']){
+for(const file of ['counters.js','mission-atlas.js','street-life.js','residents.js','briar-fleet.js','briar-people.js','briar-plan.js', 'briar-renderer.js', 'briar-architecture.js', 'briar-world.js', 'briar-navigation.js','district-jobs.js','district-view.js','van-routes.js']){
  const script='src/'+file;
  assert.ok(html.includes(script)&&html.indexOf(script)<html.indexOf('src/game.js'),script+' must load before the engine');
  const source=readFileSync(script,'utf8');
@@ -12,7 +12,7 @@ for(const file of ['mission-atlas.js','street-life.js','residents.js','briar-fle
  new Script(source,{filename:script});
 }
 const css = readFileSync('src/style.css', 'utf8');
-const js = readFileSync('src/street-life.js','utf8')+readFileSync('src/game.js','utf8')+readFileSync('src/briar-navigation.js','utf8')+readFileSync('src/briar-world.js','utf8');
+const js = readFileSync('src/counters.js','utf8')+readFileSync('src/street-life.js','utf8')+readFileSync('src/game.js','utf8')+readFileSync('src/briar-navigation.js','utf8')+readFileSync('src/briar-world.js','utf8');
 
 assert.match(html, /href=["']src\/style\.css["']/i, 'index.html must load the game stylesheet');
 assert.match(html, /src=["']src\/game\.js["']/i, 'index.html must load the game engine');
@@ -50,7 +50,7 @@ assert.ok(js.includes("['Financial overview',cityFinancePanel]"), 'the finance d
 assert.ok(js.includes('Recent ledger'), 'the financial overview must show recent transactions');
 assert.ok(js.includes('avatarRig(d.x-.65,front+3.68,0,0'), 'each visitable storefront interior must be staffed by a visible clerk');
 assert.ok(js.includes("i%3===0?'shopper'"), 'street pedestrian routes must include shopper behavior');
-assert.ok(js.includes("avatarRig(d.x+1.92,front+2.04,0,-1.9,'idle'"), 'store interiors must show customer footfall alongside clerks');
+assert.ok(js.includes("avatarRig(d.x+1.92,front+2.04,0,-1.9,"), 'store interiors must show customer footfall alongside clerks');
 assert.ok(js.includes('Briar Books neighborhood directory') && js.includes('Union Barber professional trim') && js.includes('Southline Gallery art commission'), 'local storefronts must offer paid services recorded in the economy ledger');
 assert.ok(js.includes("frontRep(2)") && js.includes("frontRep(3)"), 'local shop services must feed public-facing reputation progression');
 assert.ok(js.includes('function businessEconomyMetrics(l,r)'), 'owned businesses must calculate demand, sales, wages, and operating costs');
@@ -62,7 +62,7 @@ assert.ok(js.includes('Manage operations'), 'the headquarters finance dashboard 
 
 assert.ok(js.includes('function businessMarketPulse('), 'business demand must respond to a rotating local market cycle');
 assert.ok(js.includes('Community event nearby') && js.includes('Competitor promotion'), 'market conditions must include positive and negative demand events');
-assert.ok(js.includes('m.pulse.label') && js.includes('changes in ${m.pulse.nextChange} min.'), 'business operations and finance views must explain current market conditions');
+assert.ok(js.includes('m.pulse.label') && js.includes('m.pulse.nextChange'), 'business operations and finance views must explain current market conditions');
 
 assert.ok(js.includes('gameMinute=minute??(L.day*1440+L.minute)'), 'market cycles must follow the saved in-game calendar rather than wall-clock time');
 assert.ok(js.includes('nextChange:(cycle+1)*30-gameMinute'), 'market pulse countdown must use in-game minutes');

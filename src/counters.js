@@ -1,0 +1,225 @@
+'use strict';
+
+// The counter and its submenus share one input and focus model.
+function localPanel(name,subtitle,options,tag='Briar District'){
+ const actions=options.filter(Boolean);
+ panel(tag,name,subtitle?'<p>'+subtitle+'</p>':'',actions);
+ const modal=$('modal');
+ modal.dataset.screen='local';
+ [...$('buttons').children].forEach((b,i)=>{
+  const [label,,type]=actions[i];
+  if(type)b.dataset.action=type;
+  if(i===0&&type==='danger')$('buttons').lastElementChild.focus({preventScroll:true});
+  const parts=label.split(' · ');
+  if(parts.length>1){
+   b.textContent=parts.shift()+' · ';
+   const cost=document.createElement('span');cost.textContent=parts.join(' · ');b.append(cost);
+  }
+ });
+}
+const leaveLocal=['Leave',()=>play(),'back'];
+function shopId(kind){return kind==='cafe'?'nightowl':kind;}
+const StreetJobs=(()=>{
+ const rewards={books:105,barber:120,pharmacy:175,gallery:245,mart:145,clothes:155,nightowl:105,hardware:195};
+ function remaining(id){
+  return Math.max(0,Math.ceil((Math.max(biz().drawers?.[id]||0,id==='mart'?clerkState().cooldown:0)-now())/1000));
+ }
+ function present(id){
+  return hub&&!raid&&!survival&&!driving&&!ofloor&&(districtInterior?districtInterior===id:
+   id==='mart'?nearMart():kioskHere()?.id===id);
+ }
+ // Short streaks link separate locations. Lock the offered value at acceptance.
+ function price(id){
+  const b=biz(),chain=now()<b.streakUntil?b.escapeChain||0:0;
+  return rewards[id]+25*Math.min(4,chain);
+ }
+ function offer(id,back){
+  if(!present(id)||remaining(id)||biz().getaway)return null;
+  const site=Briar.byId[id],value=price(id);
+  return ['Rob store · '+dollars(value),()=>localPanel('Take '+dollars(value)+'?',
+   'Leave the marked area in 60 seconds. Heat +12 · Reputation −3',
+   [['Back',back,'back'],['Rob store',()=>start(id,value),'danger']],site.name),'danger'];
+ }
+ function start(id,value){
+  const b=biz(),site=Briar.byId[id];
+  if(!present(id)||!rewards[id]||remaining(id)||b.getaway)return;
+  b.drawers??={};b.drawers[id]=now()+240000;
+  if(id==='mart'){Object.assign(clerkState(),{cooldown:b.drawers[id],register:0,threatened:false});b.martBag=0;}
+  b.getaway={id,amount:value,expires:now()+60000,chain:1+(value-rewards[id])/25};
+  if(districtPin===id)districtPin=null;
+  const L=living();L.streetUntil=cityMinute(L)+30;
+  L.frontRep=Math.max(0,L.frontRep-3);heat(12);
+  StreetLife.scatter(site.x,site.z);
+  tactile('cash');play();notice('Get clear of '+site.name+' to keep '+dollars(value));
+ }
+ function tick(){
+  if(!hub||survival)return;
+  const b=biz(),q=b.getaway;
+  if(!q)return;
+  const site=Briar.byId[q.id];
+  if(!site||!rewards[q.id]||now()>=q.expires||raid){
+   b.getaway=null;b.escapeChain=0;save();notice('Getaway failed · Cash lost');return;
+  }
+  if(!districtInterior&&!ofloor&&!cityDefenseArea(x,z)&&Math.hypot(x-site.x,z-site.z)>=22){
+   b.getaway=null;b.escapes=(b.escapes||0)+1;
+   b.escapeChain=q.chain;b.streakUntil=now()+120000;
+   cash(q.amount,site.name+' getaway');notice('Escaped · +'+dollars(q.amount)+' · Next store +'+dollars(Math.min(4,q.chain)*25)+' for 2 min');
+  }
+ }
+ function prompt(){
+  if(!hub||survival||raid)return '';
+  const q=biz().getaway,site=q&&Briar.byId[q.id];
+  if(!site)return '';
+  const left=Math.max(0,Math.ceil((q.expires-now())/1000));
+  const dist=Math.max(0,Math.ceil(22-Math.hypot(x-site.x,z-site.z)));
+  return '★'.repeat(q.chain)+'  '+dollars(q.amount)+'  /  '+(districtInterior?'Leave the store':dist?'Clear the red zone · '+dist+' m':'Return to the street')+' · '+left+'s';
+ }
+ function zone(ctx,X,Z){
+  const q=biz().getaway,site=q&&Briar.byId[q.id];
+  if(!site)return;
+  ctx.save();ctx.fillStyle='#e768472b';ctx.strokeStyle='#ff805f';ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.arc(X(site.x),Z(site.z),X(22)-X(0),0,Math.PI*2);
+  ctx.fill();ctx.stroke();ctx.restore();
+ }
+ function label(id){
+  const seconds=remaining(id);
+  if(!seconds&&price(id)>rewards[id])return ' · Streak +'+dollars(price(id)-rewards[id]);
+  return seconds?' · Register resets in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
+ }
+ return {offer,tick,prompt,zone,label};
+})();
+function shopCounter(kind){
+ const id=shopId(kind),site=Briar.byId[id],back=()=>shopCounter(kind);
+ const food=kind==='mart'||kind==='cafe';
+ const browse={clothes:'Try on clothes',hardware:'Order hardware',cafe:'Food and drinks',mart:'Snacks and drinks'}[kind];
+ localPanel(site.name,dollars(profile.bank)+(food?' · '+hp+'/100 HP':'')+StreetJobs.label(id),[
+  [browse,()=>kind==='mart'?martShop():openKiosk(kind)],
+  StreetJobs.offer(id,back),leaveLocal
+ ]);
+}
+function neighborhoodCounter(){
+ const d=districtStop(districtInterior);if(!d)return;
+ const actions=[],offer=routeCounter(d);
+ if(offer)actions.push(['Job · '+businessMissionState().active.name,offer]);
+ const services={
+  pharmacy:['First aid',35,'+30 HP','Juniper Pharmacy first-aid pack',()=>{hp=Math.min(100,hp+30);}],
+  books:['Neighborhood directory',20,'−4 heat','Briar Books neighborhood directory',()=>heat(-4)],
+  barber:['Professional trim',25,'+2 reputation','Union Barber professional trim',()=>frontRep(2)],
+  gallery:['Support a local artist',45,'+3 reputation','Southline Gallery art commission',()=>frontRep(3)]
+ };
+ const [label,fee,benefit,entry,apply]=services[d.id],L=living();
+ const available=d.id==='pharmacy'?hp<100:d.id==='books'?L.heat>0:L.frontRep<100;
+ if(available&&profile.bank>=fee)actions.push([label+' · '+dollars(fee)+' / '+benefit,()=>{
+  if(districtInterior!==d.id||profile.bank<fee)return;
+  cash(-fee,entry);apply();save();play();notice(label+' · '+benefit);
+ }]);
+ const status=d.id==='pharmacy'?hp+'/100 HP':d.id==='books'?Math.ceil(L.heat)+' heat':Math.round(L.frontRep)+' reputation';
+ const tip=available&&profile.bank<fee?' · '+label+' costs '+dollars(fee):'';
+ localPanel(d.name,dollars(profile.bank)+' · '+status+tip+StreetJobs.label(d.id),[
+  ...actions,StreetJobs.offer(d.id,neighborhoodCounter),['Leave store',leaveDistrictInterior,'back']
+ ]);
+}
+function propertyCounter(id){
+ const lot=cityLots.find(l=>l.id===id);if(!lot)return play();
+ const c=cityState(),n=c.lots[id]||0,back=()=>propertyCounter(id),price=n?Math.round(lot.cost*.65):lot.cost;
+ const buyer=fitBuyers[id],stock=buyer&&fitState().loot[buyer.kind];
+ const purchase=()=>fitConfirm(lot.name,price,back,()=>cityBuyLot(lot),n?'Double this property’s rent.':'Unlock this business and its local jobs.');
+ const deal=stock>0&&['Sell '+buyer.item.toLowerCase()+' · '+stock+' held',()=>fitTrade(id)];
+ if(!n)return localPanel(lot.name,(c.tier<lot.tier?'Requires HQ tier '+lot.tier:'For sale · '+dollars(price))+' · '+dollars(profile.bank)+' available',[
+  deal,c.tier>=lot.tier&&profile.bank>=price&&['Buy property',purchase],leaveLocal
+ ]);
+ const state=businessMissionState(),active=state.active;
+ const board=(!active||active.id===id)&&['Mission board',()=>businessMissionPanel(id)];
+ const r=economyRec(id);
+ localPanel(lot.name,dollars(r.stash)+' in safe · '+dollars(profile.bank)+' available',[
+  board,deal,['Business safe',()=>businessSafePanel(id)],['Manage property',()=>{
+   const L=living(),level=L.frontLevels[id]||1;
+   localPanel(lot.name,'Level '+level+'/5 · '+Math.round(L.rivalPressure[id]||0)+' rival pressure',[
+    id==='print'&&!walkInSeller&&['Call for walk-in seller',requestWalkInGoods],
+    n===1&&profile.bank>=price&&['Double rent · '+dollars(price),purchase],
+    level<5&&profile.bank>=900*level&&['Improve storefront · '+dollars(900*level),()=>upgradeFront(id)],
+    L.rivalPressure[id]>0&&profile.bank>=450&&['Retain customers · $450',()=>launchLoyaltyCampaign(id)],
+    ['Back',back,'back']
+   ],'Property management');
+  }],leaveLocal
+ ]);
+}
+function dealerPanel(){
+ const v=vehicleState(),all=Object.keys(vehicles);
+ function cars(owned,page=0){
+  const ids=all.filter(id=>owned?!!v.owned[id]:!v.owned[id]&&biz().jobs>=vehicles[id].jobs);
+  localPanel(owned?'Your garage':'Showroom',dollars(profile.bank)+' available',[
+   ...ids.slice(page,page+3).map(id=>[vehicles[id].name+' · '+(owned?v.active===id?'Park':'Select':dollars(vehicles[id].price)),()=>vehicleAction(id)]),
+   ids.length>3&&['More vehicles',()=>cars(owned,page+3>=ids.length?0:page+3)],['Back',dealerPanel,'back']
+  ],'Briar Motors');
+ }
+ const available=all.some(id=>!v.owned[id]&&biz().jobs>=vehicles[id].jobs);
+ localPanel('Briar Motors',dollars(profile.bank)+' · '+(vehicles[v.active]?.name||'On foot'),[
+  available&&['Browse vehicles',()=>cars(false)],all.some(id=>v.owned[id])&&['Your garage',()=>cars(true)],
+  v.owned.icecream&&['Business missions',()=>businessMissionPanel('icecream')],leaveLocal
+ ]);
+}
+function localJobs(id){
+ const van=id==='icecream',lot=cityLots.find(q=>q.id===id),state=businessMissionState();
+ const owned=van?vehicleState().owned.icecream:cityState().lots[id];
+ if(!owned)return play();
+ const done=state.done[id]||0,list=businessMissions[id],next=list[done],job=state.active;
+ const name=van?'Ice cream routes':lot.name;
+ const actions=[];
+ let info=done+'/'+list.length+' complete';
+ if(job?.id===id){
+  info+=' · '+job.name;
+  if(job.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
+  else if(leadFor(job))actions.push(['Show destination',districtDirectory]);
+  else if(job.ready<=now())actions.push(['Collect job payout',()=>completeBusinessMission(id)]);
+  else info+=' · '+Math.ceil((job.ready-now())/1000)+'s left';
+ }else if(job)info+=' · Finish '+job.name+' first';
+ else if(next){
+  info+=' · '+next[0]+' · '+dollars(next[1]);
+  if(van)info+=' · '+vanRoutes[done].length+' stops';
+  else if(districtLeads[id])info+=' · '+districtStop(districtLeads[id][done][0]).name;
+  actions.push(['Start job',()=>startBusinessMission(id,done)]);
+ }
+ if(van&&vanIncome())actions.push(['Collect van income · '+dollars(vanIncome()),()=>{collectVanIncome();localJobs(id);}]);
+ localPanel(name,info,[...actions,leaveLocal],'Mission board');
+}
+function localSafe(id){
+ const l=cityLots.find(q=>q.id===id);if(!l||!cityState().lots[id])return play();
+ economyTick();
+ const r=economyRec(id),m=businessEconomyMetrics(l,r),cost=650*(r.level+1),hire=300*(r.staff+1);
+ function invest(key,amount,max){
+  if(r[key]>=max||profile.bank<amount)return;
+  r[key]++;cash(-amount,l.name+' '+key);officeBuild();localSafe(id);
+ }
+ localPanel(l.name,dollars(r.stash)+' saved · '+dollars(m.net)+'/min net · '+r.staff+'/3 staff',[
+  r.stash>0&&['Collect profit · '+dollars(r.stash),()=>{
+   if(!r.stash)return;
+   const amount=r.stash;r.stash=0;cash(amount,l.name+' safe profit');localSafe(id);
+  }],
+  r.staff<3&&profile.bank>=hire&&['Hire staff · '+dollars(hire),()=>invest('staff',hire,3)],
+  r.level<4&&profile.bank>=cost&&['Upgrade income · '+dollars(cost),()=>invest('level',cost,4)],
+  ['View accounts',()=>localPanel(l.name,
+    'Sales '+dollars(m.sales)+'/min · Costs '+dollars(m.costs)+'/min · Arrears '+dollars(r.arrears)+
+    '<br>Demand '+Math.round(100*m.demand)+'% · Rival pressure: '+Math.round(m.rivals)+'/60'+
+    (StreetLife.affected(living())?'<br>Street disturbance −20%':'')+
+    '<br>'+m.pulse.label+' · changes in '+m.pulse.nextChange+' min.',
+    [['Back',()=>localSafe(id),'back']],'Accounts')],
+  leaveLocal
+ ],'Business safe');
+}
+function lotsDirectory(){
+ const c=cityState(),income=cityRent();
+ function list(owned){
+  localPanel(owned?'Owned properties':'Available properties',dollars(profile.bank)+' available',[
+   ...cityLots.filter(l=>!!c.lots[l.id]===owned&&(owned||l.tier<=c.tier)).map(l=>[
+    l.name+' · '+(owned?dollars(l.rent*c.lots[l.id])+'/min':dollars(l.cost)),()=>propertyCounter(l.id)
+   ]),['Back',lotsDirectory,'back']
+  ]);
+ }
+ localPanel('Property office',dollars(profile.bank)+' available',[
+  income>0&&['Collect rent · '+dollars(income),()=>{cityCollect();lotsDirectory();}],
+  cityLots.some(l=>c.lots[l.id])&&['Owned properties',()=>list(true)],
+  cityLots.some(l=>!c.lots[l.id]&&l.tier<=c.tier)&&['Available properties',()=>list(false)],
+  leaveLocal
+ ]);
+}

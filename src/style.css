@@ -71,3 +71,35 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
  #modal:not(.title-screen):has(.district-guide) #buttons button{flex:1 1 auto;width:auto}
 }
 #streetStatus{position:absolute;left:50%;top:17%;transform:translateX(-50%);padding:.55em 1em;background:#15252ee8;border-left:3px solid #efae65;color:#ffdaae;font:600 14px system-ui;pointer-events:none}
+
+/* A short, single-column list at a local counter. */
+#modal[data-screen=local]{
+ place-items:center start;padding:clamp(14px,5vw,76px);
+ background:linear-gradient(90deg,#051117cc,transparent 92%);
+}
+#modal[data-screen=local] article{
+ width:min(410px,100%);max-width:100%;padding:24px;
+ background:#0d1b21f7;border:1px solid #526468;border-top:3px solid #79dbc0;
+ border-radius:8px;box-shadow:0 15px 55px #07101670;
+}
+#modal[data-screen=local] .stationbar{display:none}
+#modal[data-screen=local] #tag{display:block;text-transform:uppercase;font:700 11px system-ui;letter-spacing:.15em;color:#83d9c0}
+#modal[data-screen=local] #title{font:700 clamp(23px,3vw,30px)/1.12 system-ui;letter-spacing:-.025em;margin:10px 0;text-transform:none}
+#modal[data-screen=local] #text p{font:500 14px/1.55 system-ui;color:#bdced1;margin:0 0 18px}
+#modal[data-screen=local] #buttons{display:grid;grid-template-columns:1fr;gap:6px}
+#modal[data-screen=local] #buttons button{
+ display:flex;justify-content:space-between;align-items:center;gap:8px;
+ background:#23343c;color:#f5f3e7;border:1px solid transparent;
+ padding:12px 14px;text-align:left;text-transform:none;letter-spacing:0;font:600 15px/1.3 system-ui;
+ min-height:46px;width:100%;border-radius:4px;box-shadow:none;
+}
+#modal[data-screen=local] #buttons button span{color:#a2dbcb;font-size:13px;text-align:right}
+#modal[data-screen=local] #buttons button[data-action=back]{color:#c2cfd2;background:transparent;border-color:#314249}
+#modal[data-screen=local] #buttons button[data-action=danger]{color:#ffb79f;background:#3c2829}
+#modal[data-screen=local] #buttons button[data-action=danger] span{color:#ffb79f}
+#modal[data-screen=local] #buttons button:is(:hover,:focus-visible){outline:2px solid #82d8c4;outline-offset:-2px;filter:brightness(1.2)}
+#modal[data-screen=local]:not(.title-screen) #buttons button:first-child:not([data-action]) span{color:#214337}
+#modal[data-screen=local]:not(.title-screen) #buttons button:first-child[data-action=danger]{background:#3c2829;color:#ffb79f;border-color:#734b48}
+#modal[data-screen=local]:not(.title-screen) #buttons button:first-child[data-action=back]{color:#c2cfd2;background:transparent;border-color:#314249}
+#modal[data-screen=local] #buttons button:focus-visible{filter:none}
+#streetStatus.getaway{background:#391f21f2;border-color:#f77f5d;color:#ffe8ce;max-width:92vw;width:max-content}

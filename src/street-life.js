@@ -7,6 +7,7 @@ const StreetLife=(()=>{
  function target(){
   let best=null,score=1.93;
   for(const n of streetNPCs){
+   if(t<n.downUntil)continue;
    const d=distance(n,{x,z}),dot=((n.x-x)*Math.sin(yaw)-(n.z-z)*Math.cos(yaw))/d;
    if(d<1.85&&dot>.56&&d+.4*(1-dot)<score&&walkLine(x,z,n.x,n.z)){
     score=d+.4*(1-dot);best=n;
@@ -61,6 +62,8 @@ const StreetLife=(()=>{
     n.until=t+6+Math.abs(Math.cos(n.phase))*3;
    }
   }
+  if(t<victim.followUp)victim.downUntil=t+3.2;
+  victim.followUp=t+2.5;
   victim.mood='flee';victim.stun=t+.43;victim.until=t+8;victim.swing=0;
   for(let i=0;i<5;i++)if(!move(victim,victim.x-x,victim.z-z,.09,false))break;
   quiet=t+9;
@@ -69,6 +72,24 @@ const StreetLife=(()=>{
   if(fresh)frontRep(-1);
   heat(fresh?5:2,(victim.person?.[0]||'Resident')+' shoved · '+(fresh?'Reputation −1 · ':'')+'Demand −20%');
   tactile('fabric',null,.9);
+ }
+ function scatter(X,Z){
+  for(const n of streetNPCs){
+   if(Math.hypot(n.x-X,n.z-Z)>27)continue;
+   n.home??=[n.x,n.z];n.mood='flee';n.swing=0;n.waiting=false;
+   n.alarm=t+.08;n.until=t+9;
+  }
+ }
+ function residents(){
+  return outside()?streetNPCs.filter(n=>!(t<n.downUntil)&&distance(n,{x,z})<32):[];
+ }
+ function injured(n){
+  if(!outside()||!streetNPCs.includes(n)||t<n.downUntil)return;
+  scatter(n.x,n.z);
+  n.stun=t+.25;n.downUntil=t+7;n.until=t+13;
+  const L=living();L.streetUntil=cityMinute(L)+45;
+  L.frontRep=Math.max(0,L.frontRep-4);
+  heat(16,(n.person?.[0]||'Resident')+' down · Reputation −4');
  }
  function back(n){
   n.mood='return';n.swing=0;
@@ -99,6 +120,7 @@ const StreetLife=(()=>{
  }
  function react(n,dt){
   if(!n.mood)return false;
+  if(t<n.downUntil)return true;
   const d=distance(n,{x,z});
   if(n.mood!=='return'&&(t>n.until||!outside()))back(n);
   if(n.mood==='return'){
@@ -152,6 +174,7 @@ const StreetLife=(()=>{
  }
  function pose(n){
   if(t<n.stun)return 'stagger';
+  if(t<n.downUntil)return 'down';
   if(n.mood==='defend')return n.swing||distance(n,{x,z})<1.6?'guard':'run';
   if(n.mood==='flee')return t<n.alarm||n.waiting?'guard':'flee';
   if(n.mood==='return')return 'walk';
@@ -163,7 +186,11 @@ const StreetLife=(()=>{
  function status(){
   const e=$('streetStatus');
   e.hidden=true;
-  if(mode!=='play'||!outside())return;
+  if(mode!=='play')return;
+  const escape=StreetJobs.prompt();
+  e.classList.toggle("getaway",!!escape);
+  if(escape){e.hidden=false;e.textContent=escape;return;}
+  if(!outside())return;
   const defenders=streetNPCs.filter(n=>n.mood==='defend');
   const nearby=target(),duration=affected(living());
   const msg=defenders.some(n=>n.swing)?'MOVE AWAY  /  Incoming shove':defenders.length?
@@ -171,5 +198,5 @@ const StreetLife=(()=>{
    (nearby.person?.[0]||'Resident')+(duration?'  /  H Shove':'  /  J Greet · H Shove'):duration?'Street disturbance · −20% demand for '+duration+' game min':'';
   if(msg){e.hidden=false;e.textContent=msg;}
  }
- return {reset,greet,shove,react,pose,reach,affected,status};
+ return {reset,scatter,residents,injured,greet,shove,react,pose,reach,affected,status};
 })();

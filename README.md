@@ -135,3 +135,11 @@ Face a pedestrian within 1.85 metres in free roam. J greets them. The first thre
 M cycles the mission map. Mint squares show exits, blue marks an entry-only door and dotted lines lead to available task stations or extraction. The planner samples collision geometry every 33 cm. Moving characters can temporarily obstruct the route.
 
 The two rigged meshes, four hairstyles and face and eye textures under models come from the FBX, glTF and PNG files in this repository. Run Blender in background mode with scripts/pack-people.py to regenerate the binary meshes. Clothing, hats and glasses are built at runtime. The lightweight character models remain as a loading fallback. Run scripts/resident-check.cjs and scripts/mission-check.cjs with Node and Playwright against GAME_URL, optionally setting CHROME_BIN.
+
+## Counters and getaways
+
+Press E at a counter. Local menus show services, purchases and work for that location. The district map groups shops, services and businesses. Select a destination to mark it. Detailed accounts are under Business safe, then View accounts.
+
+Eight stores offer a fictional robbery event. Confirming starts a 60-second real-time countdown. Cash is pending until the player leaves the red circle outdoors. Menus and reloads do not stop the clock. A store takes four minutes to reset. Each consecutive escape within the two-minute bonus window adds $25 to the next offer, up to $100. The stars show the streak. An expired escape forfeits pending cash and resets the streak.
+
+Street pedestrians can be knocked down temporarily and recover. Repeated H shoves within 2.5 seconds can knock down a pedestrian. Street incidents affect reputation and heat. Run scripts/counter-check.cjs and scripts/encounter-check.cjs with the same Playwright settings described above.

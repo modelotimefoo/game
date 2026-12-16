@@ -51,6 +51,6 @@ function briarStaff(){
   const outfit={index:i+1,skin,hair:['#44322b','#2e2723','#7e5637'][i],jacket:['staff','Uniform',['#377d79','#b6704b','#596783'][i]],
    pants:['denim','Jeans','#364457'],shoes:['work','Boots','#3c322a'],hat:['none','None','#4b473c'],
    accessory:['none','None','#514a3a'],hands:['plain','Hands',skin]};
-  avatarRig(k.x,k.front+5.1,.031,.12*Math.sin(t*.65+i),'idle',t+i,outfit);
+  avatarRig(k.x,k.front+5.1,.031,.12*Math.sin(t*.65+i),biz().getaway?.id===k.id?'guard':'idle',t+i,outfit);
  }
 }

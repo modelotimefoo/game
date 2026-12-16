@@ -130,10 +130,17 @@ function directionLabel(){
  const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?'E · Front door':'E · Interact'):Math.ceil(distance)+' m';
  return (leadFor(job)?job.name+' / ':'')+target.name+' · '+instruction;
 }
-function districtDirectory(){
+function districtDirectory(group=""){
  const job=businessMissionState().active;
- const choices=[['home','Headquarters'],['motors','Briar Motors'],...Briar.sites.filter(p=>['market','kiosk'].includes(p.kind)).map(p=>[p.id,p.name]),...districtBuildings.filter(d=>d.kind==='visit').map(d=>[d.id,d.name]),...cityLots.map(l=>[l.id,l.name])];
- const actions=[['Return to game',()=>play()],['City properties',()=>cityPanel('lots')]];
+ const groups={
+  'Shops':Briar.sites.filter(p=>['market','kiosk'].includes(p.kind)),
+  'Services':districtBuildings.filter(d=>d.kind==='visit'),
+  'Businesses':cityLots
+ };
+ const choices=groups[group]||[Briar.byId.home,Briar.byId.motors];
+ const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+'</button>').join('');
+ const categories=groups[group]?'<button data-group="">Back</button>':Object.keys(groups).map(k=>'<button data-group="'+k+'">'+k+'</button>').join('');
+ const actions=[['Return to game',()=>play()]];
  if(job?.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
  if(leadFor(job)||job?.vanRoute)actions.push(['Cancel district job',()=>panel('DISTRICT / ROUTE','Cancel '+job.name+'?',
   '<p>No payment will be issued. Completed stages are safe and you can restart this job at the business.</p>',
@@ -144,8 +151,9 @@ function districtDirectory(){
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
  panel('BRIAR DISTRICT / NAVIGATION','District map',`<div class="district-guide">${cityMap()}<div>
- ${job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>Choose a destination to mark it on your minimap.</p><div class="pin-grid">'+choices.map(([id,name])=>'<button data-pin="'+id+'">'+name+'</button>').join('')+'</div>'}
+ ${job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Mark a destination')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
  </div></div>`,actions);
+ document.querySelectorAll('[data-group]').forEach(el=>el.onclick=()=>districtDirectory(el.dataset.group));
  document.querySelectorAll('[data-pin]').forEach(el=>el.onclick=()=>{districtPin=el.dataset.pin;play();});
 }
 
