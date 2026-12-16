@@ -103,3 +103,19 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
 #modal[data-screen=local]:not(.title-screen) #buttons button:first-child[data-action=back]{color:#c2cfd2;background:transparent;border-color:#314249}
 #modal[data-screen=local] #buttons button:focus-visible{filter:none}
 #streetStatus.getaway{background:#391f21f2;border-color:#f77f5d;color:#ffe8ce;max-width:92vw;width:max-content}
+#tourCard,#patrolCard{position:absolute;left:50%;transform:translateX(-50%);max-width:56vw;width:max-content;padding:10px 15px;background:#0b2029ed;border-left:3px solid #79e3be;color:#effdf7;font:600 14px/1.4 system-ui;pointer-events:none;text-align:center}
+#tourCard{bottom:26%}
+#patrolCard{top:25%;border-color:#78aaff;color:#cae6ff}
+
+/* Consistent financial summaries for business desks and local counters. */
+.statStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:7px;overflow:hidden;background:#263940;gap:1px;margin:14px 0 18px}
+.statStrip div{padding:13px 9px;background:linear-gradient(135deg,#1c343a,#162a32)}
+.statStrip small{display:block;color:#9bcec0;letter-spacing:.055em;font:600 10px system-ui;text-transform:uppercase}
+.statStrip b{display:block;font:650 clamp(15px,2vw,21px)/1.4 system-ui;font-variant-numeric:tabular-nums;color:#f6eddb;overflow-wrap:anywhere}
+#modal:not(.title-screen) article{border-radius:10px;box-shadow:0 20px 55px #0008}
+#modal:not(.title-screen) button{transition:background-color .13s,border-color .13s,filter .13s}
+#modal:not(.title-screen) .city-row{background:#142932;border:1px solid #314850;border-radius:7px;padding:12px 15px;margin:7px 0;line-height:1.5}
+#modal:not(.title-screen) .city-row small{display:block;color:#aac4c9;text-transform:none;letter-spacing:0;font:500 13px/1.65 system-ui}
+#modal details summary{cursor:pointer;padding:12px 0;color:#90dec7}
+#modal[data-screen=local] #buttons button:focus-visible{outline:2px solid #8cdabd;outline-offset:1px}
+@media(max-width:550px){.statStrip div{padding:10px 5px}.statStrip small{font-size:9px}}

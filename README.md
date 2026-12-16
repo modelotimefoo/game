@@ -143,3 +143,19 @@ Press E at a counter. Local menus show services, purchases and work for that loc
 Eight stores offer a fictional robbery event. Confirming starts a 60-second real-time countdown. Cash is pending until the player leaves the red circle outdoors. Menus and reloads do not stop the clock. A store takes four minutes to reset. Each consecutive escape within the two-minute bonus window adds $25 to the next offer, up to $100. The stars show the streak. An expired escape forfeits pending cash and resets the streak.
 
 Street pedestrians can be knocked down temporarily and recover. Repeated H shoves within 2.5 seconds can knock down a pedestrian. Street incidents affect reputation and heat. Run scripts/counter-check.cjs and scripts/encounter-check.cjs with the same Playwright settings described above.
+
+## First run, patrols and soundtrack
+
+Choose Guided tutorial on the title screen to practice moving, switching views, opening the office, navigating the district map and visiting Milepost Market. T ends the tour. Finish active business jobs and pending raids before starting a tour.
+
+Police appear on foot in free roam following a street incident. Patrol stars are separate from the store streak. A citation deducts $45 per patrol level up to the available balance and forfeits pending getaway cash. Patrol units are transient.
+
+The Web Audio score uses original programmed melodies, bass, chords and percussion with separate location arrangements. Engines, tyre sounds, footsteps and sirens use the master channel. Music volume is adjustable separately. All sound starts after a user interaction.
+
+Vehicle dimensions in metres are defined in src/briar-navigation.js. The mesh renderer scales the four car models from the packed data at runtime. Test the tour, patrol, soundtrack states and car extents with scripts/patrol-check.cjs.
+
+### Running a business
+
+Check rent and shop profit separately at a property. A hiring or upgrade preview shows the change in profit at current demand, estimated payback and the remaining balance. HQ's financial overview collects available rent, safe proceeds and vending income together. Existing properties stay owned. New rates also apply to elapsed time that has yet to be calculated. Use the up and down arrows at a counter, Enter to choose and Escape to back out where a back action is available. Music volume is saved with your profile.
+
+Run `node scripts/ledger-check.cjs` against the local server to check collections, investment previews and activity poses in both camera views.

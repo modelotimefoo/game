@@ -19,12 +19,12 @@ function districtControls(){
 function vehicleView(){
  const fx=Math.sin(yaw),fz=-Math.cos(yaw);
  let distance=0;
- for(let n=.25;n<=5.5;n+=.25){
+ for(let n=.25;n<=7.5;n+=.25){
   if(blocked(x-n*fx,z-n*fz,.18))break;
   distance=n;
  }
- const lift=distance<2.2?4.6:3.2;
- const tilt=Math.atan2(lift-.65,distance+2);
+ const lift=distance<2.2?5.4:3.85;
+ const tilt=Math.atan2(lift-.85,distance+2.5);
  const c=Math.cos(tilt),s=Math.sin(tilt);
  return {eye:[x-distance*fx,lift,z-distance*fz],r:[-fz,0,fx],u:[fx*s,c,fz*s],f:[fx*c,-s,fz*c]};
 }
@@ -36,6 +36,8 @@ function streetCar(id,X,Z,yaw,braking,display=false){
   const raw=Uint8Array.from(atob(fleetData[id]),c=>c.charCodeAt(0));
   const data=new DataView(raw.buffer),word=i=>data.getInt16(i*2,true);
   const points=Array.from({length:word(0)},(_,i)=>[1,2,3].map(n=>word(i*3+n)/1000));
+  const [w,h,l]=fleetSize[id];
+  for(const p of points){p[0]*=w/1.51;p[1]*=h/(id==='coupe'?.965:1.12);p[2]*=l/2.55;}
   const palette=[vehicles[id].color,'#1e2127','#939999','#344958','#fff5c9','#9d2821','#662a24'];
   const saved=V;V=[];
   for(let i=1+points.length*3;i<raw.length/2;i+=4){
@@ -49,7 +51,7 @@ function streetCar(id,X,Z,yaw,braking,display=false){
   const m=buf[i+9],stop=m===47&&braking;
   V.push(X+c*buf[i]-s*buf[i+2],buf[i+1]-(display?.014:.049),Z+s*buf[i]+c*buf[i+2],
    c*buf[i+3]-s*buf[i+5],buf[i+4],s*buf[i+3]+c*buf[i+5],
-   stop?1:buf[i+6],buf[i+7],buf[i+8],stop?6:display?m:m===6?6:m===42?19:0);
+   stop?1:buf[i+6],buf[i+7],buf[i+8],stop?6:display?m:m===6?6:m===42?54:m===40?55:53);
  }
 
 }
@@ -85,8 +87,11 @@ function movingVehicle(id=vehicleState().active,x0=x,z0=z,angle=yaw,braking=keys
   part(0,.56,d/2+.026,.41,.15,.035,'#dcd7b6');
  }
  const s=Math.sin(angle),c=Math.cos(angle);
+ const [W,H,L]=fleetSize[id];
+ const sx=bike?1:W/(van?1.92:w*1.02+.21),sy=bike?1:H/(van?2.39:1.415),sz=bike?1:L/(van?3.24:d+.09);
  for(let i=start;i<V.length;i+=10){
-  const a=V[i],b=V[i+2],nx=V[i+3],nz=V[i+5];
+  const a=V[i]*sx,b=V[i+2]*sz,nx=V[i+3]/sx,nz=V[i+5]/sz;
+  V[i+1]=(V[i+1]-.015)*sy-.05;V[i+4]/=sy;
   V[i]=x0+c*a-s*b;V[i+2]=z0+s*a+c*b;
   V[i+3]=c*nx-s*nz;V[i+5]=s*nx+c*nz;
  }

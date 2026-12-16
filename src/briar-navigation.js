@@ -1,9 +1,14 @@
 'use strict';
 
+// Metres, including mirrors. Rendering, parking and physics share this table.
+const fleetSize={
+ bike:[.69,1.17,1.79],compact:[1.78,1.49,3.91],sedan:[1.89,1.46,4.71],
+ pickup:[2.11,1.86,5.24],coupe:[1.94,1.29,4.38],luxury:[1.98,1.45,4.96],icecream:[2.16,2.49,5.14]
+};
+function dimensions(q){return fleetSize[Object.keys(vehicles).find(id=>vehicles[id]===q)]||fleetSize.sedan;}
 // Test all four separating axes of an oriented car against an axis-aligned solid.
 function carBody(a,b,angle,q){
- const w=q.kind==='bike'?.36:q.kind==='van'?.96:.87;
- const h=q.kind==='bike'?.87:q.kind==='van'?1.61:q.kind==='truck'?1.49:1.34;
+ const [width,,length]=dimensions(q),w=width/2,h=length/2;
  const s=Math.sin(angle),c=Math.cos(angle),S=Math.abs(s),C=Math.abs(c);
  return (X,Z,u,v)=>{
   const dx=a-X,dz=b-Z;
@@ -27,7 +32,7 @@ const pavements=(()=>{
 })();
 
 // Clockwise loop in the right-hand lanes around the two western blocks.
-const lane={l:Briar.east[0]+1.75,r:Briar.east[1]-1.75,f:Briar.south[0]+1.75,k:Briar.south[2]-1.75,radius:2.65};
+const lane={l:Briar.east[0]+1.75,r:Briar.east[1]-1.75,f:Briar.south[0]+1.75,k:Briar.south[2]-1.75,radius:3.15};
 const lapLength=2*(lane.r-lane.l+lane.k-lane.f-4*lane.radius)+2*Math.PI*lane.radius;
 const districtCars=['compact','coupe','sedan','luxury','compact','sedan','coupe'].map((id,i)=>({id,at:i*lapLength/7,speed:0}));
 function lanePoint(distance){
@@ -46,12 +51,12 @@ function lanePoint(distance){
 }
 function trafficStep(dt){
  for(const car of districtCars){
-  const p=lanePoint(car.at),near=lanePoint(car.at+2.8);
-  const wait=Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?4.3:2.35)||
-   districtCars.some(q=>q!==car&&(q.at-car.at+lapLength)%lapLength<5.6);
+  const p=lanePoint(car.at),near=lanePoint(car.at+3.8);
+  const wait=Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?6.2:3.05)||
+   districtCars.some(q=>q!==car&&(q.at-car.at+lapLength)%lapLength<7.1);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
   const at=(car.at+car.speed*dt)%lapLength,next=lanePoint(at);
-  if(!streetNPCs.some(n=>n.mood&&Math.hypot(next.x-n.x,next.z-n.z)<2.34)&&Math.hypot(next.x-x,next.z-z)>(driving?3.65:2.04))car.at=at;
+  if(!Patrol.units.some(n=>Math.hypot(next.x-n.x,next.z-n.z)<2.95)&&!streetNPCs.some(n=>n.mood&&Math.hypot(next.x-n.x,next.z-n.z)<2.99)&&Math.hypot(next.x-x,next.z-z)>(driving?5.75:2.98))car.at=at;
   else car.speed=0;
  }
 }
@@ -64,12 +69,12 @@ function trafficMesh(){
 function trafficAt(a,b,r=.24){
  return districtCars.some(car=>{
   const p=lanePoint(car.at);
-  return Math.hypot(a-p.x,b-p.z)<r+2&&carBody(p.x,p.z,p.yaw,vehicles[car.id])(a,b,r,r);
+  return Math.hypot(a-p.x,b-p.z)<r*1.42+2.8&&carBody(p.x,p.z,p.yaw,vehicles[car.id])(a,b,r,r);
  });
 }
 function driveClear(a,b,angle,q){
  const hit=carBody(a,b,angle,q);
- return !streetNPCs.some(n=>hit(n.x,n.z,.28,.28))&&vehicleClear(a,b,angle,q)&&!trafficAt(a,b,q.kind==='bike'?.92:q.kind==='van'?1.87:1.66);
+ return !streetNPCs.some(n=>hit(n.x,n.z,.28,.28))&&vehicleClear(a,b,angle,q)&&!trafficAt(a,b,Math.hypot(dimensions(q)[0],dimensions(q)[2])/2);
 }
 function playerClear(a,b){
  const street=hub&&!ofloor&&!districtInterior&&!cityDefenseArea(a,b);
@@ -132,7 +137,7 @@ function districtMiniMap(){
  const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/124,X=v=>c.width/2+v*S,Z=v=>c.height/2+v*S;
  ctx.fillStyle='#0c2025';ctx.fillRect(0,0,c.width,c.height);
  mapRects((a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);});
- StreetJobs.zone(ctx,X,Z);
+ StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);
  markDestination(ctx,X,Z);
  for(const n of streetNPCs)if(n.mood==='defend'||n.mood==='flee'){
   ctx.fillStyle=n.mood==='defend'?'#ff7159':'#b1d0d3';

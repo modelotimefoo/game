@@ -163,7 +163,7 @@ let districtField=null;
 function districtTrail(target){
  if(!target||districtInterior||ofloor)return [];
  if(!doorOpen&&cityDefenseArea(x,z))target={id:'lobby',x:.95,z:4.8};
- const clearance=target.vanStop&&driving?1.60:.31;
+ const clearance=target.vanStop&&driving?2.82:.31;
  const w=481,h=385,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+48)*4);
  const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-48];
  if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance){

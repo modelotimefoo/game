@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   await p.evaluate(()=>{pointerFallback=true;enterOffice();renderScale=.74;});
   const interact=()=>p.keyboard.press('e');
   const click=async name=>p.evaluate(name=>{
-   const b=[...$('buttons').children].find(el=>el.textContent.trim()===name);
+   const b=[...$('buttons').children].find(el=>(el.getAttribute("aria-label")||el.textContent.trim())===name);
    if(!b)throw Error(name+' missing from '+$('buttons').innerText);
    b.click();
   },name);
@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
     if(blocked(x,z)||!aim())throw Error(id+' has no accessible counter');
    },id);
    await interact();
-   const menu=await p.evaluate(()=>[$('title').textContent,[...$('buttons').children].map(b=>b.textContent.trim()),$('modal').dataset.screen]);
+   const menu=await p.evaluate(()=>[$('title').textContent,[...$('buttons').children].map(b=>b.getAttribute("aria-label")||b.textContent.trim()),$('modal').dataset.screen]);
    assert.equal(menu[2],'local');assert.ok(menu[1].length<=4);return menu[1];
   };
   await p.evaluate(()=>{doorOpen=true;officeBuild();hp=75;living().heat=5;});

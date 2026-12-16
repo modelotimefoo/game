@@ -88,6 +88,10 @@ const Residents=(()=>{
     base=jacket;
     float sleeve=step(.268,x);
     float openWidth=variant==1.?max(0.,(y-1.10)*.20):variant==0.?max(.0,(y-1.39)*.31):0.;
+    if(variant==4.){
+     if(y>1.36&&y<1.39)base=vec3(.81,.88,.9);
+     if(z<-.07&&length(vec2(local.x-.092,y-1.30))<.03)base=vec3(.97,.74,.33);
+    }
     if(variant==3.&&y>1.32&&y<1.355)base=mix(jacket,vec3(.87,.82,.73),.7);
     if(z<-.068&&x<openWidth)base=vec3(.84,.83,.76);
     else if(z<-.068&&x<openWidth+.009)base=vec3(.25,.27,.25);
@@ -191,14 +195,17 @@ const Residents=(()=>{
  }
  function pose(actor,j){
   const {motion,clock}=actor;
+  const act=actor.o.activity,amount=act?.amount||0;
+  const pick=act?.kind==='pickup',first=actor.o.first;
+  const squat=pick&&!first?amount:0;
   const run=motion==='run'||motion==='flee',duck=motion.startsWith('crouch'),walk=motion==='walk'||motion==='crouchwalk'||run||motion==='lurch';
   const hop=motion==='jump',brace=motion==='guard',hit=motion==='stagger',down=motion==='down';
   const phase=clock*(run?12:duck?6.1:8.3),stride=walk?Math.sin(phase):0;
   const swing=stride*(run?.71:.42),reach=actor.reach||0,bob=walk?Math.cos(phase*2)*(run?.047:.021):0;
   const mats=[identity.slice()];
-  mats[0][13]=bob+(walk?.02:0)-(duck?.26:0);
+  mats[0][13]=-.29*squat+bob+(walk?.02:0)-(duck?.26:0);
   if(down){mats[0]=rot(j[0],0,Math.PI/2);mats[0][13]+=.18-j[0][1];}
-  const lean=duck?-.34:hit?.28:run?-.23:motion==='lurch'?-.29:reach?-.18*reach:-.034;
+  const lean=squat?-.68*squat:duck?-.34:hit?.28:run?-.23:motion==='lurch'?-.29:reach?-.18*reach:-.034;
   mats[1]=mul(mats[0],rot(j[1],0,lean));
   mats[2]=mul(mats[1],rot(j[2],1,swing*.23+.10*reach));
   mats[3]=mul(mats[2],rot(j[3],2,.025*Math.sin(clock*2.5)+stride*.038));
@@ -207,16 +214,21 @@ const Residents=(()=>{
   for(const side of [-1,1]){
    const k=side===-1?6:12,a=side*swing;
    const flex=walk?Math.max(0,side*Math.cos(phase))*(run?1.09:.59):0;
-   const thigh=duck?.89+a:hop?.49+side*.34:a+flex*.39;
-   const knee=duck?-1.55:hop?-.9:-flex-.035;
+   const thigh=squat?1.07*squat:duck?.89+a:hop?.49+side*.34:a+flex*.39;
+   const knee=squat?-1.79*squat:duck?-1.55:hop?-.9:-flex-.035;
    mats[k+3]=mul(mats[0],rot(j[k+3],0,thigh));
    mats[k+4]=mul(mats[k+3],rot(j[k+4],0,knee));
    mats[k+5]=mul(mats[k+4],rot(j[k+5],0,-(thigh+knee)*.87));
    const wave=motion==='greet'&&side===1;
-   const raise=wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
-   const bend=wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
+   const active=act&&(side===1||pick||['wash','handoff'].includes(act.kind));
+   const wash=act?.kind==='wash',phone=act?.kind==='phone';
+   const rub=wash?.19*Math.sin(19*clock)*side:0;
+   const reachAngle=pick&&!first?.44:phone?.98:wash?.82:1.28;
+   const raise=active?.07+amount*(reachAngle+rub):wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
+   const bend=active?.23+amount*(phone?1.68:wash?.96:pick&&!first?.08:.22):wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
    const drop=rot(j[k],2,-side*(hop?.94:wave?1.19:1.425));
-   const upper=mul(rot(j[k],0,raise),drop);
+   const raised=mul(rot(j[k],0,raise),drop);
+   const upper=active?mul(rot(j[k],1,side*amount*(wash?.53:phone?.21:.32)),raised):raised;
    mats[k]=mul(mats[3],upper);
    const elbow=rot(j[k+1],1,side*bend);
    mats[k+1]=mul(mats[k],elbow);mats[k+2]=mats[k+1];
@@ -257,7 +269,7 @@ const Residents=(()=>{
     const dyes={jacket:color(o.jacket[2]),pants:color(o.pants[2]),shoe:color(o.shoes[2]),hair:color(o.hair||'#332822'),
      skinTint:tint,hand:o.hands[0]==='plain'?color(o.skin||'#d0a181'):color(o.hands[2]),accent:color(hat?o.hat[2]:o.accessory[2])};
     for(const [k,v] of Object.entries(dyes))gl.uniform3fv(loc(k),v);
-    gl.uniform1f(loc('variant'),i%4);gl.uniform1f(loc('hat'),+hat);gl.uniform1f(loc('accessory'),accessory==='watch'?1:accessory==='scarf'?2:0);
+    gl.uniform1f(loc('variant'),o.officer?4:i%4);gl.uniform1f(loc('hat'),+hat);gl.uniform1f(loc('accessory'),accessory==='watch'?1:accessory==='scarf'?2:0);
     const [body,h1,h2]=g.sections,second=(i%4)>1;
     gl.drawElements(gl.TRIANGLES,body,gl.UNSIGNED_SHORT,0);
     gl.drawElements(gl.TRIANGLES,second?h2-h1:h1-body,gl.UNSIGNED_SHORT,(second?h1:body)*2);

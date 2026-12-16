@@ -252,11 +252,11 @@ const CityRender=(()=>{
    stamp(x,z,briarGround(x,z),.47,.33,yaw,.57/(1+jumpY));
   }
   const shadeCar=(id,a,b,yaw)=>{
-   const bike=id==='bike';
-   stamp(a,b,-.05,bike?.38:1.16,id==='icecream'?2.12:bike?1.04:1.74,yaw,.72);
+   const [width,,length]=fleetSize[id];
+   stamp(a,b,-.05,width*.73,length*.67,yaw,.78);
   };
   if(driving)shadeCar(vehicleState().active,x,z,yaw);
-  for(const n of streetNPCs)if(Math.hypot(n.x-x,n.z-z)<26)stamp(n.x,n.z,-.016,.44,.32,0,.55);
+  for(const n of [...streetNPCs,...Patrol.units])if(Math.hypot(n.x-x,n.z-z)<26)stamp(n.x,n.z,briarGround(n.x,n.z),.44,.32,0,.55);
   for(const q of districtCars){
    const p=lanePoint(q.at);
    if(Math.hypot(p.x-x,p.z-z)<45)shadeCar(q.id,p.x,p.z,p.yaw);

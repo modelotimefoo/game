@@ -12,7 +12,7 @@ function localPanel(name,subtitle,options,tag='Briar District'){
   if(i===0&&type==='danger')$('buttons').lastElementChild.focus({preventScroll:true});
   const parts=label.split(' · ');
   if(parts.length>1){
-   b.textContent=parts.shift()+' · ';
+   b.setAttribute('aria-label',label);b.textContent=parts.shift()+' ';
    const cost=document.createElement('span');cost.textContent=parts.join(' · ');b.append(cost);
   }
  });
@@ -49,7 +49,7 @@ const StreetJobs=(()=>{
   if(districtPin===id)districtPin=null;
   const L=living();L.streetUntil=cityMinute(L)+30;
   L.frontRep=Math.max(0,L.frontRep-3);heat(12);
-  StreetLife.scatter(site.x,site.z);
+  Patrol.report(2);StreetLife.scatter(site.x,site.z);
   tactile('cash');play();notice('Get clear of '+site.name+' to keep '+dollars(value));
  }
  function tick(){
@@ -89,6 +89,7 @@ const StreetJobs=(()=>{
  return {offer,tick,prompt,zone,label};
 })();
 function shopCounter(kind){
+ Tour.counter(kind);
  const id=shopId(kind),site=Briar.byId[id],back=()=>shopCounter(kind);
  const food=kind==='mart'||kind==='cafe';
  const browse={clothes:'Try on clothes',hardware:'Order hardware',cafe:'Food and drinks',mart:'Snacks and drinks'}[kind];
@@ -125,13 +126,13 @@ function propertyCounter(id){
  const buyer=fitBuyers[id],stock=buyer&&fitState().loot[buyer.kind];
  const purchase=()=>fitConfirm(lot.name,price,back,()=>cityBuyLot(lot),n?'Double this property’s rent.':'Unlock this business and its local jobs.');
  const deal=stock>0&&['Sell '+buyer.item.toLowerCase()+' · '+stock+' held',()=>fitTrade(id)];
- if(!n)return localPanel(lot.name,(c.tier<lot.tier?'Requires HQ tier '+lot.tier:'For sale · '+dollars(price))+' · '+dollars(profile.bank)+' available',[
+ if(!n)return localPanel(lot.name,(c.tier<lot.tier?'Requires HQ tier '+lot.tier:'For sale · '+dollars(price))+' · '+dollars(profile.bank)+' available'+propertySummary(lot,n),[
   deal,c.tier>=lot.tier&&profile.bank>=price&&['Buy property',purchase],leaveLocal
  ]);
  const state=businessMissionState(),active=state.active;
  const board=(!active||active.id===id)&&['Mission board',()=>businessMissionPanel(id)];
- const r=economyRec(id);
- localPanel(lot.name,dollars(r.stash)+' in safe · '+dollars(profile.bank)+' available',[
+ economyTick();const r=economyRec(id);
+ localPanel(lot.name,dollars(r.stash)+' in safe · '+dollars(profile.bank)+' available'+propertySummary(lot,n),[
   board,deal,['Business safe',()=>businessSafePanel(id)],['Manage property',()=>{
    const L=living(),level=L.frontLevels[id]||1;
    localPanel(lot.name,'Level '+level+'/5 · '+Math.round(L.rivalPressure[id]||0)+' rival pressure',[
@@ -186,18 +187,14 @@ function localJobs(id){
 function localSafe(id){
  const l=cityLots.find(q=>q.id===id);if(!l||!cityState().lots[id])return play();
  economyTick();
- const r=economyRec(id),m=businessEconomyMetrics(l,r),cost=650*(r.level+1),hire=300*(r.staff+1);
- function invest(key,amount,max){
-  if(r[key]>=max||profile.bank<amount)return;
-  r[key]++;cash(-amount,l.name+' '+key);officeBuild();localSafe(id);
- }
+ const r=economyRec(id),m=businessEconomyMetrics(l,r),cost=390*(r.level+1),hire=125*(r.staff+1);
  localPanel(l.name,dollars(r.stash)+' saved · '+dollars(m.net)+'/min net · '+r.staff+'/3 staff',[
-  r.stash>0&&['Collect profit · '+dollars(r.stash),()=>{
-   if(!r.stash)return;
-   const amount=r.stash;r.stash=0;cash(amount,l.name+' safe profit');localSafe(id);
+  r.stash>=1&&['Collect profit · '+dollars(Math.floor(r.stash)),()=>{
+   if(r.stash<1)return;
+   const amount=Math.floor(r.stash);r.stash-=amount;cash(amount,l.name+' safe profit');localSafe(id);
   }],
-  r.staff<3&&profile.bank>=hire&&['Hire staff · '+dollars(hire),()=>invest('staff',hire,3)],
-  r.level<4&&profile.bank>=cost&&['Upgrade income · '+dollars(cost),()=>invest('level',cost,4)],
+  r.staff<3&&profile.bank>=hire&&['Hire staff · '+dollars(hire),()=>previewInvestment(l,r,'staff',hire,3)],
+  r.level<4&&profile.bank>=cost&&['Upgrade income · '+dollars(cost),()=>previewInvestment(l,r,'level',cost,4)],
   ['View accounts',()=>localPanel(l.name,
     'Sales '+dollars(m.sales)+'/min · Costs '+dollars(m.costs)+'/min · Arrears '+dollars(r.arrears)+
     '<br>Demand '+Math.round(100*m.demand)+'% · Rival pressure: '+Math.round(m.rivals)+'/60'+
@@ -223,3 +220,17 @@ function lotsDirectory(){
   leaveLocal
  ]);
 }
+
+document.addEventListener('keydown',e=>{
+ if(mode!=='menu'||$('modal').dataset.screen!=='local'||e.altKey||e.ctrlKey||e.metaKey)return;
+ const buttons=[...$('buttons').children].filter(b=>!b.disabled);
+ if(!buttons.length)return;
+ if(e.key==='Escape'){
+  const back=buttons.find(b=>b.dataset.action==='back');
+  if(back){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)back.click();}
+ }else if(['ArrowDown','ArrowUp'].includes(e.key)){
+  e.preventDefault();
+  const i=buttons.indexOf(document.activeElement);
+  buttons[(Math.max(i,0)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus();
+ }
+});

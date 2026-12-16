@@ -209,7 +209,7 @@ const BriarArt=(()=>{
   for(const [i,id] of ['coupe','luxury'].entries()){
    const x0=p.x+(i?5:-5),z0=front-1.18;
    streetCar(id,x0,z0,Math.PI/2,false,true);
-   boundary(x0,z0,2.68,1.56);
+   boundary(x0,z0,fleetSize[id][2],fleetSize[id][0]);
   }
  }
  function build(p){

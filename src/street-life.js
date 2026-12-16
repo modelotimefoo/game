@@ -66,7 +66,7 @@ const StreetLife=(()=>{
   victim.followUp=t+2.5;
   victim.mood='flee';victim.stun=t+.43;victim.until=t+8;victim.swing=0;
   for(let i=0;i<5;i++)if(!move(victim,victim.x-x,victim.z-z,.09,false))break;
-  quiet=t+9;
+  Patrol.report(1);quiet=t+9;
   const L=living();
   L.streetUntil=cityMinute(L)+30;
   if(fresh)frontRep(-1);
@@ -85,7 +85,7 @@ const StreetLife=(()=>{
  }
  function injured(n){
   if(!outside()||!streetNPCs.includes(n)||t<n.downUntil)return;
-  scatter(n.x,n.z);
+  Patrol.report(3);scatter(n.x,n.z);
   n.stun=t+.25;n.downUntil=t+7;n.until=t+13;
   const L=living();L.streetUntil=cityMinute(L)+45;
   L.frontRep=Math.max(0,L.frontRep-4);
@@ -198,5 +198,5 @@ const StreetLife=(()=>{
    (nearby.person?.[0]||'Resident')+(duration?'  /  H Shove':'  /  J Greet · H Shove'):duration?'Street disturbance · −20% demand for '+duration+' game min':'';
   if(msg){e.hidden=false;e.textContent=msg;}
  }
- return {reset,scatter,residents,injured,greet,shove,react,pose,reach,affected,status};
+ return {route,reset,scatter,residents,injured,greet,shove,react,pose,reach,affected,status};
 })();

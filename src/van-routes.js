@@ -27,7 +27,7 @@ function vanBrief(job){
 }
 function confirmVanRoute(i,name,pay){
  const job={id:'icecream',route:true,vanRoute:true,i,name,pay,stop:0,tips:0,orderSeed:Math.floor(Math.random()*4294967296)};
- panel('BRIAR MOTORS / DISPATCH',name,vanBrief(job)+'<p>Start at the East Broad depot in your ice cream van. Each completed route adds $90 per minute to mobile vending income.</p>',
+ panel('BRIAR MOTORS / DISPATCH',name,vanBrief(job)+'<p>Start at the East Broad depot in your ice cream van. Each completed route adds $30 per minute to mobile vending income.</p>',
   [['Start at depot',()=>{
    const state=businessMissionState();
    if(state.active||(state.done.icecream||0)!==i||!vehicleState().owned.icecream||!hub||raid||survival)return;
@@ -113,7 +113,7 @@ function finishVanStop(job,stop){
  panel('VAN / ROUTE REPORT',job.name,
   `<div class="briefmeta"><strong>+${dollars(total+banked)}</strong><span>LEVEL ${v.vanLevel} / 6</span></div>
    <p>${dollars(job.pay)} fee · ${dollars(job.tips)} tips · ${dollars(banked)} prior vending income</p>
-   <p>Mobile vending now earns ${dollars(90*v.vanLevel)}/min. Collect from Briar Motors before the 12-minute cap.</p>`,
+   <p>Mobile vending now earns ${dollars(vanRate*v.vanLevel)}/min. Collect from Briar Motors before the 12-minute cap.</p>`,
   [['Van routes',()=>businessMissionPanel('icecream')],['Return to street',()=>play()]]);
 }
 

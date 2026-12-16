@@ -94,7 +94,7 @@ const assert=require('node:assert/strict');
    v.vanPayout=Math.floor(now()/60000)-15;
    return [v.vanLevel,stops,vanIncome(),collectVanIncome(),collectVanIncome()];
   });
-  assert.deepEqual(result,[6,13,6480,true,false]);
+  assert.deepEqual(result,[6,13,2160,true,false]);
   await page.evaluate(()=>cityFinancePanel());
   await click('Manage routes');
   assert.match(await page.locator('#text').innerText(),/6\/6/);
