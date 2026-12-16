@@ -149,14 +149,25 @@ function districtMiniMap(){
 }
 function cityMap(){
  const target=destination();
- let svg='<svg class="city-map" viewBox="-62 -50 124 100" role="img" aria-label="Briar District map"><rect x="-62" y="-50" width="124" height="100" fill="#12282d"/>';
+ let svg='<svg class="city-map" viewBox="-62 -50 124 100" role="group" aria-label="Briar District map"><rect x="-62" y="-50" width="124" height="100" fill="#12282d"/>';
  mapRects((a,b,w,h,fill)=>{svg+='<rect x="'+(a-w/2)+'" y="'+(b-h/2)+'" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'"/>';});
  function label(a,b,name,size=1.85){svg+='<text x="'+a+'" y="'+(b+.65)+'" text-anchor="middle" fill="#fff5da" font-size="'+size+'" font-weight="700">'+name+'</text>';}
  const names={home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
- for(const p of Briar.sites)if(names[p.id])label(p.x,p.z,names[p.id],p.w<10?1.55:1.85);
+ for(const p of Briar.sites)if(names[p.id])label(p.x,p.z,names[p.id],Math.min(2.6,(p.w-.6)/(names[p.id].length*.74)));
  if(target){
-  svg+='<polyline points="'+districtTrail(target).map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#7afde9" stroke-width=".62"/><circle cx="'+target.x+'" cy="'+target.z+'" r="1.55" fill="#7afde9"/>';
+  const path=districtTrail(target);
+  if(driving&&!target.vanStop&&path.length){
+   const [u,v]=path.at(-1);
+   svg+='<path d="M'+u+' '+v+' L'+target.x+' '+target.z+'" stroke="#fff" stroke-dasharray=".7 .7" stroke-width=".4"/><circle cx="'+u+'" cy="'+v+'" r="1.2" fill="#fff"/>';
+  }
+  svg+='<polyline points="'+path.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#7afde9" stroke-width=".62"/><circle cx="'+target.x+'" cy="'+target.z+'" r="1.55" fill="#7afde9"/>';
+ }
+ if(!biz().businessMissions?.active?.vanRoute&&!leadFor(biz().businessMissions?.active)){
+  for(const p of Briar.sites)if(names[p.id]){
+   const name=p.name.replaceAll('&','&amp;');
+   svg+='<rect data-site="'+p.id+'" aria-label="Route to '+name+'" x="'+(p.x-p.w/2)+'" y="'+(p.z-p.d/2)+'" width="'+p.w+'" height="'+p.d+'" rx=".7"><title>'+name+'</title></rect>';
+  }
  }
  label(-45,46,'GOLD / YOU');label(44,46,'NORTH ↑');
- return svg+'<circle cx="'+x+'" cy="'+z+'" r="1.36" fill="#ffca6b" stroke="#102124" stroke-width=".32"/></svg>';
+ return svg+'<circle pointer-events="none" cx="'+x+'" cy="'+z+'" r="1.36" fill="#ffca6b" stroke="#102124" stroke-width=".32"/></svg>';
 }

@@ -119,3 +119,19 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
 #modal details summary{cursor:pointer;padding:12px 0;color:#90dec7}
 #modal[data-screen=local] #buttons button:focus-visible{outline:2px solid #8cdabd;outline-offset:1px}
 @media(max-width:550px){.statStrip div{padding:10px 5px}.statStrip small{font-size:9px}}
+
+.city-map [data-site]{cursor:pointer;fill:transparent;stroke:transparent;stroke-width:.45}
+.city-map [data-site]:is(:hover,:focus-visible){outline:none;fill:#88ffe82b;stroke:#91ffeb}
+#modal .pin-grid button small{display:block;color:#99cfc4;letter-spacing:.04em;font:500 10px system-ui;margin-top:3px;text-transform:none}
+#districtMapHud #routeCue[style]{font:650 12px system-ui;color:#95f5d7;padding:4px 0}
+#routeCue[style]::before{content:'↑';margin:0 8px;display:inline-block;transform:rotate(var(--bearing));font:bold 16px/1 system-ui}
+#stance.dashboard{font:600 10px system-ui;min-width:176px;border:1px solid #496568;border-radius:8px;padding:11px 14px 13px;background:linear-gradient(90deg,#8be4c8 var(--pace),#2b4447 var(--pace)) bottom/100% 4px no-repeat,#09191ee8;color:#aac3c8}
+#stance.dashboard small{display:block;font-size:10px;color:#b4e4d3;letter-spacing:.09em;text-transform:uppercase}
+#stance.dashboard b{font:650 29px/1.25 system-ui;color:#fff5df;font-variant-numeric:tabular-nums}
+#stance.dashboard em{float:right;margin-top:9px;font:700 10px system-ui;background:#224744;color:#a7f1d4;border-radius:4px;padding:3px 6px}
+.city-map [data-site].highlight{fill:#81f5da44;stroke:#97ffe9}
+#hud:has(#stance.dashboard:not([hidden])) #feed{bottom:145px;max-width:min(52vw,470px)}
+@media(max-height:620px),(max-width:760px){
+ #stance.dashboard{bottom:12px;left:12px}
+ #hud:has(#stance.dashboard:not([hidden])) #feed{bottom:103px}
+}

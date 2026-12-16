@@ -42,7 +42,7 @@ assert.ok(js.includes('CityRender.attach()')&&js.includes('CityRender.draw('));
 assert.ok(js.includes("if(districtInterior){const d=districtBuildings.find(q=>q.id===districtInterior);if(d)districtInteriorMesh(d);return;}"), 'entering a store must rebuild the scene as an interior');
 assert.ok(js.includes('function main(){if(devRun)leaveDev();avatarMode=1;'), 'career gameplay must start in third-person view');
 assert.ok(js.includes('Third-person camera sits behind the operative'), 'third-person camera must use a rear chase position');
-assert.ok(js.includes("$('cross').hidden=mode!=='play'||avatarMode===2;"), 'third-person aiming reticle must remain visible');
+assert.ok(js.includes("$('cross').hidden=mode!=='play'||avatarMode===2||driving;"), 'third-person aiming reticle must remain visible on foot');
 assert.ok(js.includes('cycle third-/first-person camera'), 'camera switching must be documented in the controls');
 
 assert.ok(js.includes('function cityFinancePanel()'), 'the headquarters must provide a consolidated financial overview');

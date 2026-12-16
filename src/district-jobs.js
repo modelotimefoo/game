@@ -126,7 +126,11 @@ function directionLabel(){
  if(ofloor)return 'Use the lift to reach the ground floor';
  if(districtInterior)return districtInterior===target.id?'E · '+(leadFor(job)?routeDescription(job):'Visit the counter'):'Leave the shop for '+target.name;
  if(!doorOpen&&cityDefenseArea(x,z))return 'E · Open the front door for '+target.name;
- const distance=Math.hypot(x-target.x,z-target.z);
+ if(driving){
+  const path=districtTrail(target),metres=trailLength(path);
+  return target.name+' · '+(!path.length?'Return to the road':metres<3?'G · Park and walk':Math.ceil(metres)+' m to parking');
+ }
+ const distance=trailLength(districtTrail(target))||Math.hypot(x-target.x,z-target.z);
  const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?'E · Front door':'E · Interact'):Math.ceil(distance)+' m';
  return (leadFor(job)?job.name+' / ':'')+target.name+' · '+instruction;
 }
@@ -137,8 +141,14 @@ function districtDirectory(group=""){
   'Services':districtBuildings.filter(d=>d.kind==='visit'),
   'Businesses':cityLots
  };
- const choices=groups[group]||[Briar.byId.home,Briar.byId.motors];
- const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+'</button>').join('');
+ const recent=(profile.recentStops||[]).filter(id=>Briar.byId[id]&&!['home','motors'].includes(id)).slice(0,2);
+ const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,...recent.map(id=>Briar.byId[id])];
+ function detail(p){
+  const owned=cityState().lots[p.id];
+  const tag=owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':'');
+  return '<small>'+(tag?tag+' · ':'')+Math.ceil(Math.hypot(x-p.x,z-p.z))+' m</small>';
+ }
+ const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+detail(Briar.byId[p.id])+'</button>').join('');
  const categories=groups[group]?'<button data-group="">Back</button>':Object.keys(groups).map(k=>'<button data-group="'+k+'">'+k+'</button>').join('');
  const actions=[['Return to game',()=>play()]];
  if(job?.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
@@ -151,19 +161,59 @@ function districtDirectory(group=""){
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
  panel('BRIAR DISTRICT / NAVIGATION','District map',`<div class="district-guide">${cityMap()}<div>
- ${job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Mark a destination')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
+ ${job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Choose a building or category')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
  </div></div>`,actions);
  document.querySelectorAll('[data-group]').forEach(el=>el.onclick=()=>districtDirectory(el.dataset.group));
- document.querySelectorAll('[data-pin]').forEach(el=>el.onclick=()=>{districtPin=el.dataset.pin;play();});
+ $('modal').dataset.screen='directory';
+ if(leadFor(job)||job?.vanRoute)return;
+ function pin(id){
+  districtPin=id;
+  profile.recentStops=[id,...(profile.recentStops||[]).filter(q=>q!==id)].slice(0,4);
+  save();play();
+ }
+ document.querySelectorAll('[data-pin]').forEach(el=>{
+  el.setAttribute('aria-label',el.firstChild.textContent);
+  el.setAttribute('aria-description',el.querySelector('small').textContent);
+  el.onclick=()=>pin(el.dataset.pin);
+  const site=document.querySelector('[data-site="'+el.dataset.pin+'"]');
+  if(site){
+   el.onmouseenter=el.onfocus=()=>site.classList.add('highlight');
+   el.onmouseleave=el.onblur=()=>site.classList.remove('highlight');
+  }
+ });
+ document.querySelectorAll('[data-site]').forEach(el=>{
+  el.setAttribute('tabindex','0');el.setAttribute('role','button');
+  const heading=document.querySelector('.district-guide>div>p'),original=heading.textContent;
+  el.onmouseenter=el.onfocus=()=>{heading.textContent=Briar.byId[el.dataset.site].name;};
+  el.onmouseleave=el.onblur=()=>{heading.textContent=original;};
+  el.onclick=()=>pin(el.dataset.site);
+  el.onkeydown=e=>{
+   if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();pin(el.dataset.site);}
+  };
+ });
 }
+document.addEventListener('keydown',e=>{
+ if(mode!=='menu'||$('modal').dataset.screen!=='directory'||!['KeyM','Escape'].includes(e.code))return;
+ e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)play();
+});
 
 // Build the walkable grid once per scene. A reverse search lets the player stray
 // from the route without repeating a path search every frame.
 let districtField=null;
+function trailLength(path){
+ return path.length?(path.length-1)*.25+Math.hypot(x-path[0][0],z-path[0][1]):0;
+}
 function districtTrail(target){
  if(!target||districtInterior||ofloor)return [];
  if(!doorOpen&&cityDefenseArea(x,z))target={id:'lobby',x:.95,z:4.8};
- const clearance=target.vanStop&&driving?2.82:.31;
+ // Route to the road facing the entrance, then guide the last few metres on foot.
+ if(driving&&!target.vanStop){
+  const site=Briar.byId[target.id];
+  const front=site?Briar.door(site):target;
+  const z=Briar.south.reduce((best,v)=>Math.abs(front.z-v)<Math.abs(front.z-best)?v:best);
+  target={...target,x:front.x,z};
+ }
+ const clearance=driving?2.82:.31;
  const w=481,h=385,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+48)*4);
  const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-48];
  if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance){
@@ -192,9 +242,20 @@ function districtTrail(target){
   districtField={scene:sol,id:target.id,next,clearance};
  }
  const {next}=districtField;
- let k=key(x,z);
- if(!(next[k]>=0))k=[k-1,k+1,k-w,k+w].find(j=>next[j]>=0);
+ const start=key(x,z);
+ let k=start;
+ if(!(next[k]>=0)){
+  // The car may be hugging a curb outside the conservative turning clearance.
+  let best=Infinity;
+  const r=driving?12:1;
+  for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+   const d=i*i+j*j,cell=start+i+j*w;
+   if(d<best&&next[cell]>=0){best=d;k=cell;}
+  }
+ }
+ if(districtField.start===k)return districtField.path;
  const path=[];
+ districtField.start=k;districtField.path=path;
  while(next[k]>=0){
   path.push(point(k));
   if(next[k]===k)break;
@@ -204,12 +265,35 @@ function districtTrail(target){
 }
 function markDestination(ctx,X,Z){
  const d=destination();
- if(!d||districtInterior||ofloor)return;
  const path=districtTrail(d);
+ const guide=$('routeCue');
+ if(!path.length){
+  const text=d?'Route unavailable':'Gold: you · Mint: destination';
+  if(guide.textContent!==text)guide.textContent=text;
+  if(guide.hasAttribute('style'))guide.removeAttribute('style');
+  if(!d||districtInterior||ofloor)return;
+ }
+ if(path.length){
+  const m=trailLength(path),[u,v]=path[Math.min(path.length-1,driving?24:12)];
+  const bearing=Math.atan2(u-x,z-v)-yaw;
+  const deg=Math.round(Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI);
+  const here=m<(driving?3:1.6);
+  const cue=here?(driving?(d.vanStop?'Serve':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
+  const text=cue+' · '+Math.ceil(m)+' m';
+  if(guide.textContent!==text)guide.textContent=text;
+  const angle=(here?0:deg)+'deg';
+  if(guide.style.getPropertyValue('--bearing')!==angle)guide.style.setProperty('--bearing',angle);
+ }
  ctx.save();
  ctx.beginPath();ctx.moveTo(X(x),Z(z));
  for(const [a,b] of path)ctx.lineTo(X(a),Z(b));
  ctx.lineWidth=2;ctx.strokeStyle='#77f6e7';ctx.stroke();
+ if(driving&&path.length&&!d.vanStop){
+  const [u,v]=path.at(-1);
+  ctx.beginPath();ctx.moveTo(X(u),Z(v));ctx.lineTo(X(d.x),Z(d.z));
+  ctx.setLineDash([2,2]);ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#fff';ctx.fillRect(X(u)-2,Z(v)-2,4,4);
+ }
  const a=X(d.x),b=Z(d.z);
  ctx.fillStyle='#77f6e7';ctx.strokeStyle='#0d272b';ctx.lineWidth=1.5;
  ctx.beginPath();ctx.moveTo(a,b-6);ctx.lineTo(a+5,b);ctx.lineTo(a,b+6);ctx.lineTo(a-5,b);ctx.closePath();ctx.fill();ctx.stroke();

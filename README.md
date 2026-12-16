@@ -159,3 +159,11 @@ Vehicle dimensions in metres are defined in src/briar-navigation.js. The mesh re
 Check rent and shop profit separately at a property. A hiring or upgrade preview shows the change in profit at current demand, estimated payback and the remaining balance. HQ's financial overview collects available rent, safe proceeds and vending income together. Existing properties stay owned. New rates also apply to elapsed time that has yet to be calculated. Use the up and down arrows at a counter, Enter to choose and Escape to back out where a back action is available. Music volume is saved with your profile.
 
 Run `node scripts/ledger-check.cjs` against the local server to check collections, investment previews and activity poses in both camera views.
+
+### Getting around Briar
+
+Press M to open or close the district map. Select any labelled building directly or use the category list. Recent stops appear beside HQ and Motors. Owned businesses show their available rent. During a district job the map follows the assignment.
+
+The arrow under the minimap points along the route relative to the direction you face. While driving, the solid line ends in the street and the dotted section shows the walk to the door. Press G to switch to walking. Hold B while driving for a rear view. Delivery van orders retain their roadside service rings.
+
+Run `node scripts/navigation-check.cjs` to check 45 route connections, map interaction, job priority and the driving display.

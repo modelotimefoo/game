@@ -10,14 +10,15 @@ function districtLight(){
  };
 }
 function districtControls(){
- const text=driving?'W/S Accelerate & brake · A/D Steer · Space Brake · E Serve · G Park · M Map':
+ const text=driving?'W/S Accelerate & reverse · A/D Steer · Space Brake · Hold B Rear view'+(biz().businessMissions?.active?.vanRoute?' · E Serve':'')+' · G Park · M Map':
  districtInterior?'E Counter or exit · M Map · B Camera · Esc Pause':
  hub&&!raid?'WASD Move · Shift Sprint · E Interact · H Shove · G Drive · M Map · B Camera · Esc Pause':
  'WASD Move · Shift Sprint · C Crouch · E Interact · M Map · B Camera · Esc Pause';
  if($('keys').textContent!==text)$('keys').textContent=text;
 }
 function vehicleView(){
- const fx=Math.sin(yaw),fz=-Math.cos(yaw);
+ const heading=yaw+(keys.has("KeyB")?Math.PI:0);
+ const fx=Math.sin(heading),fz=-Math.cos(heading);
  let distance=0;
  for(let n=.25;n<=7.5;n+=.25){
   if(blocked(x-n*fx,z-n*fz,.18))break;
