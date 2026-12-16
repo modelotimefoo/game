@@ -13,11 +13,12 @@ const Radio=(()=>{
   const speed=Math.abs(driveSpeed);
   if(moving&&!motor)motor=[layer('triangle',60),layer('sine',120)];
   if(motor)motor.forEach(({o,g},i)=>{
-   const rpm=46+11*speed-19*Math.floor(speed/4)+(keys.has('KeyW')?9:0);
+   const rpm=County.air?(County.air.id==='heli'?63+4*Math.sin(q*44):95+speed*2):46+11*speed-19*Math.floor(speed/4)+(keys.has('KeyW')?9:0);
    o.frequency.setTargetAtTime(rpm*(i+1),q,.084);
-   g.gain.setTargetAtTime(moving?(.024+Math.min(speed,12)*.002)/(i+1):0,q,.1);
+   const rotor=County.air?.id==='heli';
+   g.gain.setTargetAtTime(moving?(rotor?.052+.035*Math.sin(q*44):.024+Math.min(speed,12)*.002)/(i+1):0,q,rotor?.012:.1);
   });
-  const skid=moving&&speed>3&&keys.has('Space');
+  const skid=moving&&!County.air&&speed>3&&keys.has('Space');
   if(skid&&!brake){grit(.35,.07,3600);tone(630,265,.31,.016,'triangle');}
   brake=skid;
   const active=live&&!!Patrol.label()&&!districtInterior;
@@ -58,7 +59,7 @@ const Radio=(()=>{
   if(!ac||ac.state!=='running'||!master)return;
   const q=ac.currentTime;street(q);
   const key=mode!=='play'?(session?'pause':'title'):survival||raid?.rare?'visitor':raid?'payback':
-   !hub?'site'+mi:Patrol.label()?'chase':driving?'drive':districtInterior||nearMart()?'market':
+   !hub?'site'+mi:Patrol.label()?'chase':County.air?'flight':z<-48?'county':driving?'drive':districtInterior||nearMart()?'market':
    kioskHere()?.kind||(cityDefenseArea(x,z)||ofloor?'office':districtLight().light[0]<.55?'night':'street');
   if(key!==musicKey){
    if(musicBus){const old=musicBus;old.gain.setTargetAtTime(0,q,.11);setTimeout(()=>old.disconnect(),800);}

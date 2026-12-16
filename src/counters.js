@@ -95,6 +95,7 @@ function shopCounter(kind){
  const browse={clothes:'Try on clothes',hardware:'Order hardware',cafe:'Food and drinks',mart:'Snacks and drinks'}[kind];
  localPanel(site.name,dollars(profile.bank)+(food?' · '+hp+'/100 HP':'')+StreetJobs.label(id),[
   [browse,()=>kind==='mart'?martShop():openKiosk(kind)],
+  kind==='mart'&&County.delivery(),
   StreetJobs.offer(id,back),leaveLocal
  ]);
 }

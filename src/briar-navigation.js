@@ -18,7 +18,7 @@ function carBody(a,b,angle,q){
 }
 function vehicleClear(a,b,angle,q){
  const intersects=carBody(a,b,angle,q);
- if(Math.abs(a)>57.8||Math.abs(b)>45.8)return false;
+ if(Math.abs(a)>57.8||b>45.8||b< -221)return false;
  // Subtract all pavement rectangles, including corners at junctions.
  for(const o of pavements)if(intersects(...o))return false;
  return !sol.some(o=>intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
@@ -28,7 +28,9 @@ const pavements=(()=>{
   const b=i<list.length?list[i]-Briar.half:end;
   return [(a+b)/2,(b-a)/2];
  });
- return bands(Briar.east,60).flatMap(([x,w])=>bands(Briar.south,48).map(([z,d])=>[x,z,w,d]));
+ const city=bands(Briar.east,60).flatMap(([x,w])=>bands(Briar.south,48).map(([z,d])=>[x,z,w,d]));
+ const rows=[[-224,-173.55],[-166.45,-103.55],[-96.45,-48]];
+ return city.concat(bands([-18,18],60).flatMap(([a,w])=>rows.map(([l,r])=>[a,(l+r)/2,w,(r-l)/2])));
 })();
 
 // Clockwise loop in the right-hand lanes around the two western blocks.
@@ -134,11 +136,22 @@ function mapRects(rect){
  }
 }
 function districtMiniMap(){
- const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/124,X=v=>c.width/2+v*S,Z=v=>c.height/2+v*S;
+ const county=z<-47||destination()?.z<-48;
+ const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:124),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-145,-34):0))*S;
+ const title=county?'NORTH COUNTY':'BRIAR DISTRICT';
+ if(c.previousElementSibling.textContent!==title)c.previousElementSibling.textContent=title;
  ctx.fillStyle='#0c2025';ctx.fillRect(0,0,c.width,c.height);
- mapRects((a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);});
+ const draw=(a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);};
+ if(county)countyRects(draw);
+ mapRects(draw);
  StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);
- markDestination(ctx,X,Z);
+ if(County.air){
+  const q=County.air,goal=q.seen||q.returning?q.home:[-35,-107];
+  ctx.beginPath();ctx.arc(X(goal[0]),Z(goal[1]),9,0,Math.PI*2);
+  ctx.strokeStyle='#ffdc8c';ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(X(x),Z(z));ctx.lineTo(X(goal[0]),Z(goal[1]));ctx.stroke();
+  $('routeCue').removeAttribute('style');$('routeCue').textContent=q.seen||q.returning?'G · Return to base':'Survey the farm';
+ }else markDestination(ctx,X,Z);
  for(const n of streetNPCs)if(n.mood==='defend'||n.mood==='flee'){
   ctx.fillStyle=n.mood==='defend'?'#ff7159':'#b1d0d3';
   ctx.beginPath();ctx.arc(X(n.x),Z(n.z),n.mood==='defend'?3.6:1.7,0,Math.PI*2);ctx.fill();

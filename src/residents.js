@@ -48,7 +48,7 @@ const Residents=(()=>{
   normal=turn*norm;
   vec3 v=w-eye;view=-v;
   float d=dot(v,f);
-  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,d*1.00071-.11,d);
+  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,d*1.00031-.11,d);
  }`;
  const fragment=`
  precision highp float;

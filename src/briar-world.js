@@ -96,9 +96,10 @@ function buildBriar(batch){
    box(60.12*s,.59,0,.24,1.18,96,'#998575',33,true);
    box(60.12*s,1.23,0,.3,.1,96,ivory,35);
   }
-  flat(0,-60,165,24,-.2,'#756d62',35);
-  box(0,.65,-48.12,120,1.3,.24,'#a47b5f',32,true);
-  box(0,1.36,-48.12,120,.12,.32,ivory,35);
+  for(const [a,w] of [[-41,38],[0,28],[41,38]]){
+   box(a,.65,-48.12,w,1.3,.24,'#a47b5f',32,true);
+   box(a,1.36,-48.12,w,.12,.32,ivory,35);
+  }
   box(0,-.42,48.12,120,1.13,.24,sand,33,true);
   for(let j=-60;j<=60;j+=2)box(j,.59,48,.094,1.18,.094,iron,46);
   for(const h of [.37,.75,1.15])box(0,h,48,120,.065,.072,iron,46);
@@ -114,6 +115,7 @@ function buildBriar(batch){
   BriarArt.skyline();
  }
  batch(0,0,200,()=>{street();perimeter();});
+ buildCounty(batch,flat);
  for(const p of sites)batch(p.x,p.z,Math.max(p.w,p.d)*.8+4,()=>p.kind==='home'?BriarArt.hq():BriarArt.build(p));
  const names=['NORTH ST','FOUNDRY ST','BRIAR ST','THE QUAY'];
  for(const {l,r,f,k,i,j} of blocks)batch((l+r)/2,(f+k)/2,23,()=>{

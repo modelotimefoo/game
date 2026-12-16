@@ -167,3 +167,13 @@ Press M to open or close the district map. Select any labelled building directly
 The arrow under the minimap points along the route relative to the direction you face. While driving, the solid line ends in the street and the dotted section shows the walk to the door. Press G to switch to walking. Hold B while driving for a rear view. Delivery van orders retain their roadside service rings.
 
 Run `node scripts/navigation-check.cjs` to check 45 route connections, map interaction, job priority and the driving display.
+
+### North County
+
+Press M and choose North County. Follow either inner northbound road across North Street. The west farm is at the first rural crossing and the east airfield at the second. Approach the outdoor desks on foot and press E.
+
+Orchard Vale costs $450. Plant strawberries, peppers or blueberries. Time passes while the game is closed. Watering a batch once removes a quarter of its remaining time. Expand to four beds. Harvest and sell at the barn or select a delivery route and sell at Milepost Market for 40% extra. The packed produce remains in your save.
+
+Northwind sells the Kestrel helicopter ($3,600) and Skylark plane ($5,200). Choose Fly at the airfield. Takeoff and altitude are automatic. Steer with A/D, use W/S to change speed and press G for automatic landing. Visit the farm from above before returning for a $165 helicopter charter or $215 plane charter. Flights stay over North County. Aircraft ownership is saved, flights are temporary.
+
+Use scripts/county-check.cjs for road clearance, field and hangar access, growing, sales, purchase persistence and both flight modes.

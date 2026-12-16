@@ -265,9 +265,10 @@ const BriarArt=(()=>{
  }
  function skyline(){
   // Outlying buildings are outside the accessible street grid.
-  for(let edge=0;edge<3;edge++)for(let j=0;j<(edge===0?13:17);j++){
+  for(let edge=1;edge<3;edge++)for(let j=0;j<(edge===0?13:17);j++){
    const X=(j-(edge===0?6:8))*9.4,offset=68+Math.sin(j*8+edge)*2;
    const a=edge===0?X:edge===1?-offset:offset,z=edge===0?-offset+10:X;
+   if(z<-42)continue;
    const h=7+((j*13+edge*7)%9)*3.1,w=8.8;
    box(a,h/2,z,w,h,w,['#92877c','#7b8e95','#ab9078','#657887'][(j+edge)%4],35);
    box(a,h+.15,z,w+.25,.3,w+.25,graphite);

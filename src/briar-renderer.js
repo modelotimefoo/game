@@ -22,7 +22,7 @@ const CityRender=(()=>{
   w=pos;n=norm;c=col;m=material;
   vec3 v=pos-eye;
   depth=dot(v,f);
-  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,depth*1.00071-.11,depth);
+  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,depth*1.00031-.11,depth);
  }`;
  const fragment=`
  precision highp float;
@@ -229,7 +229,7 @@ const CityRender=(()=>{
  void main(){
   vec3 v=pos-eye;
   float z=dot(v,f);
-  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,z*1.00071-.11,z);
+  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,z*1.00031-.11,z);
   footprint=norm;
  }`;
  const contactFS=`
@@ -255,7 +255,8 @@ const CityRender=(()=>{
    const [width,,length]=fleetSize[id];
    stamp(a,b,-.05,width*.73,length*.67,yaw,.78);
   };
-  if(driving)shadeCar(vehicleState().active,x,z,yaw);
+  if(County.air)stamp(x,z,-.022,County.air.id==='heli'?2.1:4.2,4.5,yaw,.43);
+  if(driving&&!County.air)shadeCar(vehicleState().active,x,z,yaw);
   for(const n of [...streetNPCs,...Patrol.units])if(Math.hypot(n.x-x,n.z-z)<26)stamp(n.x,n.z,briarGround(n.x,n.z),.44,.32,0,.55);
   for(const q of districtCars){
    const p=lanePoint(q.at);

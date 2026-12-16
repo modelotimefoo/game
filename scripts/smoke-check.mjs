@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync('index.html', 'utf8');
-for(const file of ['ledger.js','briar-events.js','briar-score.js','counters.js','mission-atlas.js','street-life.js','residents.js','briar-fleet.js','briar-people.js','briar-plan.js', 'briar-renderer.js', 'briar-architecture.js', 'briar-world.js', 'briar-navigation.js','district-jobs.js','district-view.js','van-routes.js']){
+for(const file of ['county.js','county-art.js','ledger.js','briar-events.js','briar-score.js','counters.js','mission-atlas.js','street-life.js','residents.js','briar-fleet.js','briar-people.js','briar-plan.js', 'briar-renderer.js', 'briar-architecture.js', 'briar-world.js', 'briar-navigation.js','district-jobs.js','district-view.js','van-routes.js']){
  const script='src/'+file;
  assert.ok(html.includes(script)&&html.indexOf(script)<html.indexOf('src/game.js'),script+' must load before the engine');
  const source=readFileSync(script,'utf8');

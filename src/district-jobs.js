@@ -111,6 +111,7 @@ function destination(){
  const d=stopFor(job)||districtStop(districtPin);
  if(d)return {id:d.id,name:d.name,x:d.x,z:d.z-d.d/2-1.04};
  if(!districtPin)return null;
+ if(County.sites[districtPin])return County.sites[districtPin];
  const p=Briar.byId[districtPin];
  if(!p)return null;
  const dest=Briar.door(p);
@@ -137,18 +138,21 @@ function directionLabel(){
 function districtDirectory(group=""){
  const job=businessMissionState().active;
  const groups={
+  'North County':Object.values(County.sites),
   'Shops':Briar.sites.filter(p=>['market','kiosk'].includes(p.kind)),
   'Services':districtBuildings.filter(d=>d.kind==='visit'),
   'Businesses':cityLots
  };
- const recent=(profile.recentStops||[]).filter(id=>Briar.byId[id]&&!['home','motors'].includes(id)).slice(0,2);
- const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,...recent.map(id=>Briar.byId[id])];
+ const lookup={...Briar.byId,...County.sites};
+ const recent=(profile.recentStops||[]).filter(id=>lookup[id]&&!['home','motors'].includes(id)).slice(0,2);
+ const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,...recent.map(id=>lookup[id])];
  function detail(p){
   const owned=cityState().lots[p.id];
-  const tag=owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':'');
+  const status=p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':'';
+  const tag=status|| (owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':''));
   return '<small>'+(tag?tag+' · ':'')+Math.ceil(Math.hypot(x-p.x,z-p.z))+' m</small>';
  }
- const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+detail(Briar.byId[p.id])+'</button>').join('');
+ const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+detail(lookup[p.id])+'</button>').join('');
  const categories=groups[group]?'<button data-group="">Back</button>':Object.keys(groups).map(k=>'<button data-group="'+k+'">'+k+'</button>').join('');
  const actions=[['Return to game',()=>play()]];
  if(job?.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
@@ -160,7 +164,8 @@ function districtDirectory(group=""){
   }]])]);
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
- panel('BRIAR DISTRICT / NAVIGATION','District map',`<div class="district-guide">${cityMap()}<div>
+ const county=group==='North County'||(!group&&(z<-48||County.sites[districtPin])&&!leadFor(job)&&!job?.vanRoute);
+ panel('BRIAR / NAVIGATION',county?'North County':'District map',`<div class="district-guide">${county?countyMap():cityMap()}<div>
  ${job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Choose a building or category')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
  </div></div>`,actions);
  document.querySelectorAll('[data-group]').forEach(el=>el.onclick=()=>districtDirectory(el.dataset.group));
@@ -184,7 +189,7 @@ function districtDirectory(group=""){
  document.querySelectorAll('[data-site]').forEach(el=>{
   el.setAttribute('tabindex','0');el.setAttribute('role','button');
   const heading=document.querySelector('.district-guide>div>p'),original=heading.textContent;
-  el.onmouseenter=el.onfocus=()=>{heading.textContent=Briar.byId[el.dataset.site].name;};
+  el.onmouseenter=el.onfocus=()=>{heading.textContent=lookup[el.dataset.site].name;};
   el.onmouseleave=el.onblur=()=>{heading.textContent=original;};
   el.onclick=()=>pin(el.dataset.site);
   el.onkeydown=e=>{
@@ -210,22 +215,22 @@ function districtTrail(target){
  if(driving&&!target.vanStop){
   const site=Briar.byId[target.id];
   const front=site?Briar.door(site):target;
-  const z=Briar.south.reduce((best,v)=>Math.abs(front.z-v)<Math.abs(front.z-best)?v:best);
+  const z=target.road??Briar.south.reduce((best,v)=>Math.abs(front.z-v)<Math.abs(front.z-best)?v:best);
   target={...target,x:front.x,z};
  }
  const clearance=driving?2.82:.31;
- const w=481,h=385,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+48)*4);
- const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-48];
+ const w=481,h=1089,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+224)*4);
+ const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-224];
  if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
    const left=Math.max(0,Math.ceil((o.l+60-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+60+clearance)*4));
    if(left>right)continue;
-   for(let j=Math.max(0,Math.ceil((o.f+48-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+48+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
+   for(let j=Math.max(0,Math.ceil((o.f+224-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+224+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   if(clearance>1)for(const [a,b,u,v] of pavements){
    const left=Math.max(0,Math.ceil((a-u+60-clearance)*4)),right=Math.min(w-1,Math.floor((a+u+60+clearance)*4));
-   for(let j=Math.max(0,Math.ceil((b-v+48-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+48+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
+   for(let j=Math.max(0,Math.ceil((b-v+224-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+224+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   let tail=0;
   for(let r=0;r<=5&&!tail;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
