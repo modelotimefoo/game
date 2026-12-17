@@ -1,0 +1,62 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+ try{
+  const p=await browser.newPage({viewport:{width:860,height:540}});
+  const errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message);});
+  await p.addInitScript(()=>{window.requestAnimationFrame=f=>window.draw=f;});
+  await p.goto(process.env.GAME_URL||'http://localhost:8080/');
+  await p.waitForFunction(()=>Residents.state.ready&&CityRender.state.ready,null,{polling:100});
+  const shot=async name=>{if(process.env.CAPTURE)await p.screenshot({path:'/tmp/'+name+'.jpg'});};
+  await p.evaluate(()=>{pointerFallback=true;main();frame(performance.now());});
+  await shot('home');
+  await p.getByRole('button',{name:/Blackout/}).click();
+  await shot('help');
+  await p.getByRole('button',{name:'Start survival'}).click();
+  await p.evaluate(()=>{frame(performance.now());});
+  await shot('survive');
+  console.log(await p.evaluate(()=>{
+   const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+   const s=survival,career=s.career,bank=career.bank;
+   check(s.city&&s.count>5000,'city flow '+s.count);
+   check(Rides.parked.length>=6,'cars');
+   check(s.sites.length===17,'stations');
+   for(const o of s.sites){
+    x=o.x;z=o.z;
+    check(playerClear(x,z)&&Blackout.nearby()===o,'inaccessible '+JSON.stringify(o));
+   }
+   const visit=o=>{x=o.x;z=o.z;use();};
+   visit(s.drops[0]);check(held()==='usp','pickup');
+   visit(s.box);check(s.rolls===1&&s.points===0,'box');
+   const rack=s.sites.find(o=>o.kind==='wall');
+   s.points=1200;visit(rack);check(held()===rack.key,'wall');
+   const site=s.sites.find(o=>o.kind==='build');
+   visit(site);$('buttons').firstChild.click();check(site.hp===6,'barricade');
+   const trap=s.sites.filter(o=>o.kind==='build')[1];
+   visit(trap);$('buttons').children[1].click();check(trap.until>t,'trap');
+   const car=Rides.parked[0];x=car.x;z=car.z+1.65;
+   driveToggle();check(driving,'drive');
+   const time=t;step(.04);check(t>time&&driving,'driving update');
+   driveToggle();check(!driving&&playerClear(x,z),'exit');
+   x=0;z=12;
+   for(let round=1;round<=6;round++){
+    t=s.next;step(.04);check(s.wave===round&&s.live.length,'wave '+round);
+    for(let i=0;i<1000&&!Number.isFinite(s.next);i++){
+     for(const b of s.live)zombieDown(b,false);
+     step(.06);
+    }
+    check(Number.isFinite(s.next),'break');
+   }
+   const count=s.total;
+   t=s.next;step(.04);
+   for(let i=0;i<1200&&survival&&hp===100;i++)step(.04);
+   check(hp<100,'crowd cannot reach player');
+   check(gl.getError()===0,'render');
+   endSurvivalTest();
+   function endSurvivalTest(){Blackout.end(true);check(!survival&&profile===career&&profile.bank===bank,'career isolation');}
+   return {count,sites:s.sites.length,flow:s.count};
+  }));
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

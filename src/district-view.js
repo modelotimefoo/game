@@ -10,7 +10,7 @@ function districtLight(){
  };
 }
 function districtControls(){
- const text=County.air?'W/S Speed · A/D Turn · E Drop · G Return and land · Esc Pause':driving?'W/S Accelerate & reverse · A/D Steer · Space Brake · Hold B Rear view'+(biz().businessMissions?.active?.vanRoute?' · E Trade':'')+' · G Park · M Map':
+ const text=survival?.city?(driving?'W/S Drive · A/D Turn · G Park · Esc Pause':'E Use · 1–5 Equip · R Reload · G Car · Esc Pause'):County.air?'W/S Speed · A/D Turn · E Drop · G Return and land · Esc Pause':driving?'W/S Accelerate & reverse · A/D Steer · Space Brake · Hold B Rear view'+(biz().businessMissions?.active?.vanRoute?' · E Trade':'')+' · G Park · M Map':
  districtInterior?'E Counter or exit · M Map · B Camera · Esc Pause':
  hub&&!raid?'WASD Move · Shift Sprint · E Interact · H Shove · G Drive · M Map · B Camera · Esc Pause':
  'WASD Move · Shift Sprint · C Crouch · E Interact · M Map · B Camera · Esc Pause';
@@ -56,7 +56,7 @@ function streetCar(id,X,Z,yaw,braking,display=false){
  }
 
 }
-function movingVehicle(id=vehicleState().active,x0=x,z0=z,angle=yaw,braking=keys.has('Space')||keys.has('KeyS')){
+function movingVehicle(id=Rides.current(),x0=x,z0=z,angle=yaw,braking=keys.has('Space')||keys.has('KeyS')){
  if(fleetData[id])return streetCar(id,x0,z0,angle,braking);
  const q=vehicles[id],start=V.length;
  const van=q.kind==='van',bike=q.kind==='bike',truck=q.kind==='truck';

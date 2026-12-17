@@ -244,6 +244,11 @@ const Residents=(()=>{
  function queue(px,pz,y,ang,motion,clock,o,index=0,reach=0){
   if(!state.ready)return false;
   const actor={px,pz,y,ang,motion,clock,o,index,reach};
+  if(o.bodyKey){
+   if(Falls.dead(o.bodyKey))return true;
+   Falls.remember(o.bodyKey,actor);
+  }
+  if(o.fallen)actor.bones=o.fallen;
   if(o.finish&&armMat[o.finish]){
    const joints=meshes[Math.abs(index)%2].joints;
    actor.bones=pose(actor,joints);
@@ -288,7 +293,11 @@ const Residents=(()=>{
   people.length=0;gl.enable(gl.CULL_FACE);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);
   gl.activeTexture(gl.TEXTURE0);gl.useProgram(prog);bind(vbo);
  }
- return {state,init,queue,draw};
+ function snapshot(a){
+  const j=meshes[Math.abs(a.index)%2].joints;
+  return {j,pose:pose(a,j)};
+ }
+ return {state,init,queue,draw,snapshot};
 })();
 
 function castMember(i,jacket,role){
@@ -298,10 +307,12 @@ function castMember(i,jacket,role){
   shoes:['shoes','Shoes','#2a2727'],hat:['none','None','#383a39'],hands:['plain','Hands',complexion],accessory:['none','None','#48403b']};
 }
 function castActor(b,i,role){
- const color=role==='undead'?'#646951':roles[b.role].color;
+ const color=role==='undead'?(b.heavy?'#9e493f':['#646951','#644b56','#47626d','#7d6c54'][i%4]):roles[b.role].color;
  if(!Residents.state.ready)return false;
  const k=Number.isFinite(b.phase)?b.phase:i;
- const action=role==='undead'?(t<b.stun?'stagger':b.fast?'run':'lurch'):
+ const action=role==='undead'?(t<b.stun?'stagger':t<b.reach?'guard':b.fast?'run':'lurch'):
   !b.h?'down':(b.lastMove||0)>.003?b.state==='pursuit'?'run':'walk':'idle';
- return Residents.queue(b.x,b.z,0,Math.atan2(b.fx,-b.fz),action,t+k,castMember(i,color,role),i+1);
+ if(role!=='undead'&&!b.h)Falls.fall(b);
+ return Residents.queue(b.x,b.z,0,Math.atan2(b.fx,-b.fz),action,b.stride!=null&&action!=='guard'&&action!=='stagger'?b.stride*(b.fast?.25:.6)+k:t+k,
+  {...castMember(i,color,role),bodyKey:b},i+1,t<b.reach?Math.sin((b.reach-t)*Math.PI/.38):0);
 }

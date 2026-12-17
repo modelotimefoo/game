@@ -144,7 +144,7 @@ Press E at a counter. Local menus show services, purchases and work for that loc
 
 Eight stores offer a fictional robbery event. Confirming starts a 60-second real-time countdown. Cash is pending until the player leaves the red circle outdoors. Menus and reloads do not stop the clock. A store takes four minutes to reset. Each consecutive escape within the two-minute bonus window adds $25 to the next offer, up to $100. The stars show the streak. An expired escape forfeits pending cash and resets the streak.
 
-Street pedestrians can be knocked down temporarily and recover. Repeated H shoves within 2.5 seconds can knock down a pedestrian. Street incidents affect reputation and heat. Run scripts/counter-check.cjs and scripts/encounter-check.cjs with the same Playwright settings described above.
+A shove can knock pedestrians down temporarily. Fatal hits remove them for the current visit. Repeated H shoves within 2.5 seconds can knock down a pedestrian. Street incidents affect reputation and heat. Run scripts/counter-check.cjs and scripts/encounter-check.cjs with the same Playwright settings described above.
 
 ## First run, patrols and soundtrack
 
@@ -187,3 +187,16 @@ Open **M → Crew scores** in Briar. Owning Briar Jewelers opens Borrowed Light.
 Contract panels show progress while you stay close with a clear line of sight. A contested hold pauses. In The Long Walk wait for the guide within three metres and in clear sight at the exit. One Last Ride requires the south Turnstile. Failed contracts can restart from the result screen.
 
 With Playwright installed, set GAME_URL to a served build and CHROME_BIN to a Chromium executable. Run node scripts/gameplay-check.cjs for objective triggers, simulated combat outcomes, all three escort routes and payout rules. Run node scripts/scores-check.cjs for score branches and node scripts/finish-check.cjs for material and geometry checks. The eight finishes are generated locally from a fixed seed at startup.
+
+## Blackout · Zombie survival
+
+Choose **Blackout → Start survival** on the home screen. The endless mode uses Briar District, separate points, a five-slot inventory and a local best-round record. The office poster still starts the smaller Gnome of the Dead arcade game.
+
+* **M** expands the map. The cyan question mark, compass direction and sky beam all mark the mystery box. Each roll costs 500 points. Orange W icons mark six wall buys, green arrows mark pickups, gold crosses mark defense sites and blue cars are drivable.
+* **E** interacts with the closest marked item. Collecting a duplicate refills it. When all five slots are full a new item replaces the selected slot.
+* A round ends when all spawned and queued enemies are gone. Each break grants 12 seconds, full health, 200 points and a build credit. A barricade takes six hits. A pulse trap slows nearby enemies for 25 seconds. Further builds cost 200 points each.
+* **G** enters or parks a nearby vehicle. In the campaign, taking a traffic vehicle alerts police. Taken cars last for the visit and leave garage ownership unchanged.
+
+Patrols accelerate, turn and search before standing down. An officer in contact for two seconds can issue a citation. Fallen people use joint constraints and floor and wall contacts. The renderer keeps at most 18 fallen bodies at a time. Leaving the district resets transient characters.
+
+For scripted browser coverage, use scripts/blackout-check.cjs for round transitions and purchases, scripts/endurance-check.cjs for randomized parking, late rounds and game over, and scripts/response-check.cjs for patrols, skeletal falls, vehicle ownership and NPC interactions.

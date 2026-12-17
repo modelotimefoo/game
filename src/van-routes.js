@@ -46,7 +46,7 @@ function dispatchVan(job){
 }
 function vanDirections(job){
  const d=vanTarget(job);
- if(!driving||vehicleState().active!=='icecream')return 'M · Resume at van depot';
+ if(!driving||(Rides.borrowed||vehicleState().active!=='icecream'))return 'M · Resume at van depot';
  const distance=Math.hypot(x-d.x,z-d.z);
  const hint=distance>2.35?Math.ceil(distance)+' m':Math.abs(driveSpeed)>.45?'Space · Brake':(job.travel||0)<3?'Drive through the ring':'E · Trade';
  return (job.stop+1)+'/'+vanRoutes[job.i].length+' · '+d.name+' · '+hint;
@@ -64,7 +64,7 @@ function vanMarker(){
 }
 function serveVan(){
  const job=businessMissionState().active;
- if(!job?.vanRoute||vehicleState().active!=='icecream')return notice('Press G to park before interacting.');
+ if(!job?.vanRoute||(Rides.borrowed||vehicleState().active!=='icecream'))return notice('Press G to park before interacting.');
  const stop=job.stop,d=vanTarget(job);
  if(Math.hypot(x-d.x,z-d.z)>2.35||(job.travel||0)<3)return notice('Drive the van into the marked stop.');
  if(Math.abs(driveSpeed)>.45)return notice('Hold Space to stop before trading.');

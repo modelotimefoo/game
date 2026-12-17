@@ -101,6 +101,7 @@ const StreetJobs=(()=>{
 function shopCounter(kind){
  Tour.counter(kind);
  const id=shopId(kind),site=Briar.byId[id],back=()=>shopCounter(kind);
+ if(Falls.dead(id))return localPanel(site.name,'Counter closed for this visit',[leaveLocal]);
  const food=kind==='mart'||kind==='cafe';
  const browse={clothes:'Try on clothes',hardware:'Order hardware',cafe:'Food and drinks',mart:'Snacks and drinks'}[kind];
  localPanel(site.name,dollars(profile.bank)+(food?' · '+hp+'/100 HP':'')+StreetJobs.label(id),[
@@ -111,6 +112,12 @@ function shopCounter(kind){
 }
 function neighborhoodCounter(){
  const d=districtStop(districtInterior);if(!d)return;
+ if(Falls.dead(d.id)){
+  const handoff=routeCounter(d);
+  return localPanel(d.name,'Counter closed · Job drop available',[
+   Scores.action(d.id),handoff&&['Complete job drop',handoff],['Leave store',leaveDistrictInterior,'back']
+  ]);
+ }
  const actions=[Scores.action(d.id)],offer=routeCounter(d);
  if(offer)actions.push(['Job · '+businessMissionState().active.name,offer]);
  const services={

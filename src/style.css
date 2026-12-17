@@ -146,3 +146,49 @@ body:has(#modal.title-screen:not([hidden])) #hud{visibility:hidden}#stance{posit
  #modal:has(.betrayal) #buttons{display:flex;gap:6px}
  #modal:has(.betrayal) #buttons button{width:auto;flex:1 1 auto;font-size:13px;padding:9px}
 }
+
+/* Shared menu controls and the two mode selectors */
+#modal{--accent:#98edcc;--panel:#101e25;--line:#38515b;--muted:#a5bfc5;--ink:#eff7f6}
+#modal[data-theme=night]{--accent:#ffb886;--panel:#1c1c28;--line:#584349;--muted:#d7bbaa}
+#modal:not(.title-screen) article{background:linear-gradient(140deg,var(--panel) 42%,#091219);border:1px solid var(--line);border-top:3px solid var(--accent);box-shadow:0 22px 75px #0105099c;scrollbar-color:var(--line) var(--panel);scrollbar-width:thin}
+#modal:not(.title-screen) .stationbar{background:#0002;border-bottom-color:var(--line);color:var(--muted)}
+#modal:not(.title-screen) .station-mark,#modal:not(.title-screen) #tag{color:var(--accent)}
+#modal:not(.title-screen) #title{letter-spacing:-.045em;color:var(--ink);line-height:1.08;text-wrap:balance}
+#modal #buttons button,#modal #text button,#modal select{border-radius:7px;line-height:1.34;font-variant-numeric:tabular-nums}
+#modal button:focus-visible,#modal input:focus-visible,#modal select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#modal:not(.title-screen) #buttons button:not([data-action]){border-color:var(--line);color:var(--ink);background:#ffffff08;min-height:42px}
+#modal:not(.title-screen) #buttons button:first-child:not([data-action]){color:#0d221e;background:var(--accent);border-color:var(--accent)}
+#modal:not(.title-screen) #buttons button:hover{border-color:var(--accent);filter:brightness(1.1)}
+#modal:not(.title-screen) #buttons button[data-action=danger]{color:#ffc0a6;background:#441f20;border-color:#974d43}
+#modal .survive-key{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.survive-key span{border:1px solid #ffffff24;border-radius:6px;padding:6px 9px;font-size:12px;color:#ddd}
+.survive-key b{font:bold 15px monospace}
+#modal .survive-lead{font-weight:700;color:var(--accent);font-size:17px}
+#modal.title-screen{padding:clamp(15px,5vw,76px);background:linear-gradient(90deg,#06111afc 0%,#07151bc7 37%,#04111925 85%)}
+#modal.title-screen article{max-height:calc(100dvh - 32px);width:min(515px,100%);padding:10px 5px;scrollbar-width:thin}
+#modal.title-screen #title{font-size:clamp(40px,min(11vh,9vw),86px);line-height:.89;letter-spacing:-.07em;color:#f3f4ed}
+#modal.title-screen .brand-data{gap:8px;flex-wrap:nowrap}
+#modal.title-screen .brand-data div{flex:1;min-width:0;border-left:2px solid #76bda6;background:#09171abd}
+#modal.title-screen .brand-data span{font-size:9px;letter-spacing:.09em}
+#modal.title-screen #buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#modal.title-screen #buttons button{background:#0c1b23dc;border:1px solid #526970;color:#d8e6e9;text-align:left;font:600 13px/1.25 system-ui;padding:11px 14px;margin:0;max-width:none;width:100%}
+#modal.title-screen #buttons button[data-mode]{display:flex;flex-direction:column;justify-content:center;gap:7px;background:linear-gradient(120deg,#b6f1d5,#82cdb7);color:#092a25;border:1px solid #c1ffe8;font-size:17px;font-weight:800;min-height:80px}
+#modal.title-screen #buttons button[data-mode=Endless]{background:linear-gradient(120deg,#46232a,#241e29);color:#ffcdad;border-color:#cb795b}
+#modal.title-screen #buttons button[data-mode]:before{content:attr(data-mode);font:800 10px system-ui;letter-spacing:.2em;text-transform:uppercase}
+#modal.title-screen #buttons button:first-child:after{display:none}
+#modal.title-screen #buttons button:hover{filter:brightness(1.18);border-color:#fff}
+#districtMapHud.expanded{width:min(80vw,78vh);right:50%;top:50%;transform:translate(50%,-50%);padding:10px;z-index:5}
+#districtMapHud.expanded canvas{width:100%;height:auto;aspect-ratio:1}
+#districtMapHud.expanded small{font-size:12px}
+body:has(#districtMini[width="496"]) #hud>small{color:#ffb886;font-size:0}
+body:has(#districtMini[width="496"]) #hud>small:before{content:'BRIAR  /  AFTER DARK';font-size:10px}
+body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
+@media(max-width:540px),(max-height:510px){
+ #modal.title-screen #buttons button{padding:8px;font-size:12px}
+ #modal.title-screen #buttons button[data-mode]{min-height:58px;font-size:14px;gap:4px}
+ #modal.title-screen .brand-data div{padding:5px 7px}
+ #modal.title-screen .brand-data b{font-size:16px}
+ #modal.title-screen .brand-data span{letter-spacing:0;font-size:8px}
+ #modal.title-screen #tag{max-width:75%;font-size:9px}
+ #modal.title-screen .brand-data{margin:6px 0 12px}
+}

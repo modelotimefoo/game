@@ -36,7 +36,7 @@ const pavements=(()=>{
 // Clockwise loop in the right-hand lanes around the two western blocks.
 const lane={l:Briar.east[0]+1.75,r:Briar.east[1]-1.75,f:Briar.south[0]+1.75,k:Briar.south[2]-1.75,radius:3.15};
 const lapLength=2*(lane.r-lane.l+lane.k-lane.f-4*lane.radius)+2*Math.PI*lane.radius;
-const districtCars=['compact','coupe','sedan','luxury','compact','sedan','coupe'].map((id,i)=>({id,at:i*lapLength/7,speed:0}));
+const districtCars=['compact','coupe','sedan','luxury','pickup','icecream','coupe'].map((id,i)=>({id,at:i*lapLength/7,speed:0}));
 function lanePoint(distance){
  const {l,r,f,k,radius:R}=lane;
  let t=(distance%lapLength+lapLength)%lapLength;
@@ -53,37 +53,46 @@ function lanePoint(distance){
 }
 function trafficStep(dt){
  for(const car of districtCars){
+  if(car.taken)continue;
   const p=lanePoint(car.at),near=lanePoint(car.at+3.8);
-  const wait=Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?6.2:3.05)||
-   districtCars.some(q=>q!==car&&(q.at-car.at+lapLength)%lapLength<7.1);
+  const wait=Rides.hit(near.x,near.z,1.1)||Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?6.2:3.05)||
+   districtCars.some(q=>!q.taken&&q!==car&&(q.at-car.at+lapLength)%lapLength<7.1);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
   const at=(car.at+car.speed*dt)%lapLength,next=lanePoint(at);
-  if(!Patrol.units.some(n=>Math.hypot(next.x-n.x,next.z-n.z)<2.95)&&!streetNPCs.some(n=>n.mood&&Math.hypot(next.x-n.x,next.z-n.z)<2.99)&&Math.hypot(next.x-x,next.z-z)>(driving?5.75:2.98))car.at=at;
+  const swept=carBody(next.x,next.z,next.yaw,vehicles[car.id]);
+  const conflict=n=>!n.dead&&(Math.hypot(next.x-n.x,next.z-n.z)<2.99||swept(n.x,n.z,.35,.35));
+  if(!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n))&&
+    Math.hypot(next.x-x,next.z-z)>(driving?5.75:2.98)&&!swept(x,z,.34,.34))car.at=at;
   else car.speed=0;
  }
 }
 function trafficMesh(){
  for(const car of districtCars){
+  if(car.taken)continue;
   const p=lanePoint(car.at);
   if(Math.hypot(p.x-x,p.z-z)<62)movingVehicle(car.id,p.x,p.z,p.yaw,car.speed<.4);
  }
 }
 function trafficAt(a,b,r=.24){
- return districtCars.some(car=>{
+ return Rides.hit(a,b,r)||!survival&&districtCars.some(car=>{
+  if(car.taken)return false;
   const p=lanePoint(car.at);
   return Math.hypot(a-p.x,b-p.z)<r*1.42+2.8&&carBody(p.x,p.z,p.yaw,vehicles[car.id])(a,b,r,r);
  });
 }
 function driveClear(a,b,angle,q){
  const hit=carBody(a,b,angle,q);
- return !streetNPCs.some(n=>hit(n.x,n.z,.28,.28))&&vehicleClear(a,b,angle,q)&&!trafficAt(a,b,Math.hypot(dimensions(q)[0],dimensions(q)[2])/2);
+ if(survival?.city)return Blackout.inside(a,b)&&vehicleClear(a,b,angle,q)&&!Rides.hit(a,b,Math.max(...dimensions(q))/2);
+ return !streetNPCs.some(n=>!n.dead&&hit(n.x,n.z,.28,.28))&&vehicleClear(a,b,angle,q)&&!trafficAt(a,b,Math.hypot(dimensions(q)[0],dimensions(q)[2])/2);
 }
 function playerClear(a,b){
  const street=hub&&!ofloor&&!districtInterior&&!cityDefenseArea(a,b);
  if(blocked(a,b,street?.30:.23))return false;
+ if(survival?.city)return !Rides.hit(a,b,.28);
  if(!hub||raid||survival||ofloor||districtInterior)return true;
  if(trafficAt(a,b,.31))return false;
- return !streetNPCs.some(n=>{
+ return ![...streetNPCs,...Patrol.units].some(n=>{
+  if(n.dead)return false;
   const d=Math.hypot(a-n.x,b-n.z);
   return d<.58&&d<Math.hypot(x-n.x,z-n.z);
  });
@@ -115,7 +124,7 @@ function cityLifeTick(dt){
   if(d<.025){n.i=1-n.i;n.pause=n.behavior==='shopper'?2.1:.37;continue;}
   const step=Math.min(d,n.speed*dt),X=n.x+dx/d*step,Z=n.z+dz/d*step;
   if(Math.hypot(x-X,z-Z)<.61||blocked(X,Z,.22)||
-   streetNPCs.some(o=>o!==n&&Math.abs(o.x-X)<.6&&Math.abs(o.z-Z)<.6&&Math.hypot(o.x-X,o.z-Z)<.59)){
+   streetNPCs.some(o=>!o.dead&&o!==n&&Math.abs(o.x-X)<.6&&Math.abs(o.z-Z)<.6&&Math.hypot(o.x-X,o.z-Z)<.59)){
    n.i=1-n.i;n.pause=.75;continue;
   }
   n.x=X;n.z=Z;n.fx=dx/d;n.fz=dz/d;
@@ -144,6 +153,8 @@ function districtMiniMap(){
  const draw=(a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);};
  if(county)countyRects(draw);
  mapRects(draw);
+ for(const p of [...Briar.sites,...Object.values(County.sites)])MapMarks.draw(ctx,p.id,X(p.x),Z(p.z),county?7:8);
+ for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),8,'#87baff');
  StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);
  if(County.air){
   const q=County.air,goal=q.seen||q.returning?q.home:[-35,-107];
@@ -166,7 +177,10 @@ function cityMap(){
  mapRects((a,b,w,h,fill)=>{svg+='<rect x="'+(a-w/2)+'" y="'+(b-h/2)+'" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'"/>';});
  function label(a,b,name,size=1.85){svg+='<text x="'+a+'" y="'+(b+.65)+'" text-anchor="middle" fill="#fff5da" font-size="'+size+'" font-weight="700">'+name+'</text>';}
  const names={home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
- for(const p of Briar.sites)if(names[p.id])label(p.x,p.z,names[p.id],Math.min(2.6,(p.w-.6)/(names[p.id].length*.74)));
+ for(const p of Briar.sites)if(names[p.id]){
+  svg+=MapMarks.svg(p,p.x,p.z-1,Math.min(3.4,p.d*.42));
+  label(p.x,p.z+1.45,names[p.id],Math.min(1.96,(p.w-.6)/(names[p.id].length*.74)));
+ }
  if(target){
   const path=districtTrail(target);
   if(driving&&!target.vanStop&&path.length){
@@ -184,3 +198,41 @@ function cityMap(){
  label(-45,46,'GOLD / YOU');label(44,46,'NORTH ↑');
  return svg+'<circle pointer-events="none" cx="'+x+'" cy="'+z+'" r="1.36" fill="#ffca6b" stroke="#102124" stroke-width=".32"/></svg>';
 }
+
+// Paths share a 16-unit coordinate system between the full map and the HUD.
+const MapMarks=(()=>{
+ const paths={
+  home:'M1 8L8 2L15 8M3 6V14H6V10H10V14H13V6',
+  motors:'M2 12V8L4 4H12L14 8V12H2M3 8H13M4 12V14M12 12V14',
+  mart:'M1 2H3L5 10H13L15 5H4M6 13H7M12 13H13',
+  cafe:'M2 5H11V9Q11 13 7 13H6Q2 13 2 9ZM11 6Q17 6 11 10M5 2V3M8 2V3',
+  print:'M1 6L5 2H11L15 6L8 14ZM1 6H15M5 6L8 14L11 6',
+  books:'M8 4Q5 2 1 3V13Q5 12 8 14Q11 12 15 13V3Q11 2 8 4V14',
+  gallery:'M2 2H14V14H2ZM2 11L6 7L10 11L12 9L14 11M10 5H11',
+  pharmacy:'M6 2H10V6H14V10H10V14H6V10H2V6H6Z',
+  studio:'M8 14V7M8 11Q1 11 2 4Q8 4 8 11M8 8Q8 2 14 2Q14 8 8 8',
+  barber:'M4 11L14 2M12 11L2 2M6 12A2 2 0 1 1 2 12A2 2 0 1 1 6 12M14 12A2 2 0 1 1 10 12A2 2 0 1 1 14 12',
+  clothes:'M1 5L5 2Q8 6 11 2L15 5L13 8L11 7V14H5V7L3 8Z',
+  hardware:'M2 13L10 5M6 3L9 1L15 7L12 10Z',
+  laundry:'M2 1H14V15H2ZM2 5H14M11 10A3 3 0 1 1 5 10A3 3 0 1 1 11 10',
+  tower:'M6 11V4L14 2V10M6 11Q1 10 2 14Q6 15 6 11M14 10Q9 9 10 13Q14 14 14 10',
+  farm:'M1 7L4 3L8 1L12 3L15 7M3 6V14H13V6M6 14V9H10V14M8 2V5',
+  field:'M8 1V14M1 9L8 5L15 9M5 15L8 13L11 15',
+  car:'M2 12V8L4 4H12L14 8V12H2M3 8H13M4 12V14M12 12V14',
+  build:'M8 2V14M2 8H14',drop:'M8 1V11M3 6L8 11L13 6M2 14H14',
+  wall:'M2 3L5 13L8 6L11 13L14 3',crate:'M4 5Q4 2 8 2Q12 2 12 5Q12 7 8 9V10M8 13V14'
+ };
+ paths.nightowl='M11 2A6 6 0 1 0 14 11Q6 12 11 2';
+ const cache={};
+ function draw(g,id,a,b,size,col='#c1f4e1'){
+  if(!paths[id])return;
+  g.save();g.translate(a,b);g.scale(size/16,size/16);
+  g.fillStyle='#091921';g.beginPath();g.arc(0,0,10,0,7);g.fill();
+  g.translate(-8,-8);g.lineCap=g.lineJoin='round';g.lineWidth=2.1;g.strokeStyle=col;
+  g.stroke(cache[id]??=new Path2D(paths[id]));g.restore();
+ }
+ function svg(p,a,b,size){
+  return '<g data-mark="'+p.id+'" pointer-events="none" transform="translate('+a+' '+b+') scale('+size/16+')"><circle r="10" fill="#091921"/><path transform="translate(-8 -8)" d="'+paths[p.id]+'" fill="none" stroke="#bef7dc" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65"/></g>';
+ }
+ return {draw,svg};
+})();

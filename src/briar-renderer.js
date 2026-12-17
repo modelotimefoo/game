@@ -256,9 +256,10 @@ const CityRender=(()=>{
    stamp(a,b,-.05,width*.73,length*.67,yaw,.78);
   };
   if(County.air)stamp(x,z,-.022,County.air.id==='heli'?2.1:4.2,4.5,yaw,.43);
-  if(driving&&!County.air)shadeCar(vehicleState().active,x,z,yaw);
-  for(const n of [...streetNPCs,...Patrol.units])if(Math.hypot(n.x-x,n.z-z)<26)stamp(n.x,n.z,briarGround(n.x,n.z),.44,.32,0,.55);
+  if(driving&&!County.air)shadeCar(Rides.current(),x,z,yaw);
+  for(const n of [...streetNPCs,...Patrol.units])if(!n.dead&&Math.hypot(n.x-x,n.z-z)<26)stamp(n.x,n.z,briarGround(n.x,n.z),.44,.32,0,.55);
   for(const q of districtCars){
+   if(q.taken)continue;
    const p=lanePoint(q.at);
    if(Math.hypot(p.x-x,p.z-z)<45)shadeCar(q.id,p.x,p.z,p.yaw);
   }

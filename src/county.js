@@ -195,6 +195,7 @@ function countyMap(){
  countyRects(rect);mapRects(rect);
  for(const p of Object.values(County.sites)){
   const a=p.x<0?-71:68,b=p.z-14;
+  svg+=MapMarks.svg(p,p.x,p.z,10);
   svg+='<rect x="'+(a-39)+'" y="'+(b-7)+'" width="78" height="14" rx="3" fill="#12262b"/><text x="'+a+'" y="'+(b+2)+'" font-size="6" text-anchor="middle" fill="#f9ede2">'+p.name+'</text><rect data-site="'+p.id+'" aria-label="Route to '+p.name+'" x="'+(a-40)+'" y="'+(b-8)+'" width="80" height="20"/>';
  }
  const path=districtTrail(destination());

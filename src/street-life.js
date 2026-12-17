@@ -4,10 +4,10 @@ const StreetLife=(()=>{
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  const outside=()=>hub&&!raid&&!survival&&!ofloor&&!districtInterior&&!driving&&!cityDefenseArea(x,z)&&!nearMart()&&!kioskHere();
  function reset(){last=retaliated=quiet=-10;incident=0;streetNPCs=[];}
- function target(){
+ function target(police=false){
   let best=null,score=1.93;
-  for(const n of streetNPCs){
-   if(t<n.downUntil)continue;
+  for(const n of police?[...streetNPCs,...Patrol.units]:streetNPCs){
+   if(n.dead||t<n.downUntil)continue;
    const d=distance(n,{x,z}),dot=((n.x-x)*Math.sin(yaw)-(n.z-z)*Math.cos(yaw))/d;
    if(d<1.85&&dot>.56&&d+.4*(1-dot)<score&&walkLine(x,z,n.x,n.z)){
     score=d+.4*(1-dot);best=n;
@@ -22,7 +22,7 @@ const StreetLife=(()=>{
    const X=n.x+u*Math.min(len,D),Z=n.z+v*Math.min(len,D);
    if(Math.abs(X)>58||Math.abs(Z)>46||blocked(X,Z,.25)||trafficAt(X,Z,.29)||
     Math.hypot(X-x,Z-z)<.65||cityDefenseArea(X,Z)||
-    streetNPCs.some(o=>o!==n&&Math.hypot(X-o.x,Z-o.z)<.59))continue;
+    streetNPCs.some(o=>!o.dead&&o!==n&&Math.hypot(X-o.x,Z-o.z)<.59))continue;
    n.x=X;n.z=Z;n.fx=u;n.fz=v;return true;
   }
   return false;
@@ -45,11 +45,12 @@ const StreetLife=(()=>{
  function shove(){
   if(!outside()||t-last<.72)return;
   last=t;
-  const victim=target();
+  const victim=target(true);
+  if(Patrol.units.includes(victim))return Patrol.hurt(victim,false);
   if(!victim){notice('No one in reach');return;}
   const fresh=t>=quiet;
   if(fresh)incident++;
-  const crowd=streetNPCs.filter(n=>distance(n,victim)<27).sort((a,b)=>distance(a,victim)-distance(b,victim));
+  const crowd=streetNPCs.filter(n=>!n.dead&&distance(n,victim)<27).sort((a,b)=>distance(a,victim)-distance(b,victim));
   const brave=crowd.filter(n=>n!==victim&&distance(n,{x,z})<14&&walkLine(n.x,n.z,x,z));
   let defenders=crowd.filter(n=>n.mood==='defend').length;
   for(const n of crowd){
@@ -75,18 +76,34 @@ const StreetLife=(()=>{
  }
  function scatter(X,Z){
   for(const n of streetNPCs){
-   if(Math.hypot(n.x-X,n.z-Z)>27)continue;
+   if(n.dead||Math.hypot(n.x-X,n.z-Z)>27)continue;
    n.home??=[n.x,n.z];n.mood='flee';n.swing=0;n.waiting=false;
    n.alarm=t+.08;n.until=t+9;
   }
  }
  function residents(){
-  return outside()?streetNPCs.filter(n=>!(t<n.downUntil)&&distance(n,{x,z})<32):[];
+  if(!hub||raid||survival||ofloor)return [];
+  const list=[];
+  function add(key,X,Z){if(!Falls.dead(key))list.push({key,x:X,z:Z});}
+  if(districtInterior){
+   const d=districtStop(districtInterior),front=d.z-d.d/2;
+   add(d.id,d.x-.65,front+3.68);add('guest-'+d.id,d.x+1.92,front+2.04);
+  }else{
+   list.push(...streetNPCs.filter(n=>!n.dead),...Patrol.units);
+   for(const k of kiosks)add(k.id,k.x,k.front+5.1);
+   add('mart',2.9,24.16);
+   if(walkInSeller)list.push(walkInSeller);
+  }
+  return list.filter(n=>distance(n,{x,z})<32);
  }
  function injured(n){
-  if(!outside()||!streetNPCs.includes(n)||t<n.downUntil)return;
+  if(n.dead||Falls.dead(n.key||n))return;
+  if(Patrol.units.includes(n))return Patrol.hurt(n);
   Patrol.report(3);scatter(n.x,n.z);
-  n.stun=t+.25;n.downUntil=t+7;n.until=t+13;
+  Falls.fall(n.key||n);
+  n.dead=true;n.mood=null;n.swing=0;
+  if(n===walkInSeller)walkInSeller=null;
+  if(n.key==='mart')clerkVoice('shot');
   const L=living();L.streetUntil=cityMinute(L)+45;
   L.frontRep=Math.max(0,L.frontRep-4);
   heat(16,(n.person?.[0]||'Resident')+' down · Reputation −4');
@@ -112,13 +129,14 @@ const StreetLife=(()=>{
     const X=j%W/2-60,Z=Math.floor(j/W)/2-48;
     if(Math.abs(X)>58||Math.abs(Z)>46||blocked(X,Z,.26)||cityDefenseArea(X,Z))continue;
     if(detour&&j!==goal&&(trafficAt(X,Z,.48)||Math.hypot(x-X,z-Z)<.72||
-      streetNPCs.some(o=>o!==n&&Math.hypot(o.x-X,o.z-Z)<.67)))continue;
+      streetNPCs.some(o=>!o.dead&&o!==n&&Math.hypot(o.x-X,o.z-Z)<.67)))continue;
     prev.set(j,p);q.push(j);
    }
   }
   return [[a,b]];
  }
  function react(n,dt){
+  if(n.dead)return true;
   if(!n.mood)return false;
   if(t<n.downUntil)return true;
   const d=distance(n,{x,z});
@@ -131,7 +149,7 @@ const StreetLife=(()=>{
      const steps=Math.ceil(Math.hypot(a-u,b-v));
      const options=Array.from({length:steps+1},(_,k)=>[u+(a-u)*k/steps,v+(b-v)*k/steps]);
      const valid=options.filter(([X,Z])=>Math.hypot(X-x,Z-z)>1.4&&!blocked(X,Z,.3)&&!trafficAt(X,Z,.5)&&
-      !streetNPCs.some(o=>o!==n&&Math.hypot(X-o.x,Z-o.z)<1.1));
+      !streetNPCs.some(o=>!o.dead&&o!==n&&Math.hypot(X-o.x,Z-o.z)<1.1));
      const dist=([X,Z])=>Math.hypot(X-n.x,Z-n.z);
      if(valid.length)n.home=valid.sort((p,q)=>dist(p)-dist(q))[0];
      n.path=route(n,...n.home,true);n.detour=true;
@@ -173,6 +191,7 @@ const StreetLife=(()=>{
   return true;
  }
  function pose(n){
+  if(n.dead)return 'down';
   if(t<n.stun)return 'stagger';
   if(t<n.downUntil)return 'down';
   if(n.mood==='defend')return n.swing||distance(n,{x,z})<1.6?'guard':'run';

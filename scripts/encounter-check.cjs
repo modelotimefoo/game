@@ -20,12 +20,12 @@ const assert=require('node:assert/strict');
    activateHeld();t+=.4;
    const pose=StreetLife.pose(n),scatter=streetNPCs.filter(o=>o.mood==='flee').length;
    for(let i=0;i<900;i++){t+=.04;cityLifeTick(.04);}
-   const recovered=!n.mood;
+   const removed=n.dead&&!StreetLife.residents().includes(n);
    Object.assign(n,{x:4,z,pause:10});StreetLife.shove();t+=.9;StreetLife.shove();t+=.5;
-   return {occluded,pose,scatter,recovered,repeat:StreetLife.pose(n),rep:L.frontRep,heat:L.heat};
+   return {occluded,pose,scatter,removed,repeat:StreetLife.pose(n),rep:L.frontRep,heat:L.heat};
   });
   console.log(results);
-  assert.equal(results.occluded,'wall');assert.equal(results.pose,'down');assert.ok(results.recovered&&results.scatter>1);assert.equal(results.repeat,'down');
+  assert.equal(results.occluded,'wall');assert.equal(results.pose,'down');assert.ok(results.removed&&results.scatter>1);assert.equal(results.repeat,'down');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
