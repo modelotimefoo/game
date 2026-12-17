@@ -120,6 +120,7 @@ function routeCounter(d){
 let districtPin=null;
 function destination(){
  const job=biz().businessMissions?.active;
+ if(job?.crew)return Scores.target(job);
  if(job?.vanRoute)return vanTarget(job);
  const d=stopFor(job)||districtStop(districtPin);
  if(d)return {id:d.id,name:d.name,x:d.x,z:d.z-d.d/2-1.04};
@@ -136,6 +137,7 @@ function directionLabel(){
  const target=destination();
  if(!target)return '';
  const job=biz().businessMissions?.active;
+ if(job?.crew)target.name=(job.phase+1)+"/3 · "+target.name+Scores.status(job);
  if(job?.vanRoute)return vanDirections(job);
  if(ofloor)return 'Use the lift to reach the ground floor';
  if(districtInterior)return districtInterior===target.id?'E · '+(leadFor(job)?routeDescription(job):'Visit the counter'):'Leave the shop for '+target.name;
@@ -168,22 +170,23 @@ function districtDirectory(group=""){
  const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+detail(lookup[p.id])+'</button>').join('');
  const categories=groups[group]?'<button data-group="">Back</button>':Object.keys(groups).map(k=>'<button data-group="'+k+'">'+k+'</button>').join('');
  const actions=[['Return to game',()=>play()]];
+ if(!job)actions.push(["Crew scores",Scores.board]);
  if(job?.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
- if(leadFor(job)||job?.vanRoute)actions.push(['Cancel district job',()=>panel('DISTRICT / ROUTE','Cancel '+job.name+'?',
-  '<p>No payment will be issued. Completed stages are safe and you can restart this job at the business.</p>',
+ if(job?.crew||leadFor(job)||job?.vanRoute)actions.push(['Cancel district job',()=>panel('DISTRICT / ROUTE','Cancel '+job.name+'?',
+  job.crew?'<p>Lose this run and its bonus. Restart from Crew scores.</p>':'<p>No payment will be issued. Completed stages are safe and you can restart this job at the business.</p>',
   [['Keep job',districtDirectory],['Cancel job',()=>{
    if(businessMissionState().active===job){businessMissionState().active=null;save();}
    districtDirectory();
   }]])]);
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
- const county=group==='North County'||(!group&&(z<-48||County.sites[districtPin])&&!leadFor(job)&&!job?.vanRoute);
+ const county=group==='North County'||(!group&&(z<-48||County.sites[districtPin])&&!job?.crew&&!leadFor(job)&&!job?.vanRoute);
  panel('BRIAR / NAVIGATION',county?'North County':'District map',`<div class="district-guide">${county?countyMap():cityMap()}<div>
- ${job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Choose a building or category')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
+ ${job?.crew?Scores.brief(job):job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Choose a building or category')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
  </div></div>`,actions);
  document.querySelectorAll('[data-group]').forEach(el=>el.onclick=()=>districtDirectory(el.dataset.group));
  $('modal').dataset.screen='directory';
- if(leadFor(job)||job?.vanRoute)return;
+ if(job?.crew||leadFor(job)||job?.vanRoute)return;
  function pin(id){
   districtPin=id;
   profile.recentStops=[id,...(profile.recentStops||[]).filter(q=>q!==id)].slice(0,4);

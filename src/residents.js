@@ -224,8 +224,9 @@ const Residents=(()=>{
    const wash=act?.kind==='wash',phone=act?.kind==='phone';
    const rub=wash?.19*Math.sin(19*clock)*side:0;
    const reachAngle=pick&&!first?.44:phone?.98:wash?.82:1.28;
-   const raise=active?.07+amount*(reachAngle+rub):wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
-   const bend=active?.23+amount*(phone?1.68:wash?.96:pick&&!first?.08:.22):wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
+   const carrying=actor.o.finish&&side===1;
+   const raise=carrying?(run?.24:.65)+a*.11:active?.07+amount*(reachAngle+rub):wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
+   const bend=carrying?.77:active?.23+amount*(phone?1.68:wash?.96:pick&&!first?.08:.22):wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
    const drop=rot(j[k],2,-side*(hop?.94:wave?1.19:1.425));
    const raised=mul(rot(j[k],0,raise),drop);
    const upper=active?mul(rot(j[k],1,side*amount*(wash?.53:phone?.21:.32)),raised):raised;
@@ -242,7 +243,13 @@ const Residents=(()=>{
  }
  function queue(px,pz,y,ang,motion,clock,o,index=0,reach=0){
   if(!state.ready)return false;
-  people.push({px,pz,y,ang,motion,clock,o,index,reach});return true;
+  const actor={px,pz,y,ang,motion,clock,o,index,reach};
+  if(o.finish&&armMat[o.finish]){
+   const joints=meshes[Math.abs(index)%2].joints;
+   actor.bones=pose(actor,joints);
+   heldFinish(actor,joints,actor.bones);
+  }
+  people.push(actor);return true;
  }
  function draw(eye,r,u,f,sx,sy,sun){
   state.draws=0;
@@ -261,7 +268,7 @@ const Residents=(()=>{
    for(const a of people){
     const {px,pz,y,ang,o,index}=a,i=Math.abs(index);
     if((i%2)!==sex||(px-eye[0])*f[0]+(pz-eye[2])*f[2]<-2.1)continue;
-    gl.uniformMatrix4fv(loc('bones[0]'),false,pose(a,g.joints));
+    gl.uniformMatrix4fv(loc('bones[0]'),false,a.bones||pose(a,g.joints));
     gl.uniform3f(loc('origin'),px,y,pz);gl.uniform2f(loc('rot'),Math.cos(ang),Math.sin(ang));
     gl.uniform2f(loc('shape'),o.visitor?1.18:i?.91+((i*23)%13)*.015:1,o.visitor?1.54:i?.926+((i*7)%10)*.012:1);
     const tint=color(o.skin||'#d0a181').map((v,k)=>v/[.82,.625,.52][k]);

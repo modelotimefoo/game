@@ -111,7 +111,7 @@ function shopCounter(kind){
 }
 function neighborhoodCounter(){
  const d=districtStop(districtInterior);if(!d)return;
- const actions=[],offer=routeCounter(d);
+ const actions=[Scores.action(d.id)],offer=routeCounter(d);
  if(offer)actions.push(['Job · '+businessMissionState().active.name,offer]);
  const services={
   pharmacy:['First aid',35,'+30 HP','Juniper Pharmacy first-aid pack',()=>{hp=Math.min(100,hp+30);}],
@@ -144,7 +144,7 @@ function propertyCounter(id){
  const board=(!active||active.id===id)&&['Mission board',()=>businessMissionPanel(id)];
  economyTick();const r=economyRec(id);
  localPanel(lot.name,dollars(r.stash)+' in safe · '+dollars(profile.bank)+' available'+propertySummary(lot,n),[
-  board,deal,['Business safe',()=>businessSafePanel(id)],['Manage property',()=>{
+  Scores.action(id),board,deal,['Business safe',()=>businessSafePanel(id)],['Manage property',()=>{
    const L=living(),level=L.frontLevels[id]||1;
    localPanel(lot.name,'Level '+level+'/5 · '+Math.round(L.rivalPressure[id]||0)+' rival pressure',[
     id==='print'&&!walkInSeller&&['Call for walk-in seller',requestWalkInGoods],

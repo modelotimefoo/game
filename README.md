@@ -179,3 +179,11 @@ Orchard Vale costs $450. Grow banned Emberbells, Goldwhisper or Void orchids. Ti
 Northwind sells the Kestrel helicopter ($3,600) and Skylark plane ($5,200). Choose Fly at the airfield. Takeoff and altitude are automatic. Steer with A/D, use W/S to change speed and press G for automatic landing. Press E over the farm to drop the stolen art before returning for $165 by helicopter or $215 by plane. Returning without a drop pays nothing. Flights stay over North County. Aircraft ownership is saved, flights are temporary.
 
 Use scripts/county-check.cjs for road clearance, field and hangar access, growing, sales, purchase persistence and both flight modes.
+
+## Crew scores and contract checks
+
+Open **M → Crew scores** in Briar. Owning Briar Jewelers opens Borrowed Light. Visit the first property, choose a deal inside the marked shop and collect at the final property. High stakes adds a 60-second real-time limit and a patrol response. A citation or missed deadline removes only the bonus. The district map can cancel the run.
+
+Contract panels show progress while you stay close with a clear line of sight. A contested hold pauses. In The Long Walk wait for the guide within three metres and in clear sight at the exit. One Last Ride requires the south Turnstile. Failed contracts can restart from the result screen.
+
+With Playwright installed, set GAME_URL to a served build and CHROME_BIN to a Chromium executable. Run node scripts/gameplay-check.cjs for objective triggers, simulated combat outcomes, all three escort routes and payout rules. Run node scripts/scores-check.cjs for score branches and node scripts/finish-check.cjs for material and geometry checks. The eight finishes are generated locally from a fixed seed at startup.

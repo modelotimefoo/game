@@ -175,7 +175,7 @@ function cityMap(){
   }
   svg+='<polyline points="'+path.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#7afde9" stroke-width=".62"/><circle cx="'+target.x+'" cy="'+target.z+'" r="1.55" fill="#7afde9"/>';
  }
- if(!biz().businessMissions?.active?.vanRoute&&!leadFor(biz().businessMissions?.active)){
+ if(!biz().businessMissions?.active?.crew&&!biz().businessMissions?.active?.vanRoute&&!leadFor(biz().businessMissions?.active)){
   for(const p of Briar.sites)if(names[p.id]){
    const name=p.name.replaceAll('&','&amp;');
    svg+='<rect data-site="'+p.id+'" aria-label="Route to '+name+'" x="'+(p.x-p.w/2)+'" y="'+(p.z-p.d/2)+'" width="'+p.w+'" height="'+p.d+'" rx=".7"><title>'+name+'</title></rect>';

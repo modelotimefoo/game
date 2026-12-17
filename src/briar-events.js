@@ -48,7 +48,7 @@ const Patrol=(()=>{
   contact=near?contact+dt:0;
   if(contact>=2){
    const fine=Math.min(profile.bank,level*45);
-   biz().getaway=null;biz().escapeChain=0;driveSpeed=0;
+   Scores.forfeit();biz().getaway=null;biz().escapeChain=0;driveSpeed=0;
    const L=living();L.heat=Math.max(0,L.heat-6);
    clear();if(fine)cash(-fine,'District citation');else save();
    notice('Citation · '+dollars(fine)+' fine');

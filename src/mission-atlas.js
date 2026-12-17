@@ -18,7 +18,8 @@ const MissionAtlas=(()=>{
  }
  function search(X,Z){
   if(basis!==sol)rebuild();
-  const start=index(X,Z);
+  let start=index(X,Z);
+ if(mask[start])start=[start-1,start+1,start-width,start+width].find(k=>mask[k]===0&&walkLine(X,Z,...point(k)))??start;
   prior=new Int16Array(mask.length).fill(-1);
   if(start<0||start>=mask.length||mask[start])return;
   const q=[start];prior[start]=start;
@@ -36,6 +37,19 @@ const MissionAtlas=(()=>{
   while(prior[a]!==a){out.push(point(a));a=prior[a];}
   out.push(point(a));return out.reverse();
  }
+ function follow(g){
+  const goal=inYard()?M.doors.map(d=>world(d.a,d.b)).sort(([a,b],[c,d])=>Math.hypot(a-x,b-z)-Math.hypot(c-x,d-z))[0]:[x,z];
+  search(...goal);
+  // Find a reachable grid cell close to the guide even at a tight corner.
+  const k=index(g.x,g.z),near=[];
+  for(let u=-2;u<=2;u++)for(let v=-2;v<=2;v++){
+   const j=k+width*u+v;
+   if(prior[j]>=0)near.push(point(j));
+  }
+  const distance=p=>Math.hypot(p[0]-g.x,p[1]-g.z);
+  const start=near.sort((a,b)=>distance(a)-distance(b)).find(p=>walkLine(g.x,g.z,...p));
+  return start?route(...start).reverse():[];
+ }
  function trim(){
   const ac=opsAccent[mi];
   for(let a=OP_L;a<=OP_R;a++)for(let b=OP_U;b<=OP_D;b++){
@@ -50,6 +64,13 @@ const MissionAtlas=(()=>{
    }
   }
  }
+ function spawn([a,b],o){
+  const origin=world(a+OP_L,b+OP_U);
+  const candidates=[origin,...M.doors.map(d=>world(d.a,d.b)),...M.routes.map(r=>world(...r[0]))];
+  const valid=([u,v])=>!blocked(u,v,.26)&&!bots.some(q=>q.h&&Math.hypot(q.x-u,q.z-v)<.75);
+  return candidates.find(p=>valid(p)&&Math.hypot(p[0]-x,p[1]-z)>5&&Math.hypot(p[0]-o.x,p[1]-o.z)>4.2)
+   ||candidates.find(valid)||world(M.doors[0].a,M.doors[0].b);
+ }
  function draw(g,ox,oy,w){
   const exits=M.doors.filter((_,i)=>i===0||field.mode!=='escape');
   g.save();
@@ -63,10 +84,11 @@ const MissionAtlas=(()=>{
     g.strokeText(o.label,X,Y+21);g.fillText(o.label,X,Y+21);
    }
   }
-  const pending=field.nodes.filter(n=>!n.done);
-  const goals=field.done||field.guide?exits.map(o=>world(o.a,o.b)):
-   pending.filter(n=>field.mode!=='sequence'||pending.length===1||n.j!==2).map(n=>[n.x,n.z]);
-  const key=[index(x,z),...goals.flat(),!!approach].join('/');
+  const live=field.targets.filter(q=>q.h);
+  const goals=field.done?exits.map(o=>world(o.a,o.b)):
+   field.holdArm?[[field.holdArm.x,field.holdArm.z]]:
+   live.length?live.map(q=>[q.x,q.z]):field.nodes.filter(fieldReady).map(q=>[q.x,q.z]);
+  const key=[index(x,z),...goals.map(p=>index(...p)),!!approach].join('/');
   if(basis!==sol||stamp!==key){
    trail=[];
    if(!approach&&goals.length){
@@ -85,5 +107,5 @@ const MissionAtlas=(()=>{
   }
   g.restore();
  }
- return {trim,draw,search,route};
+ return {trim,draw,search,route,spawn,follow};
 })();
