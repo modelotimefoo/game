@@ -6,13 +6,13 @@ const Blackout=(()=>{
  const inside=(a,b)=>Math.abs(a)<58&&b> -221&&b<46;
  const dist=o=>Math.hypot(o.x-x,o.z-z);
  const pick=list=>list[Math.floor(Math.random()*list.length)];
- const colors={supply:'#daafff',crate:'#78faff',wall:'#ff9e66',build:'#ffdf83',drop:'#91fca7',car:'#79acff'};
- const glyph={supply:'⬡',crate:'?',wall:'W',build:'+',drop:'↓',car:'▰'};
+ const colors={boost:"#ffe784",supply:'#daafff',crate:'#78faff',wall:'#ff9e66',build:'#ffdf83',drop:'#91fca7',car:'#79acff'};
+ const glyph={boost:"◆",supply:'⬡',crate:'?',wall:'W',build:'+',drop:'↓',car:'▰'};
  function best(){try{return +localStorage.getItem('briar-blackout-best')||0;}catch{return 0;}}
  function help(){
-  panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · H to shove · E to interact · G to drive · M for the map</p>'+legend()+'<p>Drive north to Orchard Vale and Northwind Airfield. The cyan beam marks the mystery box. It moves every three rolls. Gold markers offer one free build per round. Purple shields mark indoor supplies. Fire burns you and the infected.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
+  panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · H to shove · E to interact · G to drive · M for the map</p>'+legend()+'<p>Drive north to Orchard Vale and Northwind Airfield. The cyan beam marks the mystery box. It moves every three rolls. Gold markers offer one free build per round. Purple shields mark indoor supplies. Walk over glowing power-ups for ammo, armor, double points or slower infected. Avoid fires.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
  }
- function legend(){return '<div class="survive-key">'+Object.entries({crate:'Mystery box',wall:'Wall buy',drop:'Pickup',build:'Build',car:'Car',supply:'Supply'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
+ function legend(){return '<div class="survive-key">'+Object.entries({crate:'Mystery box',wall:'Wall buy',drop:'Pickup',build:'Build',car:'Car',supply:'Supply',boost:'Power-up'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
  function pauseMenu(err){
   panel('BLACKOUT / PAUSED','Round '+survival.wave,legend()+'<p>E to interact · G to drive · R to reload · H to shove · M to expand map</p><p>'+survival.total+' cleared · '+survival.points+' points</p>',[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]]);
  }
@@ -23,7 +23,7 @@ const Blackout=(()=>{
   hub=true;session=true;ofloor=0;districtInterior=null;raid=field=approach=null;driving=false;driveSpeed=0;doorOpen=true;
   x=0;z=12;yaw=Math.PI/2;pitch=0;M=officeScene();startSurvival();
   const s=survival;
-  Object.assign(s,{city:true,career,bar:['glock',null,null,null,null],points:500,returns:[],kits:1,next:t+6,repath:0,sites:[],drops:[],bonus:0});
+  Object.assign(s,{city:true,career,bar:['glock',null,null,null,null],points:500,returns:[],kits:1,next:t+6,repath:0,sites:[],drops:[],powers:[],deck:[],effects:{bounty:0,frost:0},collected:0,bonus:0});
   officeBuild();gnome=null;slot=0;mag={};stock={};ensureAmmo('glock');Rides.scatter();
   mask.fill(0);
   for(const o of sol){
@@ -75,7 +75,7 @@ const Blackout=(()=>{
   survival=null;s.restore();profile=s.career;driving=false;driveSpeed=0;session=false;
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
-  if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);
+  if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>'+s.collected+' power-ups · '+s.bonus+' bonus points</p><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);
  }
  // A shared flood field lets every active zombie navigate the same streets.
  function markCar(q){
@@ -168,16 +168,171 @@ const Blackout=(()=>{
   s.live.push({x:a,z:b,stride:0,fx:0,fz:1,h:prior?prior.h:(42+s.wave*7)*(heavy?3:1),fast,heavy,phase:Math.random()*30,cool:0,stun:0,check:t+6,origin:[a,b]});
   s.spawnLeft--;s.spawnAt=t+Math.max(.29,1.1-s.wave*.061);
  }
+ // Deal one of each effect before repeating. Only active combat spends a buff.
+ const boosts={
+  bounty:{name:'Double points',color:'#ffcd51',root:392,seconds:20},
+  frost:{name:'Deep freeze',color:'#67eaff',root:523,seconds:12},
+  ammo:{name:'Full ammo',color:'#adff82',root:330},
+  plate:{name:'Armor repair',color:'#ff91bc',root:440}
+ };
+ function spawnBoost(s,b){
+  if(!s.deck.length){
+   const remaining=Object.keys(boosts);
+   while(remaining.length){
+    const id=pick(remaining);
+    remaining.splice(remaining.indexOf(id),1);s.deck.push(id);
+   }
+   if(s.deck.at(-1)===s.previous)s.deck.reverse();
+  }
+  const key=s.deck.pop();s.previous=key;
+  s.powers.push({kind:'boost',key,x:b.x,z:b.z,until:t+28});
+ }
+ function collect(s,q){
+  const item=boosts[q.key];
+  s.collected++;
+  if(item.seconds)s.effects[q.key]=item.seconds;
+  if(q.key==='plate')armor=100;
+  if(q.key==='ammo'){
+   for(const id of s.bar)if(id){mag[id]=arms[id].mag;stock[id]=arms[id].pack;}
+   if(reload){reload=0;actionAnim.kind='';}
+  }
+  s.pulse={x:q.x,z:q.z,color:item.color,start:t};
+  notice(item.name+(item.seconds?' · '+item.seconds+'s':''));
+  for(const [i,n] of [1,1.5,2].entries())tone(item.root*n,item.root*n*1.012,.27,.068,'sine',i*.071,i*.3-.3);
+  grit(.21,.065,3200);
+ }
+ function tickPowers(s,dt){
+  for(const key of ['bounty','frost']){
+   const left=s.effects[key];
+   if(left>0&&!Number.isFinite(s.next)){
+    s.effects[key]=Math.max(0,left-dt);
+    if(left>3&&s.effects[key]<=3)tone(660,440,.19,.054);
+   }
+  }
+  for(let i=s.powers.length-1;i>=0;i--){
+   const q=s.powers[i];
+   if(q.until<=t){s.powers.splice(i,1);continue;}
+   if(!driving&&dist(q)<1.28&&walkLine(x,z,q.x,q.z)){
+    s.powers.splice(i,1);collect(s,q);
+   }
+  }
+ }
+ function powerLabel(s){
+  return Object.keys(s.effects).filter(k=>s.effects[k]>0)
+   .map(k=>boosts[k].name+' '+Math.ceil(s.effects[k])+'s').join(' · ');
+ }
+ function powerMesh(s){
+  for(const q of s.powers){
+   if(dist(q)>36)continue;
+   const {color}=boosts[q.key],y=.79+.085*Math.sin(t*3.5+q.z);
+   const blink=q.until-t<5&&Math.sin(t*12)<0;
+   const angle=Math.atan2(q.x-x,z-q.z)+.31*Math.sin(t*1.7+q.x);
+   const c=Math.cos(angle),sn=Math.sin(angle);
+   function part(u,v,w,h,d,col=color,mat=80){
+    const start=V.length;
+    box(u,v,0,w,h,d,col,mat);
+    for(let j=start;j<V.length;j+=10)for(const off of [0,3]){
+     const k=j+off,a=V[k],b=V[k+2];
+     V[k]=a*c-b*sn+(off?0:q.x);V[k+1]+=off?0:y;V[k+2]=a*sn+b*c+(off?0:q.z);
+    }
+   }
+   part(0,0,.52,.5,.1,'#182631',4);
+   for(const side of [-1,1]){
+    part(0,.25*side,.54,.027,.12,color,blink?4:80);
+    part(.26*side,0,.027,.51,.12,color,blink?4:80);
+   }
+   if(q.key==='ammo'){
+    for(const u of [-.12,0,.12]){part(u,-.035,.068,.21,.135);part(u,.095,.043,.06,.135);}
+   }else if(q.key==='plate'){
+    part(0,0,.32,.1,.13);part(0,0,.1,.32,.13);
+   }else if(q.key==='frost'){
+    for(let i=-3;i<=3;i++){part(i*.046,i*.046,.05,.05,.13);part(-i*.046,i*.046,.05,.05,.13);}
+    part(0,0,.036,.39,.13);
+   }else{
+    for(const u of [-.105,.105])for(let i=-3;i<=3;i++)part(u+.055-Math.abs(i)*.04,i*.043,.06,.055,.13);
+   }
+   if(!blink)for(let i=0;i<10;i++){
+    const a=t*2+i*Math.PI/5;
+    box(q.x+.44*Math.cos(a),.075+.1*(i%2),q.z+.44*Math.sin(a),.06,.045,.06,color,80);
+   }
+  }
+  const p=s.pulse;
+  if(p&&t-p.start<.52){
+   const u=(t-p.start)/.52;
+   for(let i=0;i<20;i++){
+    const a=i*Math.PI/10,r=.38+u*1.52;
+    box(p.x+r*Math.cos(a),.13+u*(1+i%4*.45),p.z+r*Math.sin(a),.036,.19*(1-u),.036,p.color,80);
+   }
+  }
+ }
  function reward(b){
-  const s=survival;s.points+=b.heavy?250:100;
+  const s=survival,base=b.heavy?250:100,extra=s.effects.bounty>0?base:0;
+  s.points+=base+extra;s.bonus+=extra;
+  if(s.total%7===0||b.heavy)spawnBoost(s,b);
   if(s.total%5===0||b.heavy)s.drops.push({kind:'drop',x:b.x,z:b.z,key:pick(Object.keys(arms)),until:t+32});
  }
- function equip(id){
+ // One model for the wall rack, street pickup and close-up animation.
+ function display(id,a,y,b,size,angle=0){
+  const m=armMat[id],energy=Relics.items[id]?.color||(id==='raygun'?'#66ffe3':null);
+  const pistol=arms[id].kind.includes('PISTOL'),stock=id==='ak'?'#986443':'#535e65';
+  const start=V.length;
+  function part(u,v,w,h,d,col='#a0a8a9',mat=m){
+   finishBox(u*size,v*size,0,w*size,h*size,d*size,col,mat);
+  }
+  if(id==='rocket'){
+   part(0,0,1.08,.164,.16,'#798769');part(-.48,0,.14,.21,.21);
+   part(.39,0,.09,.2,.2,'#d69c45',4);part(.1,-.14,.1,.15,.09);
+  }else if(energy){
+   part(-.06,0,.51,.18,.18);
+   part(.25,0,.23,.085,.085,energy,80);
+   const count=id==='arc'?2:id==='nova'?5:3;
+   for(let i=0;i<count;i++)part(.14+i*.051,0,.022,.24,.22,energy,80);
+   part(-.19,-.15,.106,.17,.08,stock);
+  }else{
+   const barrel=id==='awp'?.41:pistol?.095:id==='mp5'?.15:.29;
+   part(0,0,.41,.119,.118);
+   part(-.118,-.14,.09,.18,.074,'#515859');
+   part(.2+barrel/2,.015,barrel,.044,.044);
+   if(['usp','mp5','m4'].includes(id))part(.2+barrel,.015,.17,.072,.072,'#323943');
+   if(!pistol){
+    part(-.32,-.02,.23,.11,.094,stock);
+    part(-.431,-.048,.055,.175,.095,stock);
+    part(.067,-.12,.10,.17,.074,'#677179');
+    part(.22,-.023,.17,.081,.086,stock);
+   }
+   if(id==='awp'){part(-.055,.096,.30,.065,.065);part(-.17,.096,.072,.099,.099);}
+   else part(-.14,.071,.055,.03,.07);
+  }
+  const c=Math.cos(angle),sn=Math.sin(angle);
+  for(let j=start;j<V.length;j+=10)for(const off of [0,3]){
+   const k=j+off,u=V[k],v=V[k+2];
+   V[k]=u*c-v*sn+(off?0:a);V[k+1]+=off?0:y;V[k+2]=u*sn+v*c+(off?0:b);
+  }
+ }
+ function equip(id,drop){
   const s=survival;
   let i=s.bar.indexOf(id);
   if(i<0)i=s.bar.indexOf(null);
-  if(i<0)i=slot;
-  s.bar[i]=id;mag[id]=arms[id].mag;stock[id]=arms[id].pack;selectSlot(i);
+  if(i<0){
+   i=slot;
+   const old=s.bar[i];
+   const swap={kind:'drop',key:old,x,z,until:t+25,ammo:[mag[old],stock[old]]};
+   // Leave clear space at a counter so the next purchase remains accessible.
+   for(const angle of [0,Math.PI,-Math.PI/2,Math.PI/2]){
+    const a=x+1.5*Math.cos(yaw+angle),b=z+1.5*Math.sin(yaw+angle);
+    if(inside(a,b)&&walkLine(x,z,a,b)&&line(x,z,a,b)&&!Rides.hit(a,b,.3)&&
+       !s.sites.some(o=>Math.hypot(o.x-a,o.z-b)<1)){
+     swap.x=a;swap.z=b;break;
+    }
+   }
+   s.drops.push(swap);
+  }
+  const [loaded,reserve]=drop?.ammo||[arms[id].mag,arms[id].pack];
+  const owned=s.bar[i]===id;
+  s.bar[i]=id;
+  mag[id]=owned?Math.max(mag[id],loaded):loaded;
+  stock[id]=owned?Math.max(stock[id],reserve):reserve;
+  selectSlot(i);
   notice(arms[id].name+' · Slot '+(i+1));tactile('metal');
  }
  function nearby(){
@@ -187,6 +342,8 @@ const Blackout=(()=>{
   if(!q)return null;
   q.label=q.kind==='supply'?'Supply station · '+s.points+' pts':q.kind==='drop'?'Pick up '+arms[q.key].name:q.kind==='wall'?arms[q.key].name+' · '+q.price+' pts':
    q.kind==='crate'?'Mystery box · 500 pts':q.hp?'Repair barricade · '+q.hp+' HP':q.until>t?'Trap active · '+Math.ceil(q.until-t)+'s':'Build defense';
+  if(q.kind==='drop'&&Number.isFinite(q.until))q.label+=' · '+Math.ceil(q.until-t)+'s';
+  if(!s.bar.includes(null)&&['crate','drop','wall'].includes(q.kind)&&!s.bar.includes(q.key))q.label+=' · Swap '+arms[s.bar[slot]].name;
   return q;
  }
  function build(q){
@@ -246,8 +403,8 @@ const Blackout=(()=>{
    equip(pick(pool.length?pool:Object.keys(arms)));
    s.rolls=(s.rolls||0)+1;
    if(s.rolls%3===0)moveBox(s);
-  }else equip(q.key);
-  animateAction('pickup',.55);
+  }else equip(q.key,q);
+  animateAction('pickup',.55,{weapon:selected()});
  }
  // Resolve at the peak of the arm extension. Turning, moving out of reach,
  // or putting a wall between the player and the attacker can spoil a swing.
@@ -311,6 +468,7 @@ const Blackout=(()=>{
  function step(dt){
   const s=survival;
   s.live=s.live.filter(b=>!b.dead);s.drops=s.drops.filter(q=>q.until>t);s.faded=s.faded.filter(q=>q.until>t);
+  tickPowers(s,dt);
   contact(s);
   if(t>=s.repath||parents[idx(x,z)]<0||steps[idx(x,z)]>9)flow(s);
   s.hot=!driving&&burning(x,z);
@@ -360,7 +518,7 @@ const Blackout=(()=>{
    b.blocked=!!barrier;
    if(barrier){b.strike=0;if(t>=b.cool){b.reach=t+.38;barrier.hp--;b.cool=t+1.22;tactile('wood',b,.45);}continue;}
    const slow=s.sites.some(q=>q.until>t&&Math.hypot(q.x-b.x,q.z-b.z)<3);
-   const speed=Math.min(4.75,1.35+s.wave*.14+(b.fast?1.2:0))*(slow?.22:t<b.chill?.42:1);
+   const speed=Math.min(4.75,1.35+s.wave*.14+(b.fast?1.2:0))*(slow?.22:s.effects.frost>0?.32:t<b.chill?.42:1);
    const touch=driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):d<.91;
    if(touch&&driving&&Math.abs(driveSpeed)>3){zombieDown(b,false);driveSpeed*=.83;continue;}
    const contact=touch&&clearShot(x,z,b.x,b.z,1.1,1.1);
@@ -401,9 +559,9 @@ const Blackout=(()=>{
  function hud(){
   const s=survival,id=selected();ensureAmmo(id);
   $('zone').textContent='BLACKOUT   /   ROUND '+Math.max(1,s.wave)+'   ·   '+s.points+' PTS';
-  $('goal').textContent=(Number.isFinite(s.next)?'Round '+(s.wave+1)+' in '+Math.ceil(s.next-t)+'s':(s.spawnLeft+s.live.filter(b=>!b.dead).length)+' remaining')+' · '+s.total+' cleared · '+s.kits+' builds';
+  $('goal').textContent=(Number.isFinite(s.next)?'Round '+(s.wave+1)+' in '+Math.ceil(s.next-t)+'s':(s.spawnLeft+s.live.filter(b=>!b.dead).length)+' remaining')+' · '+s.total+' cleared · '+s.kits+(s.kits===1?' build':' builds');
   $('stat').textContent=hp+' HP'+(id?' | '+mag[id]+' / '+stock[id]:'')+(reload?' | RELOADING':'');
-  $('status').textContent=[t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,armor?armor+' ARMOR':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
+  $('status').textContent=[powerLabel(s),t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,armor?armor+' ARMOR':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
  }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
@@ -417,9 +575,9 @@ const Blackout=(()=>{
    g.textAlign='left';g.fillStyle='#ffbb89';g.font='bold 15px system-ui';g.fillText('BLACKOUT     /     N ↑',269,35);
    g.fillStyle='#f5f4e9';g.font='bold 23px system-ui';g.fillText('Round '+Math.max(1,s.wave),269,67);
    g.font='600 15px system-ui';g.fillStyle='#9fb9bc';g.fillText(s.points+' pts   ·   '+s.total+' cleared',269,91);
-   const legend={crate:'Mystery box',wall:'Wall buy',build:'Defense site',drop:'Pickup',car:'Vehicle',supply:'Field supplies',home:'Open building'};
+   const legend={crate:'Mystery box',wall:'Wall buy',build:'Defense site',drop:'Pickup',car:'Vehicle',supply:'Field supplies',home:'Open building',boost:'Power-up'};
    Object.keys(legend).forEach((k,i)=>{
-    MapMarks.draw(g,k,280,125+i*29,17,colors[k]);g.fillStyle='#e3ebe9';g.fillText(legend[k],300,130+i*29);
+    MapMarks.draw(g,k,280,121+i*25,17,colors[k]);g.fillStyle='#e3ebe9';g.fillText(legend[k],300,126+i*25);
    });
    g.fillStyle='#ffa287';g.fillText('●  Infected',270,327);
    g.fillStyle='#edf7fc';g.fillText('▲  You',270,350);
@@ -435,6 +593,7 @@ const Blackout=(()=>{
   for(const q of [...Rides.parked,...s.sites,...s.drops]){
    const k=q.kind||'car';MapMarks.draw(g,k,X(q.x),Z(q.z),wide?11:scale*6,colors[k]);
   }
+  for(const q of s.powers)MapMarks.draw(g,'boost',X(q.x),Z(q.z),wide?13:23,boosts[q.key].color);
   for(const q of s.live){g.fillStyle='#ff5656';g.beginPath();g.arc(X(q.x),Z(q.z),wide?3:4.6,0,7);g.fill();}
   MapMarks.draw(g,'crate',X(s.box.x),Z(s.box.z),wide?17:30,colors.crate);
   const size=wide?2.6:scale;
@@ -473,7 +632,7 @@ const Blackout=(()=>{
   }
  }
  function mesh(){
-  ruins();
+  ruins();powerMesh(survival);
   Rides.draw();
   for(const q of [...survival.sites,...survival.drops]){
    const {x:a,z:b,kind:k}=q,col=colors[k];
@@ -499,14 +658,13 @@ const Blackout=(()=>{
     }else if(k==='wall'){
      box(a,1.36,q.wall,1.83,.92,.1,'#142032',4);
      for(const v of [-1,1])box(a,1.36+v*.42,q.wall,1.85,.055,.14,col,6);
-     finishBox(a,1.42,q.wall+.13*q.face,1.23,.19,.14,'#d4d4cf',armMat[q.key]);
-     finishBox(a-.27,1.22,q.wall+.13*q.face,.17,.27,.12,'#afb4ad',armMat[q.key]);
-    }else{
+     display(q.key,a,1.43,q.wall+.185*q.face,1.29,q.face===1?0:Math.PI);
+    }else if(k==='drop'){
      box(a,.085,b,.86,.07,.49,col,6);
-     finishBox(a,.42+.06*Math.sin(t*3),b,.73,.14,.11,'#dedede',armMat[q.key]);
+     display(q.key,a,.45+.06*Math.sin(t*3),b,.82,Math.atan2(a-x,z-b)+.42*Math.sin(t*1.4+q.x));
     }
    }
   }
  }
- return {shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
+ return {display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
 })();

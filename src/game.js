@@ -1399,6 +1399,7 @@ function actionAnimMesh(){
  const {kind,amount:h,p}=activity;
  if(kind==='pickup'||kind==='handoff'){
   const Y=-.63+.45*h,Z=-.68+.21*h;
+  if(survival?.city&&actionAnim.data?.weapon)return Blackout.display(actionAnim.data.weapon,0,Y,Z,.47,.42-.65*p);
   if(actionAnim.data==='cash'){
    for(let i=0;i<4;i++){
     const a=.035*Math.sin(p*5+i*.31),b=Y+i*.026;
