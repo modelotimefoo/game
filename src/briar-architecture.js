@@ -240,6 +240,20 @@ const BriarArt=(()=>{
   }
   const f=siteFrame(p.x,back+p.face*.23,p.face>0?0:2);
   f.sign(p.sign,0,2.06,.02,Math.min(5,p.w-.7),.65,trim,paint);
+  if(p.kind==='row'){
+   const q=Briar.cabinets.find(q=>q.id===p.id),supply=survival?.city;
+   const rack=siteFrame(q.x,q.z,q.face>0?0:2),accent=supply?'#ce99ff':'#ffd177';
+   rack.block(0,1,0,1.14,1.86,.65,graphite,46,true);
+   rack.block(0,.9,.34,1,1.4,.045,'#465557',41);
+   rack.sign(supply?'SUPPLY':'VAULT',0,1.76,.34,.98,.24,accent,'#142131');
+   for(const i of [-1,1]){
+    rack.block(-.47,.9+i*.43,.39,.09,.21,.09,brass,46);
+    rack.block(0,.9+i*.63,.37,.84,.025,.02,accent,6);
+   }
+   rack.block(.26,.97,.39,.31,.49,.055,graphite,41);
+   for(let i=0;i<9;i++)rack.block(.18+i%3*.08,.87+Math.floor(i/3)*.09,.43,.05,.05,.02,accent,6);
+   rack.block(-.18,1,.44,.28,.06,.12,milk,46);
+  }
   if(!storage)box(p.x,.035,p.z,Math.min(p.w*.49,4),.01,p.d*.62,paint,41);
  }
  function build(p){

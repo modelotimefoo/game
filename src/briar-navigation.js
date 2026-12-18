@@ -202,6 +202,7 @@ function cityMap(){
 // Paths share a 16-unit coordinate system between the full map and the HUD.
 const MapMarks=(()=>{
  const paths={
+  supply:'M8 1L14 4V9L8 15L2 9V4ZM5 7H11M8 4V10',
   home:'M1 8L8 2L15 8M3 6V14H6V10H10V14H13V6',
   motors:'M2 12V8L4 4H12L14 8V12H2M3 8H13M4 12V14M12 12V14',
   mart:'M1 2H3L5 10H13L15 5H4M6 13H7M12 13H13',

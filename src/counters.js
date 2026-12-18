@@ -8,6 +8,7 @@ function localPanel(name,subtitle,options,tag='Briar District'){
  modal.dataset.screen='local';
  [...$('buttons').children].forEach((b,i)=>{
   const [label,,type]=actions[i];
+  if(!actions[i][1]){b.disabled=true;b.style.opacity='.5';}
   if(type)b.dataset.action=type;
   if(i===0&&type==='danger')$('buttons').lastElementChild.focus({preventScroll:true});
   const parts=label.split(' · ');
@@ -21,6 +22,30 @@ const leaveLocal=['Leave',()=>play(),'back'];
 function shopId(kind){return kind==='cafe'?'nightowl':kind;}
 const StreetJobs=(()=>{
  const rewards={books:105,barber:120,pharmacy:175,gallery:245,mart:145,clothes:155,nightowl:105,hardware:195};
+ function vaultValue(id){return 260+10*Briar.byId[id].levels;}
+ function vaultTag(id){
+  const left=remaining(id);
+  return left?'Reset '+left+'s':'Vault '+dollars(vaultValue(id));
+ }
+ function safeAim(){
+  const q=Briar.cabinets.find(q=>(z-q.z)*q.face>.32&&Math.hypot(x-q.x,z-q.z)<1.95&&
+   (x-q.x)*Math.sin(yaw)+(q.z-z)*Math.cos(yaw)<-.12&&walkLine(x,z,q.x,q.z+q.face*.75));
+  if(!q)return null;
+  const left=remaining(q.id);
+  return {...q,kind:'safeJob',label:left?'Vault empty · '+left+'s':biz().getaway?'Finish getaway first':'Rob vault · '+dollars(vaultValue(q.id))};
+ }
+ function safeMenu(id){
+  const site=Briar.byId[id],b=biz(),amount=vaultValue(id);
+  const ready=()=>hub&&!raid&&!ofloor&&!districtInterior&&!survival&&!driving&&!b.getaway&&!remaining(id)&&safeAim()?.id===id;
+  if(!ready())return;
+  localPanel(site.name,'Escape the red zone in 45 seconds to keep '+dollars(amount)+'. Heat +18.',
+   [['Take cash',()=>{
+    if(mode!=='menu'||!ready())return;
+    b.drawers??={};b.drawers[id]=now()+360000;
+    b.getaway={id,amount,expires:now()+45000,vault:true,chain:1};
+    heat(18);Patrol.report(2);play();animateAction('pickup',.62);tactile('cash');notice('Vault hit · Get outside the red zone');
+   },'danger'],leaveLocal],'VAULT');
+ }
  function remaining(id){
   return Math.max(0,Math.ceil((Math.max(biz().drawers?.[id]||0,id==='mart'?clerkState().cooldown:0)-now())/1000));
  }
@@ -64,11 +89,12 @@ const StreetJobs=(()=>{
   const b=biz(),q=b.getaway;
   if(!q)return;
   const site=Briar.byId[q.id];
-  if(!site||!rewards[q.id]||now()>=q.expires||raid){
+  if(!site||!(rewards[q.id]||q.vault&&site.kind==='row')||now()>=q.expires||raid){
    b.getaway=null;b.escapeChain=0;save();notice('Getaway failed · Cash lost');return;
   }
   if(!districtInterior&&!ofloor&&!cityDefenseArea(x,z)&&Math.hypot(x-site.x,z-site.z)>=22){
    b.getaway=null;b.escapes=(b.escapes||0)+1;
+   if(q.vault){cash(q.amount,site.name+' vault');notice('Vault secured · +'+dollars(q.amount));return;}
    if(q.betrayal){
     cash(q.amount,site.name+' · Double-cross');notice('Bonus secured · +'+dollars(q.amount));return;
    }
@@ -82,7 +108,7 @@ const StreetJobs=(()=>{
   if(!site)return '';
   const left=Math.max(0,Math.ceil((q.expires-now())/1000));
   const dist=Math.max(0,Math.ceil(22-Math.hypot(x-site.x,z-site.z)));
-  return (q.betrayal?'DOUBLE-CROSS':'★'.repeat(q.chain))+'  '+dollars(q.amount)+'  /  '+(districtInterior?'Leave the store':dist?'Clear the red zone · '+dist+' m':'Return to the street')+' · '+left+'s';
+  return (q.vault?'VAULT':q.betrayal?'DOUBLE-CROSS':'★'.repeat(q.chain))+'  '+dollars(q.amount)+'  /  '+(districtInterior?'Leave the store':dist?'Clear the red zone · '+dist+' m':'Return to the street')+' · '+left+'s';
  }
  function zone(ctx,X,Z){
   const q=biz().getaway,site=q&&Briar.byId[q.id];
@@ -96,7 +122,7 @@ const StreetJobs=(()=>{
   if(!seconds&&price(id)>rewards[id])return ' · Streak +'+dollars(price(id)-rewards[id]);
   return seconds?' · Register resets in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
  }
- return {offer,tick,prompt,zone,label,betray};
+ return {vaultTag,safeAim,safeMenu,offer,tick,prompt,zone,label,betray};
 })();
 function shopCounter(kind){
  Tour.counter(kind);

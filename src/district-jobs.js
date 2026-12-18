@@ -147,7 +147,7 @@ function directionLabel(){
   return target.name+' · '+(!path.length?'Return to the road':metres<3?'G · Park and walk':Math.ceil(metres)+' m to parking');
  }
  const distance=trailLength(districtTrail(target))||Math.hypot(x-target.x,z-target.z);
- const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?'E · Front door':Briar.byId[target.id]?.kind==='row'?'Walk inside':'E · Interact'):Math.ceil(distance)+' m';
+ const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?'E · Front door':Briar.byId[target.id]?.kind==='row'?'Vault inside':'E · Interact'):Math.ceil(distance)+' m';
  return (leadFor(job)?job.name+' / ':'')+target.name+' · '+instruction;
 }
 function districtDirectory(group=""){
@@ -165,7 +165,7 @@ function districtDirectory(group=""){
  function detail(p){
   const owned=cityState().lots[p.id];
   const status=p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':'';
-  const tag=status|| (owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':''));
+  const tag=p.kind==='row'?StreetJobs.vaultTag(p.id):status|| (owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':''));
   return '<small>'+(tag?tag+' · ':'')+Math.ceil(Math.hypot(x-p.x,z-p.z))+' m</small>';
  }
  const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+detail(lookup[p.id])+'</button>').join('');

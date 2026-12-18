@@ -62,5 +62,9 @@ const Briar = (()=>{
  }
  const errors=audit();
  if(errors.length)throw Error(errors.join('; '));
- return {east,south,half,bounds,blocks,sites,byId,plots,shops,kiosks,parks,door,rect,overlap,audit};
+ // Shared anchor for the wall cabinet and its interaction point.
+ const cabinets=sites.filter(p=>p.kind==='row').map(p=>({
+  id:p.id,x:p.x-Math.min(3,p.w*.21),z:p.z-p.face*(p.d/2-.64),face:p.face
+ }));
+ return {cabinets,east,south,half,bounds,blocks,sites,byId,plots,shops,kiosks,parks,door,rect,overlap,audit};
 })();
