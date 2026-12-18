@@ -61,16 +61,18 @@ const Motion=(()=>{
   const kick=recoil*recoil*(pistol?.17:id==='awp'?.16:id==='mp5'?.052:.095);
   const breath=scoped?0:Math.sin(t*2.2)*.0022;
   const turn=lift*.69,ct=Math.cos(turn),st=Math.sin(turn);
-  const roll=lift*-.46+.055*snap+.023*recoil;
-  const pitch=kick+.07*lift-.07*snap;
+  const bob=weight*(scoped?.16:1)*(1-lift),sway=bob*Math.sin(gait*Math.PI);
+  const roll=sway*.035+lift*-.46+.055*snap+.023*recoil;
+  const pitch=kick+.07*lift-.07*snap-.054*landing();
+  const dip=breath+.11*lift-.032*landing()-.013*bob*Math.cos(gait*2*Math.PI);
   const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch);
   for(let i=0;i<V.length;i+=10){
    for(let k=i;k<=i+3;k+=3){
     const pos=k===i,ax=pos?.19:0,ay=pos?-.22:0,az=pos?-.39:0;
     const u=V[k]-ax,v=V[k+1]-ay,w=V[k+2]-az,h=v*cp-w*sp;
     const lateral=u*cr-h*sr,depth=w*cp+v*sp;
-    V[k]=ax+lateral*ct+depth*st-(pos?.068*lift:0);
-    V[k+1]=ay+u*sr+h*cr+(pos?breath+.11*lift:0);
+    V[k]=ax+lateral*ct+depth*st+(pos?sway*.015-.068*lift:0);
+    V[k+1]=ay+u*sr+h*cr+(pos?dip:0);
     V[k+2]=az+depth*ct-lateral*st+(pos?.035*snap-.15*lift:0);
    }
   }
@@ -96,6 +98,52 @@ const Motion=(()=>{
   const notes=clear?[196,247,294,392]:heavy?[73,69,55,37]:[98,104,73];
   notes.forEach((n,i)=>tone(n,n*.987,.49,.068,'triangle',i*.114,i%2?.22:-.22));
   tone(clear?146:113,clear?98:39,.6,.18,'sine');grit(.47,.105,heavy?790:1380);
+ }
+ function armorBreak(absorbed){
+  if(!absorbed||armor>0)return;
+  grit(.13,.19,5600);
+  for(const [i,hz] of [1820,1150,675].entries()){
+   tone(hz,hz*.77,.15,.056,'triangle',i*.048,i%2?.32:-.32);
+  }
+  notice('Armor depleted');
+ }
+ function dispatch(n){
+  const [v,pan,oc]=spatial(n);
+  grit(.32,.21*v,2100*oc,pan);
+  tone(580,790,.094,.18*v,'triangle',.056,pan);
+  tone(730,650,.084,.15*v,'sine',.16,pan);
+  grit(.055,.18*v,2900*oc,pan,.29);
+ }
+ function swish(){
+  grit(.16,.104,1640,-.28);grit(.094,.075,3050,.22,.055);
+ }
+ function thump(b){
+  const [v,pan]=spatial(b);
+  tone(178,46,.18,.21*v,'sine',0,pan);
+  grit(.074,.17*v,2400,pan);grit(.21,.088*v,610,pan,.02);
+ }
+ let gait=0,weight=0,touchdown=-10;
+ function resetFeet(){gait=weight=0;touchdown=-10;}
+ function land(low){
+  touchdown=t;gait=weight=0;
+  tone(113,49,.14,low?.035:.099,'sine');
+  grit(.12,low?.026:.065,1600,.2,.065);
+ }
+ function landing(){
+  const u=(t-touchdown)/.32;
+  return u<0||u>1?0:Math.sin(Math.PI*u)*(1-u)**2*2.4;
+ }
+ function feet(stride,low,dt){
+  const grounded=jumpY<.035&&jumpV===0;
+  const running=walking>4;
+  const target=grounded&&stride>.0001?(low?.4:running?1:.65):0;
+  weight+=(target-weight)*(1-Math.exp(-dt*16));
+  if(!grounded||!stride)return;
+  const before=Math.floor(gait);
+  gait+=stride/(low?.78:running?1.19:1.05);
+  if(before===Math.floor(gait)||!hub||raid||survival&&!survival.city)return;
+  footAudio(acousticSurface(x,z),low,running?1.32:1);
+  if(running)grit(.12,.041,1420,before%2?.22:-.22,.052);
  }
  function surface(a,b){
   if(b< -48){
@@ -142,5 +190,5 @@ const Motion=(()=>{
   motor.filter.frequency.setTargetAtTime(170+speed*24+(throttle?190:0),now,.08);
   motor.level.gain.setTargetAtTime(.022+speed*.0016+(throttle?.017:0),now,.068);
  }
- return {tick,pose,present,blast,growl,sting,surface,engine};
+ return {armorBreak,dispatch,swish,thump,feet,land,landing,resetFeet,tick,pose,present,blast,growl,sting,surface,engine};
 })();

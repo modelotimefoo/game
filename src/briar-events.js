@@ -1,7 +1,8 @@
 'use strict';
 const Patrol=(()=>{
+ let footAt=0,radioAt=0;
  let units=[],level=0,delay=0,contact=0,search=0,lead=null,serial=0,seen=false;
- function clear(){units=[];level=delay=contact=search=0;lead=null;seen=false;}
+ function clear(){footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
  function report(severity){
   if(!hub||raid||survival)return;
   if(!level)delay=1.75-.3*severity;
@@ -21,6 +22,7 @@ const Patrol=(()=>{
   }
   const p=candidates.sort((a,b)=>a.rank-b.rank)[0];
   if(!p)return;
+  if(t>=radioAt){Motion.dispatch(p);radioAt=t+3;}
   units.push({...p,id:serial++,angle:Math.atan2(x-p.x,p.z-z),speed:0,stride:0,plan:0,stun:0,check:0});
  }
  function hurt(n,lethal=true){
@@ -70,7 +72,13 @@ const Patrol=(()=>{
     if(blocked(X,Z,.27)||trafficAt(X,Z,.35)||cityDefenseArea(X,Z)||
        units.some(q=>q!==n&&Math.hypot(q.x-X,q.z-Z)<.62)||
        streetNPCs.some(q=>!q.dead&&Math.hypot(q.x-X,q.z-Z)<.58))continue;
+    const crossed=Math.floor(n.stride)!==Math.floor(n.stride+s);
     n.x=X;n.z=Z;n.stride+=s;
+    if(crossed&&d<12&&t>=footAt){
+     footAt=t+.12;
+     footAudio(acousticSurface(X,Z),false,1.02,n);
+     tactile('gear',n,.33);
+    }
     n.angle+=Math.atan2(Math.sin(ang-n.angle),Math.cos(ang-n.angle))*Math.min(1,dt*12);
     moved=true;break;
    }

@@ -44,8 +44,9 @@ const StreetLife=(()=>{
  }
  function shove(){
   if(!outside()||t-last<.72)return;
-  last=t;
+  last=t;Motion.swish();
   const victim=target(true);
+  if(victim)Motion.thump(victim);
   if(Patrol.units.includes(victim))return Patrol.hurt(victim,false);
   if(!victim){notice('No one in reach');return;}
   const fresh=t>=quiet;
@@ -177,7 +178,7 @@ const StreetLife=(()=>{
    if(!n.swing&&d<1.51&&t>=n.next)n.swing=t+.44;
    if(n.swing&&t>=n.swing){
     if(d<1.75&&t-retaliated>1.35){
-     hp=Math.max(1,hp-8);retaliated=t;flash=.45;
+     Motion.thump(n);hp=Math.max(1,hp-8);retaliated=t;flash=.45;
      notice('Pushed back · '+hp+' health · Step away to disengage');
      for(let j=0;j<4;j++){
       const X=x+n.fx*.1,Z=z+n.fz*.1;
@@ -200,7 +201,7 @@ const StreetLife=(()=>{
   if(t<n.hello)return 'greet';
   return n.pause>0?'idle':'walk';
  }
- function reach(){return hub&&!driving&&t>=last&&t-last<.45?Math.sin((t-last)*Math.PI/.45):0;}
+ function reach(){if(survival?.city)return Blackout.reach();return hub&&!driving&&t>=last&&t-last<.45?Math.sin((t-last)*Math.PI/.45):0;}
  function affected(L){return Math.max(0,Math.ceil((L.streetUntil||0)-cityMinute(L)));}
  function status(){
   const e=$('streetStatus');

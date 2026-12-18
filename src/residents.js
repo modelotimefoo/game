@@ -198,7 +198,7 @@ const Residents=(()=>{
   const grip=actor.o.handling,load=grip?.lift||0,kick=actor.o.kick||0;
   const act=actor.o.activity,amount=act?.amount||0;
   const pick=act?.kind==='pickup',first=actor.o.first;
-  const squat=pick&&!first?amount:0;
+  const squat=pick&&!first?amount:(actor.o.landing||0)*.39;
   const run=motion==='run'||motion==='flee',duck=motion.startsWith('crouch'),walk=motion==='walk'||motion==='crouchwalk'||run||motion==='lurch';
   const hop=motion==='jump',brace=motion==='guard',hit=motion==='stagger',down=motion==='down';
   const phase=clock*(run?12:duck?6.1:8.3),stride=walk?Math.sin(phase):0;
@@ -208,11 +208,12 @@ const Residents=(()=>{
   const mats=[identity.slice()];
   mats[0][13]=-.29*squat+bob+(walk?.02:0)-(duck?.26:0);
   if(down){mats[0]=rot(j[0],0,Math.PI/2);mats[0][13]+=.18-j[0][1];}
+  const flinch=hit?Math.sin(clock*18)*.105:0;
   const lean=squat?-.68*squat:duck?-.34:hit?.28:run?-.23:motion==='lurch'?-.29:reach?-.18*reach:-.034;
   mats[1]=mul(mats[0],rot(j[1],0,lean-.22*swipe+.1*kick-.12*load));
   mats[2]=mul(mats[1],rot(j[2],1,swing*.23+.10*reach-.28*load+.33*swipe));
-  mats[3]=mul(mats[2],rot(j[3],2,sway+.025*Math.sin(clock*2.5)+stride*.038));
-  mats[4]=mul(mats[3],rot(j[4],0,-lean*.66));
+  mats[3]=mul(mats[2],rot(j[3],2,flinch+sway+.025*Math.sin(clock*2.5)+stride*.038));
+  mats[4]=mul(mats[3],rot(j[4],0,-lean*.66+flinch*.83));
   mats[5]=mul(mats[4],rot(j[5],1,-sway*1.8+(walk?.054:.21)*Math.sin(clock*1.4)));
   for(const side of [-1,1]){
    const k=side===-1?6:12,a=side*swing;
