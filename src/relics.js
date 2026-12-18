@@ -8,16 +8,18 @@ const Relics=(()=>{
   nova:{name:'Sunfall',kind:'NOVA PULSE',price:1550,mag:6,pack:36,rate:.75,damage:90,range:26,spread:.003,auto:false,noise:20,reward:300,color:'#ffa14f',sound:410}
  };
  function model(id){
-  const a=items[id],u=.21,v=-.225-(reload?.105:0)+walking*.002*Math.sin(t*9),w=-.56+.045*recoil;
+  const a=items[id],u=.21,v=-.225+walking*.002*Math.sin(t*9),w=-.56+.045*recoil;
   const part=(x,y,z,b,h,d,color,m=armMat[id])=>finishBox(x+u,y+v,z+w,b,h,d,color,m);
   part(.05,-.14,.22,.14,.18,.23,outfit().jacket[2],5);
   part(.012,-.08,.116,.12,.13,.15,outfit().hands[2],0);
   part(0,0,0,.145,.14,.34,'#879095');
   part(0,.076,0,.055,.018,.23,a.color,80);
+  const charge=Motion.pose();
   const count=id==='frost'?3:id==='arc'?2:6;
   for(let i=0;i<count;i++){
-   const q=(i/count)*Math.PI*2+(id==='nova'?t*.9:0);
-   const x=.09*Math.cos(q),y=.09*Math.sin(q);
+   const q=(i/count)*Math.PI*2+charge.p*2*Math.PI+(id==='nova'?t*.9:0);
+   const radius=.09+.052*charge.lift;
+   const x=radius*Math.cos(q),y=radius*Math.sin(q);
    part(x,y,-.125,.042,.05,id==='arc'?.5:.34,'#8595ad');
    part(x,y,.047,.039,.045,.02,a.color,80);
   }

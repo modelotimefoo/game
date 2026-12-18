@@ -1,0 +1,146 @@
+'use strict';
+
+// Animation and foley share the simulation clock so pause and weapon swaps
+// cannot leave a magazine change sounding after the player cancels it.
+const Motion=(()=>{
+ const smooth=n=>{const v=clamp(n,0,1);return v*v*(3-2*v);};
+ function cycle(){
+  if(!reload||reloadId!==selected()||actionAnim.kind!=='reload')return 0;
+  return animP();
+ }
+ function pose(){
+  const p=cycle(),lift=smooth(p/.26)*smooth((1-p)/.27);
+  const pull=smooth((p-.16)/.23)*smooth((.69-p)/.22);
+  const snap=Math.sin(Math.PI*smooth((p-.72)/.19));
+  return {p,lift,pull,snap};
+ }
+ function tick(){
+  const p=cycle();
+  if(!p)return;
+  const pitch=reloadId==='awp'||reloadId==='rocket'?.72:reloadId==='usp'||reloadId==='glock'?1.23:1;
+  const cell=Relics.items[reloadId]||reloadId==='raygun';
+  const stages=[.14,.34,.68,.83];
+  while(p>=stages[actionAnim.stage]){
+   const i=actionAnim.stage++;
+   if(i===1){grit(.21,.064,1100,-.32);continue;}
+   const hz=[820,0,420,1260][i]*pitch,pan=i===2?-.16:.14;
+   grit(.064,.13,hz*4,pan);
+   tone(hz,hz*.59,.07,.055,'triangle',.016,pan);
+   if(i===2)tone(168,65,.14,.12,'sine',0,pan);
+   if(cell)tone(i===0?1150:310,i===0?260:1430,.21,.048,'sine',.02,pan);
+  }
+ }
+ function blast(id){
+  if(!Relics.items[id]&&id!=='raygun'&&id!=='rocket'){
+   gunAudio(id);
+   if(importedAudio[id]?.length)return;
+   const hard=acousticSurface(x,z)!=='gravel',quiet=id==='usp'||id==='mp5'||id==='m4';
+   const g=(quiet?.032:.059)*(hard?1:.4);
+   grit(.042,g,5900,.4,.042);
+   if(hard){
+    tone(3270+Math.random()*560,2460,.096,g*.47,'sine',.31,.62);
+    grit(.035,g*.6,5800,.72,.42);
+   }
+   return;
+  }
+  if(id==='rocket'){
+   grit(.44,.27,740);tone(143,32,.39,.21,'sine');grit(.35,.13,2100,.18,.065);return;
+  }
+  const root=Relics.items[id]?.sound||960;
+  const [end,span,noise]=({frost:[620,.18,6800],arc:[92,.27,4900],nova:[46,.48,1300],raygun:[175,.22,2600]})[id];
+  tone(root,end,span,.096,'triangle');
+  tone(root*1.51,end*1.02,span*.84,.044,'sine',.014,.19);
+  grit(span*.7,.106,noise,-.15);
+  if(id==='arc')for(let i=1;i<=3;i++)grit(.045,.135,4200,i%2?.4:-.4,i*.048);
+  if(id==='nova')tone(175,35,.49,.24,'sine');
+  if(id==='frost')tone(2400,3650,.15,.031,'sine',.06,-.25);
+ }
+ // Rotate the mesh around the wrist, including normals, without moving the sight ray.
+ function present(){
+  const {lift,snap}=pose(),id=selected(),pistol=id==='usp'||id==='glock';
+  const kick=recoil*recoil*(pistol?.17:id==='awp'?.16:id==='mp5'?.052:.095);
+  const breath=scoped?0:Math.sin(t*2.2)*.0022;
+  const turn=lift*.69,ct=Math.cos(turn),st=Math.sin(turn);
+  const roll=lift*-.46+.055*snap+.023*recoil;
+  const pitch=kick+.07*lift-.07*snap;
+  const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  for(let i=0;i<V.length;i+=10){
+   for(let k=i;k<=i+3;k+=3){
+    const pos=k===i,ax=pos?.19:0,ay=pos?-.22:0,az=pos?-.39:0;
+    const u=V[k]-ax,v=V[k+1]-ay,w=V[k+2]-az,h=v*cp-w*sp;
+    const lateral=u*cr-h*sr,depth=w*cp+v*sp;
+    V[k]=ax+lateral*ct+depth*st-(pos?.068*lift:0);
+    V[k+1]=ay+u*sr+h*cr+(pos?breath+.11*lift:0);
+    V[k+2]=az+depth*ct-lateral*st+(pos?.035*snap-.15*lift:0);
+   }
+  }
+  if(!shotVoices[id]||reload||recoil<=0)return;
+  const age=t-lastShot;
+  if(age<0||age>.19)return;
+  const a=(scoped?.1:.26)+age*2.05,b=-.155+age*1.9-10*age*age;
+  const c=-.48-age*.29;
+  for(let j=-2;j<=2;j++)finishBox(a+.01*j*Math.cos(age*47),b+.01*j*Math.sin(age*47),c,.015,.015,.016,j===-2?'#ffe399':'#c88d43',4);
+ }
+ function growl(b,attack=false){
+  const [v,pan,oc]=spatial(b);
+  if(v<.055)return;
+  const hz=(b.heavy?49:b.fast?114:75)*(1+.12*Math.sin(b.phase||0));
+  const gain=v*(attack?.14:.094),d=attack?.31:.79,peak=attack?1.86:1.26;
+  for(const n of [1,1.037,2.03]){
+   tone(hz*n,hz*n*peak,d*.42,gain/n,'triangle',0,pan);
+   tone(hz*n*peak,hz*n*.72,d*.76,gain*.8/n,'triangle',d*.23,pan);
+  }
+  grit(d,gain*.81,oc*(attack?1640:810),pan,.04);
+ }
+ function sting(clear,heavy=false){
+  const notes=clear?[196,247,294,392]:heavy?[73,69,55,37]:[98,104,73];
+  notes.forEach((n,i)=>tone(n,n*.987,.49,.068,'triangle',i*.114,i%2?.22:-.22));
+  tone(clear?146:113,clear?98:39,.6,.18,'sine');grit(.47,.105,heavy?790:1380);
+ }
+ function surface(a,b){
+  if(b< -48){
+   if(Math.abs(a+35)<7&&Math.abs(b+114)<5)return 'wood';
+   if(Math.abs(a-32)<9&&Math.abs(b+186)<7)return 'metal';
+   return Math.abs(Math.abs(a)-18)<3.55||Math.abs(b+100)<3.55||Math.abs(b+170)<3.55?'asphalt':'gravel';
+  }
+  if(Briar.east.some(u=>Math.abs(a-u)<Briar.half)||Briar.south.some(v=>Math.abs(b-v)<Briar.half))return 'asphalt';
+  const room=Briar.sites.find(q=>q.kind==='row'&&Math.abs(a-q.x)<q.w/2&&Math.abs(b-q.z)<q.d/2);
+  if(room)return ['foundry','quay','lofts'].includes(room.id)?'concrete':'wood';
+ }
+ let motor=null;
+ function engine(){
+  const kind=driving&&!County.air&&mode==='play'&&volume&&ac?.state==='running'&&vehicles[Rides.current()]?.kind;
+  if(!kind||kind==='bike'){
+   if(motor){
+    const now=ac.currentTime;
+    motor.level.gain.setTargetAtTime(0,now,.026);
+    for(const voice of motor.osc)voice.stop(now+.14);
+    motor=null;
+   }
+   return;
+  }
+  const now=ac.currentTime;
+  if(!motor){
+   const level=ac.createGain(),filter=ac.createBiquadFilter();
+   level.gain.value=0;filter.frequency.value=380;
+   filter.connect(level);level.connect(master);
+   const osc=['triangle','sawtooth','sine'].map(type=>{
+    const voice=ac.createOscillator();voice.type=type;voice.connect(filter);voice.start();return voice;
+   });
+   motor={level,filter,osc,next:0,gear:0};
+  }
+  if(now<motor.next)return;
+  motor.next=now+.04;
+  const speed=Math.abs(driveSpeed),gear=speed>7.6?2:speed>4.1?1:0;
+  const throttle=keys.has('KeyW')||keys.has('ArrowUp');
+  const rpm=(kind==='car'?39:31)+speed*9-gear*17+(throttle?8:0)+1.35*Math.sin(t*12);
+  if(gear!==motor.gear&&now>=(motor.shift||0)){
+   grit(.13,.071,570);motor.shift=now+.34;
+  }
+  motor.gear=gear;
+  motor.osc.forEach((o,i)=>o.frequency.setTargetAtTime(rpm*[1,2.018,3][i],now,.07));
+  motor.filter.frequency.setTargetAtTime(170+speed*24+(throttle?190:0),now,.08);
+  motor.level.gain.setTargetAtTime(.022+speed*.0016+(throttle?.017:0),now,.068);
+ }
+ return {tick,pose,present,blast,growl,sting,surface,engine};
+})();

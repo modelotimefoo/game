@@ -195,6 +195,7 @@ const Residents=(()=>{
  }
  function pose(actor,j){
   const {motion,clock}=actor;
+  const grip=actor.o.handling,load=grip?.lift||0,kick=actor.o.kick||0;
   const act=actor.o.activity,amount=act?.amount||0;
   const pick=act?.kind==='pickup',first=actor.o.first;
   const squat=pick&&!first?amount:0;
@@ -202,15 +203,17 @@ const Residents=(()=>{
   const hop=motion==='jump',brace=motion==='guard',hit=motion==='stagger',down=motion==='down';
   const phase=clock*(run?12:duck?6.1:8.3),stride=walk?Math.sin(phase):0;
   const swing=stride*(run?.71:.42),reach=actor.reach||0,bob=walk?Math.cos(phase*2)*(run?.047:.021):0;
+  const undead=actor.o.undead,swipe=undead?reach:0;
+  const sway=undead?(actor.o.heavy?.145:.086)*Math.sin(phase+.7):0;
   const mats=[identity.slice()];
   mats[0][13]=-.29*squat+bob+(walk?.02:0)-(duck?.26:0);
   if(down){mats[0]=rot(j[0],0,Math.PI/2);mats[0][13]+=.18-j[0][1];}
   const lean=squat?-.68*squat:duck?-.34:hit?.28:run?-.23:motion==='lurch'?-.29:reach?-.18*reach:-.034;
-  mats[1]=mul(mats[0],rot(j[1],0,lean));
-  mats[2]=mul(mats[1],rot(j[2],1,swing*.23+.10*reach));
-  mats[3]=mul(mats[2],rot(j[3],2,.025*Math.sin(clock*2.5)+stride*.038));
+  mats[1]=mul(mats[0],rot(j[1],0,lean-.22*swipe+.1*kick-.12*load));
+  mats[2]=mul(mats[1],rot(j[2],1,swing*.23+.10*reach-.28*load+.33*swipe));
+  mats[3]=mul(mats[2],rot(j[3],2,sway+.025*Math.sin(clock*2.5)+stride*.038));
   mats[4]=mul(mats[3],rot(j[4],0,-lean*.66));
-  mats[5]=mul(mats[4],rot(j[5],1,(walk?.054:.21)*Math.sin(clock*1.4)));
+  mats[5]=mul(mats[4],rot(j[5],1,-sway*1.8+(walk?.054:.21)*Math.sin(clock*1.4)));
   for(const side of [-1,1]){
    const k=side===-1?6:12,a=side*swing;
    const flex=walk?Math.max(0,side*Math.cos(phase))*(run?1.09:.59):0;
@@ -225,11 +228,11 @@ const Residents=(()=>{
    const rub=wash?.19*Math.sin(19*clock)*side:0;
    const reachAngle=pick&&!first?.44:phone?.98:wash?.82:1.28;
    const carrying=actor.o.finish&&side===1;
-   const raise=carrying?(run?.24:.65)+a*.11:active?.07+amount*(reachAngle+rub):wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
-   const bend=carrying?.77:active?.23+amount*(phone?1.68:wash?.96:pick&&!first?.08:.22):wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
+   const raise=undead&&brace?.89+.62*swipe+.21*side:load&&side===-1?.07+load*(.78-.38*grip.pull):carrying?load*.26+kick*.18+(run?.24:.65)+a*.11:active?.07+amount*(reachAngle+rub):wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
+   const bend=undead&&brace?.75-.64*swipe:load&&side===-1?.24+load*(.88-.45*grip.pull):carrying?.77+.42*load:active?.23+amount*(phone?1.68:wash?.96:pick&&!first?.08:.22):wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
    const drop=rot(j[k],2,-side*(hop?.94:wave?1.19:1.425));
    const raised=mul(rot(j[k],0,raise),drop);
-   const upper=active?mul(rot(j[k],1,side*amount*(wash?.53:phone?.21:.32)),raised):raised;
+   const upper=load&&side===-1?mul(rot(j[k],1,-.55*load),raised):active?mul(rot(j[k],1,side*amount*(wash?.53:phone?.21:.32)),raised):raised;
    mats[k]=mul(mats[3],upper);
    const elbow=rot(j[k+1],1,side*bend);
    mats[k+1]=mul(mats[k],elbow);mats[k+2]=mats[k+1];
@@ -314,5 +317,5 @@ function castActor(b,i,role){
   !b.h?'down':(b.lastMove||0)>.003?b.state==='pursuit'?'run':'walk':'idle';
  if(role!=='undead'&&!b.h)Falls.fall(b);
  return Residents.queue(b.x,b.z,0,Math.atan2(b.fx,-b.fz),action,b.stride!=null&&action!=='guard'&&action!=='stagger'?b.stride*(b.fast?.25:.6)+k:t+k,
-  {...castMember(i,color,role),bodyKey:b},i+1,t<b.reach?Math.sin((b.reach-t)*Math.PI/.38):0);
+  {...castMember(i,color,role),bodyKey:b,undead:role==='undead',heavy:b.heavy},i+1,t<b.reach?Math.sin((b.reach-t)*Math.PI/.38):0);
 }

@@ -43,7 +43,7 @@ const StreetJobs=(()=>{
     if(mode!=='menu'||!ready())return;
     b.drawers??={};b.drawers[id]=now()+360000;
     b.getaway={id,amount,expires:now()+45000,vault:true,chain:1};
-    heat(18);Patrol.report(2);play();animateAction('pickup',.62);tactile('cash');notice('Vault hit · Get outside the red zone');
+    heat(18);Patrol.report(2);play();animateAction('pickup',.76,'cash');tactile('safe');grit(.21,.12,3400,.15,.22);grit(.16,.11,3100,-.14,.31);notice('Vault hit · Get outside the red zone');
    },'danger'],leaveLocal],'VAULT');
  }
  function remaining(id){

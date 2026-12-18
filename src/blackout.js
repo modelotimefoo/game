@@ -241,7 +241,9 @@ const Blackout=(()=>{
   if(q.kind==='drop')s.drops.splice(s.drops.indexOf(q),1);
   if(q.kind==='crate'){
    const pool=Object.keys(arms).filter(id=>!s.bar.includes(id));
-   q.glow=t+1;equip(pick(pool.length?pool:Object.keys(arms)));
+   q.glow=t+1;
+   for(const [i,n] of [294,440,587,880].entries())tone(n,n*1.01,.22,.053,'sine',i*.078,i%2?.32:-.32);
+   equip(pick(pool.length?pool:Object.keys(arms)));
    s.rolls=(s.rolls||0)+1;
    if(s.rolls%3===0)moveBox(s);
   }else equip(q.key);
@@ -263,10 +265,10 @@ const Blackout=(()=>{
   }
   if(t>=s.next){
    s.wave++;s.spawnLeft=5+s.wave*2;s.spawnAt=t;s.next=Infinity;
-   notice('Round '+s.wave+(s.wave%5===0?' · Heavy wave':''));tone(135,52,.55,.08,'sawtooth');
+   notice('Round '+s.wave+(s.wave%5===0?' · Heavy wave':''));Motion.sting(false,s.wave%5===0);
   }
   if(!s.spawnLeft&&!s.live.length&&!Number.isFinite(s.next)){
-   s.next=t+12;s.points+=200;s.kits++;hp=100;notice('Round clear · +200 pts · +1 build');
+   s.next=t+12;s.points+=200;s.kits++;hp=100;Motion.sting(true);notice('Round clear · +200 pts · +1 build');
   }
   if(s.spawnLeft&&t>=s.spawnAt&&s.live.length<28)spawn(s);
   for(const b of s.live){
@@ -274,7 +276,10 @@ const Blackout=(()=>{
     b.burnAt=t+.5;b.h-=24;
     if(b.h<=0){zombieDown(b,false);continue;}
    }
-   if(t<b.stun)continue;
+   if(t<b.stun){b.strike=0;b.reach=0;continue;}
+   if(t>=(s.voiceAt||0)&&t>=(b.voiceAt||0)&&dist(b)<13){
+    Motion.growl(b);s.voiceAt=t+.72;b.voiceAt=t+3+Math.random()*2;
+   }
    const d=dist(b);
    if(t>=b.check){
     // Requeue a stranded attacker without awarding a kill or ending the wave.
@@ -287,16 +292,28 @@ const Blackout=(()=>{
    }
    const barrier=s.sites.find(q=>q.hp&&Math.hypot(q.x-b.x,q.z-b.z)<2.05);
    b.blocked=!!barrier;
-   if(barrier){if(t>=b.cool){b.reach=t+.38;barrier.hp--;b.cool=t+1.22;tactile('wood',b,.45);}continue;}
+   if(barrier){b.strike=0;if(t>=b.cool){b.reach=t+.38;barrier.hp--;b.cool=t+1.22;tactile('wood',b,.45);}continue;}
    const slow=s.sites.some(q=>q.until>t&&Math.hypot(q.x-b.x,q.z-b.z)<3);
    const speed=Math.min(4.75,1.35+s.wave*.14+(b.fast?1.2:0))*(slow?.22:t<b.chill?.42:1);
    const touch=driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):d<.91;
    if(touch&&driving&&Math.abs(driveSpeed)>3){zombieDown(b,false);driveSpeed*=.83;continue;}
-   if(touch&&t>=b.cool&&t-s.lastDamage>.42&&clearShot(x,z,b.x,b.z,1.1,1.1)){
-    b.reach=t+.38;b.cool=t+1.12;hurt(b.heavy?38:Math.min(30,16+s.wave));
-    if(!survival)return;
+   const contact=touch&&clearShot(x,z,b.x,b.z,1.1,1.1);
+   if(b.strike){
+    if(t<b.strike)continue;
+    b.strike=0;
+    if(contact&&t-s.lastDamage>.42){
+     hurt(b.heavy?38:Math.min(30,16+s.wave));
+     if(!survival)return;
+    }
    }
-   if(touch&&clearShot(x,z,b.x,b.z,1.1,1.1))continue;
+   if(contact){
+    if(t>=b.cool){
+     b.fx=(x-b.x)/Math.max(.001,d);b.fz=(z-b.z)/Math.max(.001,d);
+     b.reach=t+.38;b.strike=t+.19;b.cool=t+1.12;
+     if(t>=(s.snarlAt||0)){Motion.growl(b,true);s.snarlAt=t+.38;}
+    }
+    continue;
+   }
    pursue(b,dt,speed);
   }
   if(t-s.lastDamage>5&&hp<100&&t>=(s.heal||0)){hp++;s.heal=t+.09;}
@@ -390,7 +407,15 @@ const Blackout=(()=>{
    if(k==='crate'){
     box(a,.4,b,1.48,.74,.83,'#25333c',4);
     for(const side of [-1,1])box(a+side*.58,.44,b,.1,.8,.88,'#c29054',4);
-    box(a,.78,b,1.52,.08,.87,col,6);
+    const angle=1.1*Math.sin(Math.PI*clamp((q.glow-t),0,1));
+    const c=Math.cos(angle),sn=Math.sin(angle);
+    if(angle>0){
+     for(let i=0;i<12;i++){
+      const v=(i+.5)*.0725;
+      box(a,.78+sn*v,b-.435+c*v,1.52,.083,.084,i===0||i===11?col:'#436870',i===0||i===11?6:4);
+     }
+     box(a,.785,b,1.34,.018,.74,col,80);
+    }else box(a,.78,b,1.52,.08,.87,col,6);
     box(a,47,b,q.glow>t?.7:.22,93,.22,col,80);
     for(let i=0;i<14;i++)box(a,1+(t*4+i*1.8)%24,b,.5,.085,.5,'#dbffff',80);
    }else if(dist(q)<35){
