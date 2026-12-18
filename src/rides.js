@@ -8,7 +8,7 @@ const Rides=(()=>{
  }
  function scatter(){
   const pool=['compact','coupe','sedan','luxury','pickup','icecream'];
-  for(const Z of [-40,-12,12,40]){
+  for(const Z of [-170,-100,-40,-12,12,40]){
    for(const lane of [-35,0,35]){
     const X=lane+Math.random()*12-6,id=pool[Math.floor(Math.random()*pool.length)];
     const p={x:X,z:Z+(Math.random()<.5?1.67:-1.67),yaw:Math.PI/2,id};

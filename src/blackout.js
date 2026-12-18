@@ -1,16 +1,16 @@
 'use strict';
 const Blackout=(()=>{
- const W=241,H=193,N=W*H,mask=new Uint8Array(N),parents=new Int32Array(N),queue=new Int32Array(N);
- const idx=(a,b)=>Math.round(a*2+120)+Math.round(b*2+96)*W;
- const point=i=>[i%W/2-60,Math.floor(i/W)/2-48];
- const inside=(a,b)=>Math.abs(a)<58&&Math.abs(b)<46;
+ const W=241,H=545,N=W*H,mask=new Uint8Array(N),parents=new Int32Array(N),queue=new Int32Array(N);
+ const idx=(a,b)=>Math.round(a*2+120)+Math.round(b*2+448)*W;
+ const point=i=>[i%W/2-60,Math.floor(i/W)/2-224];
+ const inside=(a,b)=>Math.abs(a)<58&&b> -221&&b<46;
  const dist=o=>Math.hypot(o.x-x,o.z-z);
  const pick=list=>list[Math.floor(Math.random()*list.length)];
  const colors={crate:'#78faff',wall:'#ff9e66',build:'#ffdf83',drop:'#91fca7',car:'#79acff'};
  const glyph={crate:'?',wall:'W',build:'+',drop:'↓',car:'▰'};
  function best(){try{return +localStorage.getItem('briar-blackout-best')||0;}catch{return 0;}}
  function help(){
-  panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · E to interact · G to drive · M for the map</p>'+legend()+'<p>Gold markers offer one free build each round. Look for the cyan beam over the mystery box.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
+  panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · E to interact · G to drive · M for the map</p>'+legend()+'<p>Drive north to Orchard Vale and Northwind Airfield. The cyan beam marks the mystery box. It moves every three rolls. Gold markers offer one free build per round.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
  }
  function legend(){return '<div class="survive-key">'+Object.entries({crate:'Mystery box',wall:'Wall buy',drop:'Pickup',build:'Build',car:'Car'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
  function pauseMenu(err){
@@ -24,31 +24,48 @@ const Blackout=(()=>{
   x=0;z=12;yaw=Math.PI/2;pitch=0;M=officeScene();startSurvival();
   const s=survival;
   Object.assign(s,{city:true,career,bar:['glock',null,null,null,null],points:500,kits:1,next:t+6,repath:0,sites:[],drops:[],bonus:0});
-  gnome=null;slot=0;mag={};stock={};ensureAmmo('glock');Rides.scatter();
+  officeBuild();gnome=null;slot=0;mag={};stock={};ensureAmmo('glock');Rides.scatter();
   mask.fill(0);
   for(const o of sol){
    const l=Math.max(0,Math.ceil((o.l-.32)*2+120)),r=Math.min(W-1,Math.floor((o.r+.32)*2+120));
-   for(let row=Math.max(0,Math.ceil((o.f-.32)*2+96));row<=Math.min(H-1,(o.k+.32)*2+96);row++)if(l<=r)mask.fill(1,row*W+l,row*W+r+1);
+   for(let row=Math.max(0,Math.ceil((o.f-.32)*2+448));row<=Math.min(H-1,(o.k+.32)*2+448);row++)if(l<=r)mask.fill(1,row*W+l,row*W+r+1);
   }
   for(const q of Rides.parked)markCar(q);
   flow(s);
   function add(kind,a,b,more={}){
    let best=Infinity,q;
    for(let i=0;i<s.count;i++){
-    const [X,Z]=point(queue[i]),d=(X-a)**2+(Z-b)**2;
+    const j=queue[i],X=j%W/2-60,Z=Math.floor(j/W)/2-224,d=(X-a)**2+(Z-b)**2;
     if(d<best&&!Rides.hit(X,Z,.51)){best=d;q={kind,x:X,z:Z,...more};}
    }
    s.sites.push(q);return q;
   }
+  s.boxes=[[18,12],[-18,12],[18,-12],[-52,-40],[52,40],[-35,-113],[32,-184],[18,-100],[-18,-170],[0,-170]];
   s.box=add('crate',18,12,{price:500});
   for(const [id,key,price] of [['print','mp5',550],['tower','ak',900],['gallery','awp',1100],['motors','m4',950],['barber','usp',350],['studio','rocket',1800]]){
-   const p=Briar.byId[id];add('wall',p.x,p.z+p.face*(p.d/2+.65),{key,price,face:p.face,wall:p.z+p.face*(p.d/2+.09)});
+   const p=Briar.byId[id],front=p.z+p.face*p.d/2;
+   add('wall',p.x+2.25,front+p.face*.85,{key,price,face:p.face,wall:front+p.face*.33});
   }
   for(const [a,b] of [[0,7.5],[0,-8],[-14,12],[14,-12],[-18,-32],[18,32],[-42,12],[44,-12],[-18,26],[18,-26]]){
    add('build',a,b,{hp:0,until:0});
   }
+  for(const [a,b,key,price] of [[-35,-118.6,'frost',750],[32,-192.6,'arc',1200],[39.8,-5.2,'nova',1050]]){
+   add('wall',a,b+.8,{key,price,face:1,wall:b});
+  }
+  for(const [a,b] of [[-18,-62],[18,-62],[-35,-105],[32,-175],[-18,-135],[18,-135],[49,-195]])add('build',a,b,{hp:0,until:0});
+  moveBox(s,true);
   s.drops.push({kind:'drop',x:3,z:12,key:'usp',until:Infinity});
+  for(const [id,key] of [['rowwest','mp5'],['arcade','usp'],['florist','m4'],['quay','ak'],['foundry','awp'],['lofts','mp5']]){
+   const p=Briar.byId[id];
+   s.drops.push({kind:'drop',x:p.x,z:p.z,key,until:Infinity});
+  }
   play();notice('Briar After Dark · E to pick up · M for map');hud();
+ }
+ function moveBox(s,first=false){
+  const options=s.boxes.filter(([a,b],i)=>(first?i<5:Math.hypot(a-s.box.x,b-s.box.z)>5)&&parents[idx(a,b)]>=0&&!Rides.hit(a,b,.8));
+  if(!options.length)return;
+  const [a,b]=pick(options);Object.assign(s.box,{x:a,z:b,glow:t+1.3});
+  if(!first)notice(weapon().name+' · Box moved · Follow the cyan beam');
  }
  function end(over){
   const s=survival;if(!s?.city)return;
@@ -70,26 +87,77 @@ const Blackout=(()=>{
  function refreshCars(){
   for(let i=0;i<N;i++)if(mask[i]===2)mask[i]=0;
   for(const q of Rides.parked)markCar(q);
-  flow(survival);
+  survival.root=-1;flow(survival);
+ }
+ // Build a reverse breadth-first field from a clear cell beside the player.
+ // Keeping a full parent chain lets the crowd turn through a doorway together.
+ const offsets=[1,-1,W,-W],steps=new Int32Array(N);
+ function nearest(a,b,reachable){
+  const k=idx(a,b);
+  if(!mask[k]&&(!reachable||parents[k]>=0))return k;
+  let best=-1,r=Infinity;
+  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+   const next=k+i*W+j;
+   if(mask[next]||reachable&&!(parents[next]>=0))continue;
+   const [u,v]=point(next),d=(a-u)**2+(b-v)**2;
+   if(d<r&&walkLine(a,b,u,v)&&!Rides.hit((a+u)/2,(b+v)/2,.21)){best=next;r=d;}
+  }
+  return best;
  }
  function flow(s){
-  parents.fill(-1);let root=idx(x,z);
-  if(mask[root])root=[root+1,root-1,root+W,root-W].find(i=>!mask[i])??root;
-  parents[root]=root;queue[0]=root;let count=1;
+  s.repath=t+.24;
+  const root=nearest(x,z,false);
+  if(root<0||s.root===root)return;
+  s.root=root;parents.fill(-1);
+  parents[root]=root;queue[0]=root;steps[root]=0;
+  let count=1;
   for(let i=0;i<count;i++){
    const k=queue[i];
-   for(const j of [k-1,k+1,k-W,k+W]){
-    if(parents[j]!==-1||mask[j]||j%W<4||j%W>236||j<4*W||j>=189*W)continue;
-    parents[j]=k;queue[count++]=j;
+   for(let l=0;l<4;l++){
+    const j=k+offsets[l];
+    if(parents[j]!==-1||mask[j]||j%W<4||j%W>236||j<6*W||j>=541*W)continue;
+    parents[j]=k;steps[j]=steps[k]+1;queue[count++]=j;
    }
   }
-  s.count=count;s.repath=t+.52;
+  s.count=count;
+ }
+ function line(a,b,u,v){
+  const n=Math.ceil(Math.hypot(a-u,b-v)*5);
+  for(let i=1;i<=n;i++)if(mask[idx(a+(u-a)*i/n,b+(v-b)*i/n)])return false;
+  return true;
+ }
+ function pursue(b,dt,speed){
+  const s=survival,d=dist(b);
+  let a=x,c=z;
+  if(d>1.2||!walkLine(b.x,b.z,x,z)){
+   let k=nearest(b.x,b.z,true);
+   if(k<0)return;
+   if(d>12||!line(b.x,b.z,x,z)){
+    [a,c]=point(k);
+    for(let i=0;i<14&&k!==s.root;i++){
+     k=parents[k];
+     const [u,v]=point(k);
+     if(!line(b.x,b.z,u,v))break;
+     a=u;c=v;
+    }
+    if(Math.hypot(a-b.x,c-b.z)<.065&&k>=0)[a,c]=point(k);
+   }
+  }
+  const dir=Math.atan2(a-b.x,c-b.z),len=Math.min(speed*dt,Math.hypot(a-b.x,c-b.z));
+  const side=b.phase%2<1?1:-1;
+  for(const turn of [0,.55,-.55,1.16,-1.16,1.58,-1.58]){
+   const u=Math.sin(dir+turn*side),v=Math.cos(dir+turn*side),A=b.x+u*len,B=b.z+v*len;
+   if(Rides.hit(A,B,.215)||blocked(A,B,.22))continue;
+   if(s.live.some(o=>o!==b&&!o.dead&&Math.hypot(o.x-A,o.z-B)<Math.min(.5,Math.hypot(o.x-b.x,o.z-b.z))))continue;
+   b.x=A;b.z=B;b.fx=u;b.fz=v;b.stride+=len;return;
+  }
  }
  function spawn(s){
   const options=[];
-  for(let i=0;i<s.count;i+=3){
-   const [a,b]=point(queue[i]),d=Math.hypot(a-x,b-z);
-   if(d<13||d>22||Rides.hit(a,b,.35)||s.live.some(q=>Math.hypot(a-q.x,b-q.z)<1.3))continue;
+  for(let i=0;i<s.count;i++){
+   const k=queue[i];if(steps[k]>64)break;
+   const [a,b]=point(k),d=Math.hypot(a-x,b-z);
+   if(d<13||d>22||s.live.some(q=>Math.hypot(a-q.x,b-q.z)<1.3))continue;
    options.push([a,b]);
   }
   if(!options.length){s.spawnAt=t+.4;return;}
@@ -137,14 +205,21 @@ const Blackout=(()=>{
   if(q.kind==='drop')s.drops.splice(s.drops.indexOf(q),1);
   if(q.kind==='crate'){
    const pool=Object.keys(arms).filter(id=>!s.bar.includes(id));
-   q.glow=t+1;equip(pick(pool.length?pool:Object.keys(arms)));s.rolls=(s.rolls||0)+1;
+   q.glow=t+1;equip(pick(pool.length?pool:Object.keys(arms)));
+   s.rolls=(s.rolls||0)+1;
+   if(s.rolls%3===0)moveBox(s);
   }else equip(q.key);
   animateAction('pickup',.55);
  }
  function step(dt){
   const s=survival;
   s.live=s.live.filter(b=>!b.dead);s.drops=s.drops.filter(q=>q.until>t);s.faded=s.faded.filter(q=>q.until>t);
-  if(t>=s.repath)flow(s);
+  if(t>=s.repath||parents[idx(x,z)]<0||steps[idx(x,z)]>9)flow(s);
+  if(t>=(s.crackle||0)){
+   const close=Math.min(...fires.map(([a,b])=>Math.hypot(x-a,z-b)));
+   if(close<13){grit(.32,.023*(1-close/13),320);grit(.036,.032*(1-close/13),1720);}
+   s.crackle=t+.19+Math.random()*.18;
+  }
   if(t>=s.next){
    s.wave++;s.spawnLeft=5+s.wave*2;s.spawnAt=t;s.next=Infinity;
    notice('Round '+s.wave+(s.wave%5===0?' · Heavy wave':''));tone(135,52,.55,.08,'sawtooth');
@@ -157,7 +232,7 @@ const Blackout=(()=>{
    if(t<b.stun)continue;
    const d=dist(b);
    if(t>=b.check){
-    if(d>48||(d>4&&Math.hypot(b.x-b.origin[0],b.z-b.origin[1])<.35&&!b.blocked)){
+    if(d>65||(d>4&&nearest(b.x,b.z,true)<0&&!b.blocked)){
      b.dead=true;s.spawnLeft++;continue;
     }
     b.check=t+6;b.origin=[b.x,b.z];
@@ -166,25 +241,15 @@ const Blackout=(()=>{
    b.blocked=!!barrier;
    if(barrier){if(t>=b.cool){b.reach=t+.38;barrier.hp--;b.cool=t+1.22;tactile('wood',b,.45);}continue;}
    const slow=s.sites.some(q=>q.until>t&&Math.hypot(q.x-b.x,q.z-b.z)<3);
-   const speed=Math.min(4.75,1.35+s.wave*.14+(b.fast?1.2:0))*(slow?.22:1);
+   const speed=Math.min(4.75,1.35+s.wave*.14+(b.fast?1.2:0))*(slow?.22:t<b.chill?.42:1);
    const touch=driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):d<.91;
    if(touch&&driving&&Math.abs(driveSpeed)>3){zombieDown(b,false);driveSpeed*=.83;continue;}
    if(touch&&t>=b.cool&&t-s.lastDamage>.42&&clearShot(x,z,b.x,b.z,1.1,1.1)){
     b.reach=t+.38;b.cool=t+1.12;s.lastDamage=t;hp=Math.max(0,hp-(b.heavy?38:Math.min(30,16+s.wave)));flash=.74;tactile('impact');
     if(!hp)return end(true);
    }
-   if(touch)continue;
-   let k=idx(b.x,b.z),a=x,c=z;
-   if(d>1.25&&parents[k]>=0){
-    k=parents[k];[a,c]=point(k);
-    if(d<2&&walkLine(b.x,b.z,x,z)){a=x;c=z;}
-   }
-   const dir=Math.atan2(a-b.x,c-b.z),len=Math.min(speed*dt,Math.hypot(a-b.x,c-b.z));
-   for(const turn of [0,.55,-.55,1.15,-1.15]){
-    const u=Math.sin(dir+turn),v=Math.cos(dir+turn),A=b.x+u*len,B=b.z+v*len;
-    if(Rides.hit(A,B,.21)||blocked(A,B,.22)||s.live.some(o=>o!==b&&!o.dead&&Math.hypot(o.x-A,o.z-B)<.47))continue;
-    b.x=A;b.z=B;b.fx=u;b.fz=v;b.stride+=len;break;
-   }
+   if(touch&&clearShot(x,z,b.x,b.z,1.1,1.1))continue;
+   pursue(b,dt,speed);
   }
   if(t-s.lastDamage>5&&hp<100&&t>=(s.heal||0)){hp++;s.heal=t+.09;}
   if(!reload&&s.bar.every(k=>!k||(!mag[k]&&!stock[k]))){
@@ -203,22 +268,74 @@ const Blackout=(()=>{
   $('status').textContent='';$('radar').hidden=true;drawBar();
  }
  function map(){
-  const s=survival,c=$('districtMini'),g=c.getContext('2d'),scale=c.width/124;
-  const X=v=>c.width/2+v*scale,Z=v=>c.height/2+v*scale;
-  c.previousElementSibling.textContent='BRIAR / BLACKOUT';
-  g.fillStyle='#0d171f';g.fillRect(0,0,c.width,c.height);
-  mapRects((a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(X(a-w/2),Z(b-h/2),w*scale,h*scale);});
-  for(const q of s.live){g.fillStyle='#ff5656';g.beginPath();g.arc(X(q.x),Z(q.z),scale*1.16,0,7);g.fill();}
-  for(const q of [...Rides.parked,...s.sites,...s.drops]){
-   const k=q.kind||'car';MapMarks.draw(g,k,X(q.x),Z(q.z),scale*6.4,colors[k]);
-
+  const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
+  const scale=wide?c.height/282:c.width/124,center=wide?-88:clamp(z,-164,0);
+  const X=v=>(wide?125:c.width/2)+v*scale,Z=v=>c.height/2+(v-center)*scale;
+  c.previousElementSibling.textContent=wide?'BRIAR + NORTH COUNTY':z< -48?'NORTH COUNTY':'BRIAR / BLACKOUT';
+  g.fillStyle='#08141b';g.fillRect(0,0,c.width,c.height);
+  const rect=(a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(X(a-w/2),Z(b-h/2),w*scale,h*scale);};
+  countyRects(rect);mapRects(rect);
+  if(wide){
+   g.textAlign='left';g.fillStyle='#ffbb89';g.font='bold 15px system-ui';g.fillText('BLACKOUT     /     N ↑',269,35);
+   g.fillStyle='#f5f4e9';g.font='bold 23px system-ui';g.fillText('Round '+Math.max(1,s.wave),269,67);
+   g.font='600 15px system-ui';g.fillStyle='#9fb9bc';g.fillText(s.points+' pts   ·   '+s.total+' cleared',269,91);
+   const legend={crate:'Mystery box',wall:'Wall buy',build:'Defense site',drop:'Pickup',car:'Vehicle',home:'Open building'};
+   Object.keys(legend).forEach((k,i)=>{
+    MapMarks.draw(g,k,280,125+i*29,17,colors[k]);g.fillStyle='#e3ebe9';g.fillText(legend[k],300,130+i*29);
+   });
+   g.fillStyle='#ffa287';g.fillText('●  Infected',270,304);
+   g.fillStyle='#edf7fc';g.fillText('▲  You',270,332);
+   g.fillStyle='#a6e4ec';g.fillText('BOX MOVES AFTER',270,385);
+   g.fillStyle='#fff';g.font='bold 19px system-ui';g.fillText((3-(s.rolls||0)%3)+' more roll'+((s.rolls||0)%3===2?'':'s'),270,412);
+   g.font='bold 14px system-ui';g.fillStyle='#ffbf97';g.fillText('M   Close map',270,467);
+   for(const [label,a,b] of [['AIRFIELD',0,-201],['ORCHARD VALE',0,-123],['BRIAR',0,-51]]){
+    g.fillStyle='#071518e8';g.fillRect(X(a)-62,Z(b)-13,124,21);
+    g.fillStyle='#fff';g.textAlign='center';g.fillText(label,X(a),Z(b)+3);
+   }
   }
-  g.save();g.translate(X(x),Z(z));g.rotate(yaw);g.fillStyle='white';g.beginPath();g.moveTo(0,-5*scale);g.lineTo(3*scale,3*scale);g.lineTo(0,scale);g.lineTo(-3*scale,3*scale);g.fill();g.restore();
+  for(const p of [...Briar.sites.filter(p=>p.kind==='row'),...Object.values(County.sites)])MapMarks.draw(g,'home',X(p.x),Z(p.z),wide?10:18);
+  for(const q of [...Rides.parked,...s.sites,...s.drops]){
+   const k=q.kind||'car';MapMarks.draw(g,k,X(q.x),Z(q.z),wide?11:scale*6,colors[k]);
+  }
+  for(const q of s.live){g.fillStyle='#ff5656';g.beginPath();g.arc(X(q.x),Z(q.z),wide?3:4.6,0,7);g.fill();}
+  MapMarks.draw(g,'crate',X(s.box.x),Z(s.box.z),wide?17:30,colors.crate);
+  const size=wide?2.6:scale;
+  g.save();g.translate(X(x),Z(z));g.rotate(yaw);g.fillStyle='white';g.strokeStyle='#051118';g.lineWidth=2;
+  g.beginPath();g.moveTo(0,-5*size);g.lineTo(3*size,3*size);g.lineTo(0,size);g.lineTo(-3*size,3*size);g.closePath();g.fill();g.stroke();g.restore();
   const angle=Math.atan2(s.box.x-x,z-s.box.z)-yaw;
   $('routeCue').removeAttribute('style');
   $('routeCue').textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]+' Box · '+Math.ceil(dist(s.box))+' m';
  }
+ const fires=[
+  [7,15.96,1.45],[13,8.15,1.08],[-13,15.95,1.3],[-22.6,8.04,1.65],
+  [22.6,-8.18,1.16],[-22,-16.1,1.35],[-48.05,-21,1.48],[48.06,24,1.29],
+  [-4,-15.95,1.23],[22.3,-35.75,1.8],[-31,36,1.45],[12.5,-57,1.66],
+  [-23,-73,1.36],[-30,-106,1.8],[22.05,-101,1.25],[-13,-146,1.3],
+  [27,-175,2.12],[45,-184,1.42],[13,-207,1.54],[-30,-166,1.48]
+ ];
+ function ruins(){
+  for(const [a,b,h] of fires){
+   const d=Math.hypot(a-x,b-z);
+   if(d>59)continue;
+   box(a,.056,b,1.1*h,.17,.68*h,'#281f1f',4);
+   for(let j=0;j<12;j++){
+    const v=j*2.4+a,r=(j+1)*.137,dx=Math.cos(v)*r,dz=Math.sin(v)*r;
+    box(a+dx,.035,b+dz,.14+(j%4)*.063,.08+(j%3)*.057,.28,j%2?'#372f31':'#544642',4);
+    if(d>25)continue;
+    const time=(t*(.51+.07*(j%4))+j*.217)%1;
+    const size=.026*(1-time);
+    box(a+dx*.34+time*.62,.35+time*h*2.45,b+dz*.24,size,size*2.7,size,'#ffb335',80);
+   }
+  }
+  // Wind-blown ash follows the camera in a wrapping volume.
+  for(let i=0;i<104;i++){
+   const X=(i*7.53+t*.68-x)%19,Z=(i*3.79+t*.16-z)%19;
+   const y=7-((t*.73+i*1.21)%7);
+   box(x+(X+19)%19-9.5,y,z+(Z+19)%19-9.5,.019,.009,.015,i%7?'#aea49c':'#ff9e5f',80);
+  }
+ }
  function mesh(){
+  ruins();
   Rides.draw();
   for(const q of [...survival.sites,...survival.drops]){
    const {x:a,z:b,kind:k}=q,col=colors[k];
@@ -245,5 +362,5 @@ const Blackout=(()=>{
    }
   }
  }
- return {refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
+ return {fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
 })();

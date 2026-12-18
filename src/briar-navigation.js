@@ -176,7 +176,7 @@ function cityMap(){
  let svg='<svg class="city-map" viewBox="-62 -50 124 100" role="group" aria-label="Briar District map"><rect x="-62" y="-50" width="124" height="100" fill="#12282d"/>';
  mapRects((a,b,w,h,fill)=>{svg+='<rect x="'+(a-w/2)+'" y="'+(b-h/2)+'" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'"/>';});
  function label(a,b,name,size=1.85){svg+='<text x="'+a+'" y="'+(b+.65)+'" text-anchor="middle" fill="#fff5da" font-size="'+size+'" font-weight="700">'+name+'</text>';}
- const names={home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
+ const names={rowwest:'HOUSE',hotel:'MERCER',arcade:'ARCADE',foundry:'DOCKS',lofts:'LOFTS',florist:'FLORA',quay:'QUAY',home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
  for(const p of Briar.sites)if(names[p.id]){
   svg+=MapMarks.svg(p,p.x,p.z-1,Math.min(3.4,p.d*.42));
   label(p.x,p.z+1.45,names[p.id],Math.min(1.96,(p.w-.6)/(names[p.id].length*.74)));
@@ -223,6 +223,7 @@ const MapMarks=(()=>{
   wall:'M2 3L5 13L8 6L11 13L14 3',crate:'M4 5Q4 2 8 2Q12 2 12 5Q12 7 8 9V10M8 13V14'
  };
  paths.nightowl='M11 2A6 6 0 1 0 14 11Q6 12 11 2';
+ for(const p of Briar.sites)if(p.kind==='row')paths[p.id]='M2 14H14M4 13V2H12V13M6 4V12L11 14V2ZM8 8H9';
  const cache={};
  function draw(g,id,a,b,size,col='#c1f4e1'){
   if(!paths[id])return;

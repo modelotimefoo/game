@@ -2,7 +2,7 @@
 
 // RGB stores the finish, alpha stores roughness. A 2 x 4 atlas fits WebGL 1's
 // 2048px texture limit, including the border retained around each panel.
-const armMat={glock:70,usp:71,mp5:72,ak:73,m4:74,awp:75,raygun:76,rocket:77};
+const armMat={frost:70,arc:71,nova:77,glock:70,usp:71,mp5:72,ak:73,m4:74,awp:75,raygun:76,rocket:77};
 function armSkins(){
  const palette=[[69,82,96],[58,57,65],[65,83,86],[135,79,45],[67,81,62],[119,118,86],[36,115,121],[150,89,49]];
  const N=512,pixels=new Uint8ClampedArray(N*N*8*4);
@@ -112,6 +112,7 @@ function heldFinish(actor,joints,pose){
  finishBox(0,.062,-.06,.071,.075,long?.46:.20,'#9ea6ae',m);
  finishBox(0,.106,-.075,.056,.02,long?.36:.145,'#78898c',m);
  finishBox(0,-.013,0,.052,.105,.062,'#323c44',m);
+ if(Relics.items[id])finishBox(0,.12,-.07,.046,.02,.31,Relics.items[id].color,80);
  if(long)finishBox(0,.069,-.33,.036,.04,.15,'#50565d',m);
  for(let j=start;j<V.length;j+=10)for(const off of [0,3]){
   const i=j+off,u=V[i]+(off?0:X),w=V[i+2]+(off?0:Z);

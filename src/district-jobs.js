@@ -147,7 +147,7 @@ function directionLabel(){
   return target.name+' · '+(!path.length?'Return to the road':metres<3?'G · Park and walk':Math.ceil(metres)+' m to parking');
  }
  const distance=trailLength(districtTrail(target))||Math.hypot(x-target.x,z-target.z);
- const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?'E · Front door':'E · Interact'):Math.ceil(distance)+' m';
+ const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?'E · Front door':Briar.byId[target.id]?.kind==='row'?'Walk inside':'E · Interact'):Math.ceil(distance)+' m';
  return (leadFor(job)?job.name+' / ':'')+target.name+' · '+instruction;
 }
 function districtDirectory(group=""){
@@ -156,6 +156,7 @@ function districtDirectory(group=""){
   'North County':Object.values(County.sites),
   'Shops':Briar.sites.filter(p=>['market','kiosk'].includes(p.kind)),
   'Services':districtBuildings.filter(d=>d.kind==='visit'),
+  'Walk-in buildings':Briar.sites.filter(p=>p.kind==='row'),
   'Businesses':cityLots
  };
  const lookup={...Briar.byId,...County.sites};

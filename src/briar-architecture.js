@@ -70,7 +70,7 @@ const BriarArt=(()=>{
   const bg=owned?'#15544b':paint;
   for(const s of [-1,1]){
    const X=s*center;
-   block(X,1.76,.074,span,3.51,.14,bg,41);
+   block(X,1.76,.074,span,3.51,.14,bg,41,open);
    const pos=f.point(X,0,.155);
    boundary(pos[0],pos[2],span,.31);
    block(X,.37,.165,span-.1,.69,.12,paint,34);
@@ -148,7 +148,7 @@ const BriarArt=(()=>{
   box(counter+.73,1.285,Z,.36,.27,.28,graphite,46);
   box(counter+.73,1.29,Z-.15,.32,.19,.03,'#86e4c8',44);
   const attendantX=p.kind==='market'?2.9:p.x,attendantZ=p.kind==='market'?24.16:front+5.1;
-  boundary(attendantX,attendantZ,.52,.45);
+  if(!survival?.city)boundary(attendantX,attendantZ,.52,.45);
   const posters={
    clothes:['SPRING COLLECTION','TAILORING'],nightowl:['ESPRESSO   3','COLD BREW   5'],
    hardware:['TOOLS & SUPPLIES','PICKUP'],mart:['FRESH PRODUCE','DAILY SPECIALS']
@@ -212,13 +212,45 @@ const BriarArt=(()=>{
    boundary(x0,z0,fleetSize[id][2],fleetSize[id][0]);
   }
  }
+ // Ground floors use the outdoor coordinate system, so actors, sight lines
+ // and the camera can cross thresholds without a loading transition.
+ function hall(p){
+  const [wall,trim,paint]=palettes[p.style],back=p.z-p.face*p.d/2;
+  const storage=['foundry','quay','lofts','hardware'].includes(p.id);
+  box(p.x,.002,p.z,p.w,.048,p.d,storage?'#98948a':'#976548',storage?31:34);
+  box(p.x,1.86,back+p.face*.11,p.w,3.72,.22,wall,35,true);
+  box(p.x,3.61,p.z,p.w,.21,p.d,trim,35);
+  for(const side of [-1,1]){
+   const edge=p.x+side*(p.w/2-.12);
+   box(edge,1.86,p.z,.24,3.72,p.d,wall,35,true);
+   box(edge-side*.13,1.07,p.z,.045,.12,p.d,paint,41);
+   const a=edge-side*.64;
+   if(storage){
+    for(let i=0;i<3;i++){
+     const b=p.z+(i-1)*p.d*.23,h=.66+(i+1)%3*.39;
+     box(a,h/2,b,.98,h,1.08,'#916642',34,true);
+     for(const y of [.14,h-.09])box(a,y,b,1,.083,1.1,'#433d37',46);
+    }
+   }else{
+    box(a,.31,p.z,.88,.58,2.42,paint,41,true);
+    box(a+side*.34,.86,p.z,.2,.67,2.42,paint,41);
+    for(const i of [-1,1])box(a,.65,p.z+i*.6,.84,.13,1.12,trim,41);
+   }
+   box(p.x+side*p.w*.25,3.47,p.z,1.34,.08,.29,survival?.city?'#d47042':'#ffe2a7',44);
+  }
+  const f=siteFrame(p.x,back+p.face*.23,p.face>0?0:2);
+  f.sign(p.sign,0,2.06,.02,Math.min(5,p.w-.7),.65,trim,paint);
+  if(!storage)box(p.x,.035,p.z,Math.min(p.w*.49,4),.01,p.d*.62,paint,41);
+ }
  function build(p){
   const [wall,trim,paint,stripe,mat]=palettes[p.style],front=p.face===1?0:2;
   const owned=cityState().lots[p.id],open=p.kind==='market'||p.kind==='kiosk';
+  const enter=p.kind==='row'||!!survival?.city;
   if(open)retailInside(p);
+  else if(enter)hall(p);
   else if(p.kind==='motors')motors(p);
   else box(p.x,1.86,p.z,p.w,3.74,p.d,wall,mat,true);
-  if(p.kind!=='motors')storefront(p,frame(p,front),open,owned);
+  if(enter||p.kind!=='motors')storefront(p,frame(p,front),enter||open,owned);
   box(p.x,(p.h+3.73)/2,p.z,p.w,p.h-3.73,p.d,wall,mat);
   for(let i=0;i<4;i++)upper(p,i,i===front||open||p.kind==='motors'?1:0);
   roof(p);

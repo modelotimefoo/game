@@ -137,8 +137,17 @@ function buildCounty(batch,flat){
   });
  }
  function shed(a,b,w,d,h,color,text){
-  box(a,h/2,b,w,h,d,color,34,true);
-  for(let j=-w/2+.2;j<w/2;j+=.69)box(a+j,h/2,b+d/2,.065,h,.09,color,40);
+  const span=w*.205;
+  box(a,.002,b,w,.05,d,'#887e6e',31);
+  box(a,h/2,b-d/2+.1,w,h,.2,color,34,true);
+  for(const side of [-1,1]){
+   box(a+side*(w/2-.11),h/2,b,.22,h,d,color,34,true);
+   box(a+side*(w-span)/2,h/2,b+d/2-.11,span,h,.22,color,34,true);
+   const X=a+side*(w/2-1);
+   for(let i=0;i<3;i++)box(X,.51+i*.1,b+(i-1)*1.6,1.45,1+i*.2,1.45,'#88603e',34,true);
+   box(a+side*w*.21,h-.18,b,.19,.15,d-.4,'#ffdb96',44);
+  }
+  for(let j=-w/2+.2;j<w/2;j+=.69)if(Math.abs(j)>w*.30)box(a+j,h/2,b+d/2,.065,h,.09,color,40);
   const y=h+2.15;
   for(const s of [-1,1]){
    const l=a+s*(w/2+.74);
@@ -147,10 +156,11 @@ function buildCounty(batch,flat){
    box(a+s*w*.42,h*.54,b+d/2+.07,1.32,1.42,.12,'#5b858f',42);
   }
   const front=b+d/2;
-  box(a,1.82,front+.1,w*.59,3.64,.19,dark,46);
-  for(let j=0;j<12;j++)box(a,.15+j*.29,front+.21,w*.58,.25,.04,'#77847e',46);
+  box(a,(h+3.6)/2,front,w*.59,h-3.6,.23,dark,46);
+  for(let j=0;j<3;j++)box(a,3.67+j*.18,front+.14,w*.58,.15,.085,'#77847e',46);
   box(a,h-.41,front+.18,8,1.32,.23,cream);
   BriarArt.siteFrame(a,front+.31,0).sign(text,0,h-.41,0,7.9,1.24,cream,'#244039');
+  if(survival?.city)return;
   box(a,.52,front+.85,3.1,1.04,.9,'#855a38',34,true);
   box(a,1.09,front+.85,3.34,.14,1.05,cream);
   box(a,1.34,front+.85,.62,.4,.12,'#83e6bc',44);

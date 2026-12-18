@@ -60,7 +60,7 @@ const assert=require('node:assert/strict');
    check(!gl.getError(),'render');
    districtInterior=null;enterOffice();
    check(!Falls.bodies.size,'cleanup');
-   check(document.createElement('div')&&cityMap().match(/data-mark/g).length===15&&countyMap().match(/data-mark/g).length===2,'markers');
+   check(document.createElement('div')&&cityMap().match(/data-mark/g).length===22&&countyMap().match(/data-mark/g).length===2,'markers');
    reset(3);mode='play';activeJob={id:2,mission:3,name:'test',title:M.name,price:500};
    const o=field.nodes[0];x=o.x;z=o.z+2;pitch=-.25;yaw=0;avatarMode=0;t+=.9;frame(performance.now());
    check(gameShotRay(base()[2],8).kind==='escort','escort interaction');

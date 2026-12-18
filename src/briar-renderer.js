@@ -30,7 +30,8 @@ const CityRender=(()=>{
  varying float m,depth;
  uniform sampler2D baseA,baseB,normals,lettering,shadeMap;
  uniform vec3 eye,sky;
- uniform float day,warm,clock,loaded,shadeReady;
+ uniform float day,warm,clock,loaded,shadeReady,ruined;
+ uniform vec3 burn[4];
  ${proj}
  float hash(vec2 v){return fract(sin(dot(v,vec2(41.7,273.3)))*16348.32);}
  float shade(vec3 N){
@@ -132,6 +133,18 @@ const CityRender=(()=>{
     }
     result=albedo*light+spec*vis*day;
   }
+  if(ruined>.5){
+   float ash=hash(floor(w.xz*3.1));
+   float lum=dot(result,vec3(.28,.56,.16));
+   result=mix(result,vec3(lum)*vec3(.89,.91,.97),.45)*(.85+.12*ash);
+   for(int i=0;i<4;i++){
+    vec3 light=burn[i];
+    float d=length(w-vec3(light.x,1.,light.y));
+    float glow=1.-smoothstep(.1,light.z*4.4,d);
+    result+=vec3(1.,.267,.046)*glow*glow*(.85+.08*sin(clock*12.+light.x)+.07*sin(clock*17.+light.y));
+   }
+   fog=max(fog,smoothstep(12.,91.,depth)*.74);
+  }
   result=mix(result,sky*.87+vec3(.13,.12,.095)*day,fog*.87);
   gl_FragColor=vec4(result/(1.+max(vec3(0.),result-.84)*.85),1.);
  }`;
@@ -144,7 +157,7 @@ const CityRender=(()=>{
  const skyFS=`
  precision highp float;
  varying vec3 dir;
- uniform float day,warm,clock;
+ uniform float day,warm,clock,ruined;
  uniform vec3 sky;
  float hash(vec2 p){return fract(sin(dot(p,vec2(34.43,91.17)))*3841.743);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
@@ -158,6 +171,11 @@ const CityRender=(()=>{
   float s=max(0.,dot(d,normalize(vec3(-.72,1.,.43))));
   c+=day*vec3(1.,.82,.51)*(.52*pow(s,18.)+.83*pow(s,320.)+step(.99955,s));
   c+=(1.-day)*smoothstep(.998,1.,hash(floor(d.xz/(.12+h)*340.)))*.7;
+  if(ruined>.5){
+   c=mix(vec3(.69,.225,.087),vec3(.087,.09,.16),smoothstep(.0,.42,h));
+   c=mix(c,vec3(.079,.062,.086),smoothstep(.23,.79,cloud)*.96);
+   c+=vec3(1.,.29,.06)*exp(-h*14.)*(.14+.16*noise(st*3.));
+  }
   gl_FragColor=vec4(c,1.);
  }`;
  const shadowVS='attribute vec3 pos;'+proj+'void main(){gl_Position=vec4(lightSpace(pos),1.);}';
@@ -271,11 +289,71 @@ const CityRender=(()=>{
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   gl.drawArrays(gl.TRIANGLES,0,data.length/6);gl.depthMask(true);gl.disable(gl.BLEND);
  }
+ // Depth-tested fire and smoke sheets, drawn back to front after the opaque pass.
+ const fireVS=`
+ attribute vec3 pos,norm;
+ uniform vec3 eye,r,u,f;
+ uniform vec2 scale;
+ varying vec3 uv;
+ void main(){
+  vec3 v=pos-eye;
+  float depth=dot(v,f);
+  gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,depth*1.00031-.11,depth);
+  uv=norm;
+ }`;
+ const fireFS=`
+ precision highp float;
+ uniform float clock;
+ varying vec3 uv;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(13.731,87.91)))*18347.35);}
+ float noise(vec2 p){
+  vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(a),hash(a+vec2(1.,0.)),f.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),f.x),f.y);
+ }
+ void main(){
+  float y=uv.y,x=uv.x,tm=clock+uv.z;
+  x-=y*.19+sin(y*3.-tm*2.)*.069;
+  vec2 q=vec2(x*2.7+uv.z,y*2.1-tm*2.45);
+  float plume=.57*noise(q)+.29*noise(q*2.21)+.14*noise(q*5.18);
+  float d=abs(x+.32*(plume-.5));
+  float flame=1.06-y*.79-d*1.48+(plume-.52)*1.24;
+  float alpha=smoothstep(.07,.29,flame)*(1.-smoothstep(1.46,1.88,y));
+  float smoke=(1.-smoothstep(.08,.64+.22*y,d))*smoothstep(.22,.73,plume)*smoothstep(.16,.96,y)*(1.-smoothstep(1.55,3.92,y));
+  vec3 ember=mix(vec3(1.,.14,.012),vec3(1.,.74,.12),smoothstep(.22,.69,flame));
+  ember=mix(ember,vec3(1.,.98,.71),smoothstep(.7,1.04,flame));
+  float halo=max(0.,1.-length(vec2(x*.91,y-.31)));
+  float opacity=max(alpha,max(.67*smoke,halo*halo*.43));
+  vec3 col=mix(vec3(.11,.089,.094),vec3(1.,.24,.02),halo*halo);
+  opacity*=1.-smoothstep(1.23,1.5,abs(uv.x));
+  gl_FragColor=vec4(mix(col,ember,alpha),opacity);
+ }`;
+ function fires(eye,r,u,f,sx,sy){
+  const vertices=[],sh=gpu.fire;
+  const sorted=Blackout.fires.map(([a,b,h])=>[a,b,h,Math.hypot(a-eye[0],b-eye[2])]).sort((a,b)=>b[3]-a[3]);
+  for(const [a,b,h,d] of sorted){
+   if(d>72||d<.48)continue;
+   for(const i of [0,1,2,0,2,3]){
+    const dx=i===1||i===2?1.5:-1.5,y=i>=2?4:0;
+    vertices.push(a+dx*r[0]*h,.13+y*h,b+dx*r[2]*h,dx,y,a*.19+b*.073);
+   }
+  }
+  if(!vertices.length)return;
+  gl.useProgram(sh.p);
+  for(const [key,v] of Object.entries({eye,r,u,f}))gl.uniform3fv(sh.loc(key),v);
+  gl.uniform2f(sh.loc('scale'),sx,sy);gl.uniform1f(sh.loc('clock'),t);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gpu.stream);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STREAM_DRAW);
+  for(let i=0;i<2;i++)gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);
+  gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,vertices.length/6);
+  gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);
+  gl.useProgram(prog);bind(vbo);
+ }
  function init(){
   if(gpu)return;
   const grad=gl.getExtension('EXT_shader_texture_lod')&&gl.getExtension('OES_standard_derivatives');
   const ext=grad?'#extension GL_EXT_shader_texture_lod : enable\n#extension GL_OES_standard_derivatives : enable\n#define ATLAS_GRAD\n':'';
-  gpu={contact:program(contactVS,contactFS),stream:gl.createBuffer(),main:program(vertex,ext+fragment),sky:program(skyVS,skyFS),depth:program(shadowVS,shadowFS),
+  gpu={fire:program(fireVS,fireFS),contact:program(contactVS,contactFS),stream:gl.createBuffer(),main:program(vertex,ext+fragment),sky:program(skyVS,skyFS),depth:program(shadowVS,shadowFS),
    tri:buffer(new Float32Array([-1,-1,3,-1,-1,3])),maps:{}};
   const g=gpu;
   g.maps[5]=texture(5,2048,2048);
@@ -319,7 +397,7 @@ const CityRender=(()=>{
  }
  function attach(){
   init();
-  const key=JSON.stringify([cityState().lots,renovated('wing'),renovated('sign'),living().frontLevels]);
+  const key=JSON.stringify([!!survival?.city,cityState().lots,renovated('wing'),renovated('sign'),living().frontLevels]);
   if(scene?.key!==key){
    const prev=V,previousSol=sol;V=[];sol=[];signs=[];
    labelCanvas=document.createElement('canvas');labelCanvas.width=labelCanvas.height=2048;
@@ -339,6 +417,12 @@ const CityRender=(()=>{
   const day=clamp((light.light[1]-.18)/.72,0,1);
   function uniforms(sh){
    gl.useProgram(sh.p);
+   gl.uniform1f(sh.loc('ruined'),survival?.city?1:0);
+   if(survival?.city&&sh===gpu.main){
+    const distance=p=>(p[0]-eye[0])**2+(p[1]-eye[2])**2;
+    const lights=Blackout.fires.slice().sort((a,b)=>distance(a)-distance(b)).slice(0,4);
+    gl.uniform3fv(sh.loc('burn[0]'),lights.flat());
+   }
    for(const [name,value] of Object.entries({eye,r,u,f,sky:light.sky}))gl.uniform3fv(sh.loc(name),value);
    gl.uniform2f(sh.loc('scale'),sx,sy);gl.uniform1f(sh.loc('day'),day);gl.uniform1f(sh.loc('warm'),1-Math.abs(2*day-1));gl.uniform1f(sh.loc('clock'),t);
   }
@@ -356,5 +440,5 @@ const CityRender=(()=>{
   gl.depthFunc(gl.LEQUAL);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS);
   gl.useProgram(prog);bind(vbo);
  }
- return {label,state,attach,draw};
+ return {label,state,attach,draw,fires};
 })();
