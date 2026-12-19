@@ -147,6 +147,7 @@ const Handling=(()=>{
    }
    slip*=Math.exp(-h*(drift?2.8:grip));
    if(speed<.05){slip=0;continue;}
+   const ox=x,oz=z;
    const dir=yaw+slip,dx=Math.sin(dir)*driveSpeed*h,dz=-Math.cos(dir)*driveSpeed*h;
    if(driveClear(x+dx,z+dz,yaw,q)){x+=dx;z+=dz;}
    else{
@@ -162,6 +163,7 @@ const Handling=(()=>{
      driveSpeed=slip=0;break;
     }
    }
+   if(survival?.city&&speed>2)Blackout.bump(id,(x-ox)/h,(z-oz)/h);
    skid||=!bike&&speed>3&&(brake||Math.abs(slip)>.24);
   }
   sliding=skid&&Math.abs(slip)>.13&&Math.abs(driveSpeed)>2;

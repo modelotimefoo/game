@@ -15,7 +15,7 @@ const Falls=(()=>{
   [6,12],[9,15],[0,3],[1,4],[2,5],[0,6],[0,12],[6,9],[12,15],[6,15],[12,9],[6,4],[12,4],[9,1],[15,1]];
  const child=[3,3,4,4,5,-1,7,8,-1,10,11,-1,13,14,-1,16,17,-1];
  const radii=[.134,.14,.15,.15,.115,.165,.094,.071,.068,.11,.084,.086,.094,.071,.068,.11,.084,.086];
- function fall(key){
+ function fall(key,impulse){
   if(dead(key))return;
   (dynamic(key)?removed:lost).add(key);
   const cache=dynamic(key)?actors:fixed;
@@ -29,11 +29,16 @@ const Falls=(()=>{
   });
   const d=Math.atan2(px-x,pz-z)+Math.sin(t*21)*.39;
   const old=p.map(([u,v,w],i)=>{
+   if(impulse){
+    const scale=(1.16-.28*Math.min(v,1.8))/60;
+    return [u-scale*impulse[0],v-scale*impulse[1],w-scale*impulse[2]];
+   }
    const speed=(.19+Math.max(0,v-.68)*2.6)/60;
    return [u-speed*Math.sin(d)-.004*Math.sin(i*2),v-.001,w-speed*Math.cos(d)];
   });
   const links=pairs.map(([i,k])=>[i,k,norm(sub(j[i],j[k]))]);
-  const walls=sol.filter(o=>o.r>px-3&&o.l<px+3&&o.k>pz-3&&o.f<pz+3&&(o.t??2)>.13);
+  const reach=impulse?7:3;
+  const walls=sol.filter(o=>o.r>px-reach&&o.l<px+reach&&o.k>pz-reach&&o.f<pz+reach&&(o.t??2)>.13);
   const body={a,j,p,old,links,walls,room:item.room,age:0,clock:0};
   if(bodies.size>=18)bodies.delete(bodies.keys().next().value);
   bodies.set(key,body);skin(body);

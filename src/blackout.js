@@ -10,7 +10,7 @@ const Blackout=(()=>{
  const glyph={boost:"◆",supply:'⬡',crate:'?',wall:'W',build:'+',drop:'↓',car:'▰'};
  function best(){try{return +localStorage.getItem('briar-blackout-best')||0;}catch{return 0;}}
  function help(){
-  panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · H to shove · E to interact · G to drive · M for the map</p>'+legend()+'<p>Drive north to Orchard Vale and Northwind Airfield. The cyan beam marks the mystery box. It moves every three rolls. Gold markers offer one free build per round. Purple shields mark indoor supplies. Walk over glowing power-ups for ammo, armor, double points or slower infected. Avoid fires.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
+  panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · H to shove · E to interact · G to drive · M for the map</p>'+legend()+'<p>Hit infected head-on at speed. Heavy infected can stop your car. Drive north to Orchard Vale and Northwind Airfield. The cyan beam marks the mystery box. It moves every three rolls. Gold markers offer one free build per round. Purple shields mark indoor supplies. Walk over glowing power-ups for ammo, armor, double points or slower infected. Avoid fires.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
  }
  function legend(){return '<div class="survive-key">'+Object.entries({crate:'Mystery box',wall:'Wall buy',drop:'Pickup',build:'Build',car:'Car',supply:'Supply',boost:'Power-up'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
  function pauseMenu(err){
@@ -465,6 +465,50 @@ const Blackout=(()=>{
   }
   if(progress===1)b.push=null;
  }
+ // Called after each successful driving substep, using actual travel along
+ // the road. A scrape against a curb can cancel the sideways velocity.
+ function bump(id,vx,vz){
+  const s=survival,speed=Math.hypot(vx,vz);
+  if(speed<=2)return;
+  const [width,,length]=fleetSize[id],sn=Math.sin(yaw),cs=Math.cos(yaw);
+  const mass=id==='pickup'||id==='icecream'?1.25:id==='compact'?.87:1;
+  const direction=Math.sign(driveSpeed);
+  for(const b of s.live){
+   if(b.dead||t<b.hitUntil||Math.abs(driveSpeed)<=2)continue;
+   const dx=b.x-x,dz=b.z-z;
+   const lateral=dx*cs+dz*sn,front=(dx*sn-dz*cs)*direction;
+   if(front<0||front>length*.5+.39||Math.abs(lateral)>width*.5+.39)continue;
+   const side=Math.sign(lateral)||1;
+   const direct=front>length*.5-.22&&Math.abs(lateral)<width*.5+.08;
+   const closing=direct?(vx*sn-vz*cs)*direction:(vx*cs+vz*sn)*side;
+   // Side brushes displace the infected, but never award a free kill.
+   if(closing<(direct?2:0))continue;
+   const force=Math.min(closing,Math.abs(driveSpeed))*mass;
+   const u=direct?vx/speed:side*cs,v=direct?vz/speed:side*sn;
+   b.hitUntil=t+.65;b.strike=b.reach=0;
+   b.stun=Math.max(b.stun||0,t+(b.heavy?.31:.62));
+   b.cool=Math.max(b.cool||0,b.stun+.15);
+   if(direct){
+    b.h-=Math.round(force*force*3.3*(b.heavy?.52:1));
+    driveSpeed*=Math.max(.12,1-(b.heavy?.79:.17)/mass);
+    if(t>=(s.impactAt||0)){
+     Motion.thump(b);tone(b.heavy?103:144,38,.23,.15,'triangle');
+     s.impactAt=t+.1;
+    }
+    if(b.h<=0){
+     const kick=Math.min(5,force*.63);
+     zombieDown(b,false,[u*kick,Math.min(2,kick*.45),v*kick]);
+     s.chain=t<s.chainUntil?s.chain+1:1;s.chainUntil=t+2.5;
+     continue;
+    }
+    if(b.heavy)driveSpeed=0;
+    else driveSpeed*=.64;
+    s.resisted=b.heavy?'HEAVY HIT':'STAGGERED';s.resistedUntil=t+.9;
+   }
+   b.push={u,v,start:t,travel:0,amount:direct?Math.min(2,force*.29):.85};
+   if(b.heavy&&direct)break;
+  }
+ }
  function step(dt){
   const s=survival;
   s.live=s.live.filter(b=>!b.dead);s.drops=s.drops.filter(q=>q.until>t);s.faded=s.faded.filter(q=>q.until>t);
@@ -520,7 +564,6 @@ const Blackout=(()=>{
    const slow=s.sites.some(q=>q.until>t&&Math.hypot(q.x-b.x,q.z-b.z)<3);
    const speed=Math.min(4.75,1.35+s.wave*.14+(b.fast?1.2:0))*(slow?.22:s.effects.frost>0?.32:t<b.chill?.42:1);
    const touch=driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):d<.91;
-   if(touch&&driving&&Math.abs(driveSpeed)>3){zombieDown(b,false);driveSpeed*=.83;continue;}
    const contact=touch&&clearShot(x,z,b.x,b.z,1.1,1.1);
    if(b.strike){
     if(t<b.strike)continue;
@@ -561,7 +604,7 @@ const Blackout=(()=>{
   $('zone').textContent='BLACKOUT   /   ROUND '+Math.max(1,s.wave)+'   ·   '+s.points+' PTS';
   $('goal').textContent=(Number.isFinite(s.next)?'Round '+(s.wave+1)+' in '+Math.ceil(s.next-t)+'s':(s.spawnLeft+s.live.filter(b=>!b.dead).length)+' remaining')+' · '+s.total+' cleared · '+s.kits+(s.kits===1?' build':' builds');
   $('stat').textContent=hp+' HP'+(id?' | '+mag[id]+' / '+stock[id]:'')+(reload?' | RELOADING':'');
-  $('status').textContent=[powerLabel(s),t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,armor?armor+' ARMOR':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
+  $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,armor?armor+' ARMOR':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
  }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
@@ -666,5 +709,5 @@ const Blackout=(()=>{
    }
   }
  }
- return {display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
+ return {bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
 })();
