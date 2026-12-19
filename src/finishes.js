@@ -249,5 +249,5 @@ function fieldModel(id){
  part(-.054,-.009,-.536,.014,.021,.105,dark);
  part(-.063,-.008,-.509+slide,.009,.014,.043,edge);
  if(idle)restingModel={key,mesh:V.slice()};
- if(beam&&t<beam.until)part(0,.015,muzzle,.074,.068,.076,'#ffe0a6',6);
+ if(beam?.id===id&&t<beam.until)ShotFX.flash(id,w,y+.015,muzzle+r);
 }

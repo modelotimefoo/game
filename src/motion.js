@@ -76,12 +76,7 @@ const Motion=(()=>{
     V[k+2]=az+depth*ct-lateral*st+(pos?.035*snap-.15*lift:0);
    }
   }
-  if(!shotVoices[id]||reload||recoil<=0)return;
-  const age=t-lastShot;
-  if(age<0||age>.19)return;
-  const a=(scoped?.1:.26)+age*2.05,b=-.155+age*1.9-10*age*age;
-  const c=-.48-age*.29;
-  for(let j=-2;j<=2;j++)finishBox(a+.01*j*Math.cos(age*47),b+.01*j*Math.sin(age*47),c,.015,.015,.016,j===-2?'#ffe399':'#c88d43',4);
+
  }
  function growl(b,attack=false){
   const [v,pan,oc]=spatial(b);
@@ -191,4 +186,103 @@ const Motion=(()=>{
   motor.level.gain.setTargetAtTime(.022+speed*.0016+(throttle?.017:0),now,.068);
  }
  return {armorBreak,dispatch,swish,thump,feet,land,landing,resetFeet,tick,pose,present,blast,growl,sting,surface,engine};
+})();
+
+// Cosmetic effects use the resolved hit, never a second aim or damage ray.
+// Retire effects when collision geometry changes (floor, mode or interior).
+const ShotFX=(()=>{
+ const marks=[],cases=[];
+ let world;
+ function sync(){
+  if(world!==sol){marks.length=cases.length=0;world=sol;}
+  while(marks.length&&t-marks[0].at>9)marks.shift();
+  while(cases.length&&t-cases[0].at>2.6)cases.shift();
+ }
+ function fire(id,result,axes){
+  sync();
+  const {kind,X,Y,Z,solid}=result;
+  const [right,up,f]=axes;
+  const pistol=id==='glock'||id==='usp';
+  const seed=shots*2.39996;
+  const origin=[x,height,z].map((v,i)=>v+right[i]*(scoped?.064:.245)-up[i]*.156+f[i]*.54);
+  const velocity=right.map((v,i)=>v*(1.75+.28*Math.cos(seed))+f[i]*.28+(i===1?1.35+.24*Math.sin(seed):0));
+  const drop=Math.max(0,origin[1]-.012);
+  const land=(velocity[1]+Math.sqrt(velocity[1]**2+19.62*drop))/9.81;
+  cases.push({origin,velocity,land,seed,at:t,size:pistol?.031:.049});
+  if(cases.length>9)cases.shift();
+  if(kind!=='wall'&&kind!=='camera'&&kind!=='node')return;
+  const point=[X,Y,Z];
+  let axis=1,sign=1,material=acousticSurface(X,Z);
+  if(solid){
+   const faces=[[0,-1,solid.l],[0,1,solid.r],[1,-1,solid.v],[1,1,solid.t],[2,-1,solid.f],[2,1,solid.k]];
+   [axis,sign]=faces.reduce((a,b)=>Math.abs(point[a[0]]-a[2])<Math.abs(point[b[0]]-b[2])?a:b);
+   material=({2:'wood',34:'wood',4:'metal',46:'metal',7:'metal',5:'carpet'})[solid.mat]||'concrete';
+  }else if(kind!=='wall')material='metal';
+  const n=[0,0,0],a=(axis+1)%3,b=(axis+2)%3;
+  n[axis]=sign;
+  point[axis]+=.009*sign;
+  marks.push({at:t,point,n,a,b,sign,seed,material,stamp:kind==='wall'});
+  if(marks.length>24)marks.shift();
+  return material;
+ }
+ function mark(q){
+  const {at,point,n,a,b,sign,seed,material}=q,age=t-at;
+  const metal=material==='metal',wood=material==='wood',soft=wood||material==='carpet';
+  const edge=metal?'#969eac':wood?'#c18c58':soft?'#51423c':'#958a7c';
+  const radius=metal?.044:soft?.052:.066;
+  const atPoint=(angle,r,d)=>{
+   const p=point.map((v,i)=>v+d*n[i]);
+   p[a]+=Math.cos(angle)*r;p[b]+=Math.sin(angle)*r*sign;return p;
+  };
+  if(q.stamp){
+   const border=i=>atPoint(seed+i*Math.PI/5,radius*(.83+.2*Math.sin(seed+(i%10)*23)),0);
+   const inner=i=>atPoint(seed+i*Math.PI/5,radius*.52,.001);
+   for(let i=0;i<10;i++){
+    atlasQuad(inner(i),border(i),border(i+1),inner(i+1),i%3?edge:'#514942',20);
+    atlasTri(point,inner(i),inner(i+1),'#18181b',20);
+   }
+  }
+  if(age>.42)return;
+  for(let i=0;i<(metal?13:soft?5:9);i++){
+   const life=.19+(i%5)*.055;
+   if(age>=life)continue;
+   const angle=seed+i*2.4,speed=(metal?3.4:1.8)*(.57+.45*Math.cos(i*19+seed));
+   function path(u){
+    const p=atPoint(angle,u*speed,.018+u*(.58+(i%4)*.34));
+    p[1]-=4.9*u*u;
+    return p;
+   }
+   const end=path(age+.014);
+   if(end[1]<0)continue;
+   const start=path(Math.max(0,age-(metal?.046:wood?.027:.013)));
+   atlasBeam(start,end,(metal?.014:.032)*(1-age/life),metal?(age<life*.35?'#fff3bc':'#ff9639'):i%2?edge:'#66584a',metal?80:20);
+  }
+ }
+ function casing(q){
+  const {origin,velocity,seed,size,land}=q,age=t-q.at,after=Math.max(0,age-land);
+  const travel=Math.min(land,age)+Math.min(after,.24)*.32;
+  const p=origin.map((v,i)=>v+velocity[i]*travel);
+  p[1]=after?.012+Math.max(0,after*(1.06-4.9*after)):p[1]-4.9*age*age;
+  const angle=seed+Math.min(age,land+.22)*27;
+  const tumble=Math.sin(angle*.67)*Math.max(0,1-after*6);
+  const dir=[Math.cos(angle),tumble,Math.sin(angle)];
+  const end=k=>p.map((v,i)=>v+dir[i]*size*k);
+  atlasBeam(end(-.5),end(.5),.015,'#d6a251',20);
+  atlasBeam(end(-.56),end(-.41),.018,'#ffdb84',20);
+ }
+ function draw(){
+  sync();
+  for(const q of marks)mark(q);
+  for(const q of cases)casing(q);
+ }
+ function flash(id,w,h,z){
+  const quiet=id==='mp5'||id==='m4'||id==='usp';
+  const size=(quiet?.093:.185)*clamp((beam.until-t)/.032,.14,1);
+  // Motion.present applies recoil to the flash and weapon together.
+  for(const i of [0,1,2,0,2,3]){
+   const u=i===1||i===2?1:-1,v=i>=2?1:-1;
+   V.push(w+size*u,h+size*v,z-.008,0,0,1,u,v,shots%19,79);
+  }
+ }
+ return {draw,fire,flash};
 })();
