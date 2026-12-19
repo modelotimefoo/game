@@ -605,8 +605,8 @@ const Blackout=(()=>{
   const s=survival,id=selected();ensureAmmo(id);
   $('zone').textContent='BLACKOUT   /   ROUND '+Math.max(1,s.wave)+'   ·   '+s.points+' PTS';
   $('goal').textContent=(Number.isFinite(s.next)?'Round '+(s.wave+1)+' in '+Math.ceil(s.next-t)+'s':(s.spawnLeft+s.live.filter(b=>!b.dead).length)+' remaining')+' · '+s.total+' cleared · '+s.kits+(s.kits===1?' build':' builds');
-  $('stat').textContent=hp+' HP'+(id?' | '+mag[id]+' / '+stock[id]:'')+(reload?' | RELOADING':'');
-  $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,armor?armor+' ARMOR':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
+  $('stat').textContent='';
+  $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
  }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');

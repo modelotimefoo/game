@@ -213,3 +213,37 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 #confirmHit.down:not(.critical){color:#ff806a}
 #confirmHit .outer{display:none}
 #confirmHit.down .outer{display:block;stroke-width:1.5}
+
+/* Reserve the top right for combat and keep campaign details by the objective. */
+#vitals{position:absolute;top:14px;right:18px;display:flex;align-items:center;gap:11px;padding:6px 10px;background:linear-gradient(110deg,#0a1b22ed,#0b161dec);border:1px solid #acc6c347;border-radius:7px;box-shadow:0 3px 10px #0003;color:#f4f7f2;font:650 11px/1.15 system-ui;font-variant-numeric:tabular-nums;--life:#86e7bc;--ammo:#e3ece8}
+#vitals[hidden],#gunReadout[hidden]{display:none}
+#vitals.critical{--life:#ff8069}
+#vitals.low{--ammo:#ffc171}
+#vitals.loading{--ammo:#88e4ef}
+#vitals .meters{display:grid;gap:6px}
+#vitals .meters div{display:grid;align-items:center;grid-template-columns:13px 61px 23px;gap:5px;text-align:right;color:var(--life);--level:var(--health)}
+#vitals .meters div+div{color:#8ed3fa;--level:var(--plate)}
+#vitals .meters svg{fill:currentColor;width:100%}
+#vitals i{display:block;height:5px;border-radius:1px;background:linear-gradient(90deg,currentColor var(--level),#35454d var(--level))}
+#gunReadout{min-width:86px;text-align:right;border-left:1px solid #b6d6da38;padding-left:10px;color:#adbec3}
+#magValue{font:700 22px/1 system-ui;color:var(--ammo);font-variant-numeric:tabular-nums}
+#gunState{display:block;text-transform:uppercase;font:700 9px/1.5 system-ui;letter-spacing:.05em;color:var(--ammo)}
+#gunReadout i{color:var(--ammo);height:2px;--level:var(--loaded)}
+#hud:has(#vitals:not([hidden])) :is(#zone,#goal,#stat){max-width:calc(100% - 240px)}
+#hud:has(#vitals:not([hidden])) #stat{position:relative;top:auto;right:auto;font:600 10px/1.35 system-ui;color:#d0e3dc;margin-top:4px;text-shadow:0 1px 3px black}
+@media(max-width:650px){
+ #vitals{right:6px;top:10px;padding:5px 6px;gap:6px;font-size:10px}
+ #vitals .meters div{grid-template-columns:10px 28px 18px;gap:3px}
+ #gunReadout{min-width:67px;padding-left:5px}
+ #gunState{font-size:8px;letter-spacing:0}
+ #magValue{font-size:19px}
+ #hud:has(#vitals:not([hidden])) :is(#zone,#goal,#stat,#hud>small){max-width:calc(100% - 151px)}
+ #hud:has(#vitals:not([hidden]))>small{display:block;font-size:8px}
+ #hud:has(#vitals:not([hidden])) #zone{font-size:15px}
+}
+#hud :is(#goal,#zone,#stat){text-shadow:0 1px 2px #000,0 1px 6px #030b10}
+#hud:has(#vitals:not([hidden])){background:radial-gradient(ellipse 78% 26% at 8% 10%,#05101680,transparent),linear-gradient(#061319bc,transparent 28%,transparent 77%,#061319d0)}
+@media(max-width:520px){
+ #hotbar{width:min(96vw,348px)}
+ #hotbar b{font-size:9px}
+}

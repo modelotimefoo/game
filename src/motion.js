@@ -337,3 +337,34 @@ const CombatHUD=(()=>{
  }
  return {incoming,hit,draw};
 })();
+
+// Read the same magazine, reserve and timer used by firing and reloads.
+// Avoid changing the layout on every frame while the values are stable.
+function combatReadout(){
+ const panel=$('vitals'),id=driving?null:selected();
+ const active=mode==='play'&&!!(survival||raid||!hub||id||hp<100||armor);
+ panel.hidden=!active;
+ if(!active)return;
+ const gun=id&&arms[id],rounds=id?mag[id]:0,reserve=id?stock[id]:0;
+ const loading=!!(id&&reloadId===id&&reload>t);
+ const low=!!(gun&&!loading&&rounds<=Math.max(1,Math.floor(gun.mag*.2)));
+ const remaining=loading?Math.ceil((reload-t)*10):0;
+ const percent=loading?Math.round(100*clamp(1-(reload-t)/Math.max(.01,reloadDuration),0,1)):0;
+ const stamp=[hp,armor,id,rounds,reserve,remaining,percent].join('|');
+ if(panel.dataset.state===stamp)return;
+ panel.dataset.state=stamp;
+ panel.classList.toggle('critical',hp<=30);
+ panel.classList.toggle('low',low);
+ panel.classList.toggle('loading',loading);
+ $('gunReadout').hidden=!gun;
+ $('hpValue').textContent=hp;
+ $('plateValue').textContent=armor;
+ panel.style.setProperty('--health',clamp(hp,0,100)+'%');
+ panel.style.setProperty('--plate',clamp(armor,0,100)+'%');
+ if(!gun)return;
+ $('magValue').textContent=rounds;
+ $('reserveValue').textContent=reserve===Infinity?'∞':reserve;
+ $('gunState').textContent=loading?'Reload '+(remaining/10).toFixed(1)+'s':
+  low?(reserve?'R · Reload':rounds?'Low ammo':'Empty'):gun.name;
+ panel.style.setProperty('--loaded',(loading?percent:100*clamp(rounds/gun.mag,0,1))+'%');
+}
