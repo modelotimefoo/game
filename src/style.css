@@ -198,3 +198,18 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 #optic svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:90vmin;height:90vmin;filter:drop-shadow(0 0 .8px #fffa)}
 #optic:not([hidden]) ~ #cross{display:none}
 #optic:not([hidden]) ~ :is(small,#zone,#goal){position:relative}
+
+/* Draw around the aiming point, including over the telescopic sight. */
+#incoming,#confirmHit{position:absolute;left:50%;top:50%;pointer-events:none;z-index:3}
+#incoming{width:clamp(140px,34vmin,302px);aspect-ratio:1;transform:translate(-50%,-50%)}
+#incoming i{position:absolute;inset:0;filter:drop-shadow(0 2px 2px #100909ad);color:#ff573d}
+#incoming i.shielded{color:#63e6fc}
+#incoming i:before,#incoming i:after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -29deg,transparent,currentColor 20deg,#fffcdf 29deg,currentColor 38deg,transparent 58deg,transparent);mask:radial-gradient(closest-side,transparent 92%,black 94%)}
+#incoming i:after{inset:5%;opacity:.55;mask:radial-gradient(closest-side,transparent 97%,black 98%)}
+#confirmHit{width:36px;height:36px;filter:drop-shadow(0 1px 1px #000);color:#fff}
+#confirmHit svg{width:100%;stroke:currentColor;stroke-width:2.2;fill:none}
+#confirmHit.critical{color:#ffce61}
+#confirmHit.device{color:#6fe5ff}
+#confirmHit.down:not(.critical){color:#ff806a}
+#confirmHit .outer{display:none}
+#confirmHit.down .outer{display:block;stroke-width:1.5}

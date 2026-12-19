@@ -376,10 +376,11 @@ const Blackout=(()=>{
    ['Leave',()=>play(),'back']
   ],Briar.byId[q.id].name);
  }
- function hurt(amount){
+ function hurt(amount,source){
   const s=survival;
   if(t<s.immune)return;
   const shield=Math.min(armor,amount);
+  CombatHUD.incoming(source,shield===amount);
   armor-=shield;Motion.armorBreak(shield);hp=Math.max(0,hp-amount+shield);s.lastDamage=t;flash=.65;tactile('impact');
   if(hp)return;
   if(!s.revive)return end(true);
@@ -570,7 +571,7 @@ const Blackout=(()=>{
     if(t<b.strike)continue;
     b.strike=0;
     if(contact&&t-s.lastDamage>.42){
-     hurt(b.heavy?38:Math.min(30,16+s.wave));
+     hurt(b.heavy?38:Math.min(30,16+s.wave),b);
      if(!survival)return;
     }
    }

@@ -178,7 +178,7 @@ const StreetLife=(()=>{
    if(!n.swing&&d<1.51&&t>=n.next)n.swing=t+.44;
    if(n.swing&&t>=n.swing){
     if(d<1.75&&t-retaliated>1.35){
-     Motion.thump(n);hp=Math.max(1,hp-8);retaliated=t;flash=.45;
+     CombatHUD.incoming(n);Motion.thump(n);hp=Math.max(1,hp-8);retaliated=t;flash=.45;
      notice('Pushed back · '+hp+' health · Step away to disengage');
      for(let j=0;j<4;j++){
       const X=x+n.fx*.1,Z=z+n.fz*.1;

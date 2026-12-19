@@ -286,3 +286,54 @@ const ShotFX=(()=>{
  }
  return {draw,fire,flash};
 })();
+
+// Keep feedback on the simulation clock. Only the direction at impact is
+// retained, so the indicator cannot track an attacker behind cover.
+const CombatHUD=(()=>{
+ const hits=[];
+ let scene,confirmation;
+ function sync(){
+  if(scene!==sol){scene=sol;hits.length=0;confirmation=null;}
+ }
+ function incoming(source,shielded=false){
+  sync();
+  if(!source)return;
+  const dx=source.x-x,dz=source.z-z;
+  if(Math.hypot(dx,dz)<.001)return;
+  const bearing=Math.atan2(dx,-dz);
+  const i=hits.findIndex(q=>Math.cos(q.bearing-bearing)>.91);
+  if(i>=0)hits.splice(i,1);
+  hits.push({bearing,shielded,at:t});
+  if(hits.length>3)hits.shift();
+ }
+ function hit(target,critical,device=false){
+  sync();
+  confirmation={target,critical,device,at:t};
+ }
+ function draw(heading){
+  sync();
+  const show=mode==='play';
+  const arcs=$('incoming').children;
+  while(hits.length&&t-hits[0].at>.92)hits.shift();
+  for(let i=0;i<arcs.length;i++){
+   const el=arcs[i],q=hits[i];
+   if(!show||!q){if(!el.hidden)el.hidden=true;continue;}
+   const age=t-q.at;
+   el.hidden=false;
+   el.classList.toggle('shielded',q.shielded);
+   el.style.opacity=clamp((.92-age)*2,0,1);
+   el.style.transform='rotate('+(q.bearing-heading)+'rad)';
+  }
+  const marker=$('confirmHit'),q=confirmation;
+  if(!q||!show||t-q.at>.29){marker.hidden=true;return;}
+  const down=!q.device&&(q.target.dead||q.target.h<=0||Falls.dead(q.target));
+  const age=t-q.at;
+  marker.hidden=false;
+  marker.classList.toggle('critical',q.critical);
+  marker.classList.toggle('down',down);
+  marker.classList.toggle('device',q.device);
+  marker.style.opacity=clamp((.29-age)*7,0,1);
+  marker.style.transform='translate(-50%,-50%) scale('+(1+.35*Math.max(0,1-age*10))+')';
+ }
+ return {incoming,hit,draw};
+})();
