@@ -14,7 +14,7 @@ const Blackout=(()=>{
  }
  function legend(){return '<div class="survive-key">'+Object.entries({crate:'Mystery box',wall:'Wall buy',drop:'Pickup',build:'Build',car:'Car',supply:'Supply',boost:'Power-up'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
  function pauseMenu(err){
-  panel('BLACKOUT / PAUSED','Round '+survival.wave,legend()+'<p>E to interact · G to drive · R to reload · H to shove · M to expand map</p><p>'+survival.total+' cleared · '+survival.points+' points</p>',[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]]);
+  panel('BLACKOUT / PAUSED','Round '+survival.wave,legend()+'<p>E to interact · G to drive · R to reload · H to shove · M to expand map</p><p>Hold N between rounds to shorten the break. The last three infected pulse on the map.</p><p>'+survival.total+' cleared · '+survival.points+' points</p>',[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]]);
  }
  function start(){
   if(survival)return;
@@ -73,6 +73,7 @@ const Blackout=(()=>{
   const s=survival;if(!s?.city)return;
   const previous=best();
   try{localStorage.setItem('briar-blackout-best',Math.max(previous,s.wave));}catch{}
+  $('roundCue').hidden=true;
   survival=null;s.restore();profile=s.career;driving=false;driveSpeed=0;session=false;
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
@@ -155,14 +156,17 @@ const Blackout=(()=>{
   }
  }
  function spawn(s){
-  const options=[];
+  // Narrow streets can put the normal spawn ring beyond 32 m of walking.
+  // Extend the search along reachable routes after a failed attempt.
+  const options=[],wide=s.spawnRetry;
   for(let i=0;i<s.count;i++){
-   const k=queue[i];if(steps[k]>64)break;
+   const k=queue[i];if(steps[k]>(wide?124:64))break;
    const [a,b]=point(k),d=Math.hypot(a-x,b-z);
-   if(d<13||d>22||s.live.some(q=>Math.hypot(a-q.x,b-q.z)<1.3))continue;
+   if(d<(wide?10:13)||d>(wide?30:22)||s.live.some(q=>Math.hypot(a-q.x,b-q.z)<1.3))continue;
    options.push([a,b]);
   }
-  if(!options.length){s.spawnAt=t+.4;return;}
+  s.spawnRetry=!options.length;
+  if(s.spawnRetry){s.spawnAt=t+.4;return;}
   const [a,b]=pick(options),prior=s.returns.shift();
   const fast=prior?prior.fast:s.wave>=3&&s.spawnLeft%3===0;
   const heavy=prior?prior.heavy:s.wave%5===0&&s.spawnLeft===1;
@@ -531,7 +535,20 @@ const Blackout=(()=>{
    s.beatAt=t+.58+hp*.014;
    tone(93,39,.22,.102);tone(79,41,.18,.071,'sine',.16);
   }
+  if(Number.isFinite(s.next)){
+   const left=s.next-t;
+   if(left>3&&keys.has('KeyN')){
+    s.readyHold=(s.readyHold||0)+dt;
+    if(s.readyHold>=.75){s.next=t+3;s.readyHold=0;keys.delete('KeyN');}
+   }else s.readyHold=0;
+   const beat=Math.ceil(s.next-t);
+   if(beat>0&&beat<=3&&s.beat!==beat){
+    s.beat=beat;
+    tone(beat===1?590:440,beat===1?555:405,.115,.05,'sine');
+   }
+  }
   if(t>=s.next){
+   s.beat=0;s.readyHold=0;keys.delete('KeyN');
    s.wave++;s.spawnLeft=5+s.wave*2;s.spawnAt=t;s.next=Infinity;
    notice('Round '+s.wave+(s.wave%5===0?' · Heavy wave':''));Motion.sting(false,s.wave%5===0);
   }
@@ -601,10 +618,42 @@ const Blackout=(()=>{
   aimSpread=Math.max(0,aimSpread-dt*.061);recoil=Math.max(0,recoil-dt*5);
   flash=Math.max(0,flash-dt*2);$('hurt').style.opacity=flash;if(t>noteUntil)$('feed').textContent='';hud();
  }
+ function remaining(s){
+  let n=s.spawnLeft;
+  for(const b of s.live)if(!b.dead)n++;
+  return n;
+ }
+ function roundCue(s,count){
+  const panel=$('roundCue'),icon=$('roundIcon'),label=$('roundText');
+  const waiting=Number.isFinite(s.next);
+  panel.hidden=!waiting&&(count>3||!count||!s.live.some(b=>!b.dead));
+  if(panel.hidden)return;
+  panel.classList.toggle('hunt',!waiting);
+  if(waiting){
+   const seconds=Math.max(0,Math.ceil(s.next-t));
+   const heavy=(s.wave+1)%5===0;
+   panel.classList.toggle('urgent',seconds<=3||heavy);
+   icon.textContent=seconds+'s';
+   icon.style.transform='';
+   label.textContent=(heavy?'Heavy round':('Round '+(s.wave+1)))+(seconds>3?' · Hold N to start':' · Get ready');
+   const fill=s.readyHold?s.readyHold/.75:seconds<=3?(s.next-t)/3:0;
+   panel.style.setProperty('--progress',clamp(fill*100,0,100)+'%');
+  }else{
+   let target=null,d=Infinity;
+   for(const b of s.live)if(!b.dead&&dist(b)<d){target=b;d=dist(b);}
+   const heading=driving?yaw+Handling.slip*.42+(keys.has('KeyB')?Math.PI:0):yaw+(avatarMode===2?Math.PI:0);
+   const angle=Math.atan2(target.x-x,z-target.z)-heading;
+   panel.classList.toggle('urgent',d<5);
+   icon.textContent='↑';icon.style.transform='rotate('+angle+'rad)';
+   label.textContent=(target.heavy?'Heavy':count===1?'Last infected':'Nearest infected')+' · '+Math.ceil(d)+' m';
+  }
+ }
  function hud(){
   const s=survival,id=selected();ensureAmmo(id);
-  $('zone').textContent='BLACKOUT   /   ROUND '+Math.max(1,s.wave)+'   ·   '+s.points+' PTS';
-  $('goal').textContent=(Number.isFinite(s.next)?'Round '+(s.wave+1)+' in '+Math.ceil(s.next-t)+'s':(s.spawnLeft+s.live.filter(b=>!b.dead).length)+' remaining')+' · '+s.total+' cleared · '+s.kits+(s.kits===1?' build':' builds');
+  $('zone').textContent='BLACKOUT   /   '+(s.wave?'ROUND '+s.wave+'   ·   ':'')+s.points+' PTS';
+  const count=remaining(s);
+  roundCue(s,count);
+  $('goal').textContent=(Number.isFinite(s.next)?(s.wave?'Round clear':'Prepare'):(count+' remaining'))+' · '+s.total+' cleared · '+s.kits+(s.kits===1?' build':' builds');
   $('stat').textContent='';
   $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
  }
@@ -639,8 +688,28 @@ const Blackout=(()=>{
    const k=q.kind||'car';MapMarks.draw(g,k,X(q.x),Z(q.z),wide?11:scale*6,colors[k]);
   }
   for(const q of s.powers)MapMarks.draw(g,'boost',X(q.x),Z(q.z),wide?13:23,boosts[q.key].color);
-  for(const q of s.live){g.fillStyle='#ff5656';g.beginPath();g.arc(X(q.x),Z(q.z),wide?3:4.6,0,7);g.fill();}
   MapMarks.draw(g,'crate',X(s.box.x),Z(s.box.z),wide?17:30,colors.crate);
+  const last=remaining(s)<=3;
+  for(const q of s.live){
+   if(q.dead)continue;
+   const u=X(q.x),v=Z(q.z),edge=!wide&&(v<16||v>c.height-16);
+   if(edge&&!last)continue;
+   const size=wide?4:8,py=edge?clamp(v,18,c.height-18):v;
+   g.save();g.translate(u,py);g.fillStyle=q.heavy?'#ffb348':'#ff5656';
+   g.strokeStyle='#250d14';g.lineWidth=wide?1.5:3;
+   g.beginPath();
+   if(edge){
+    const sign=v<16?-1:1;
+    g.moveTo(0,sign*11);g.lineTo(-10,-sign*6);g.lineTo(10,-sign*6);g.closePath();
+   }else g.arc(0,0,last?size:wide?3:4.6,0,7);
+   g.fill();g.stroke();
+   if(last){
+    const pulse=t*1.25%1;
+    g.strokeStyle='#ffb098';g.globalAlpha=1-pulse;
+    g.beginPath();g.arc(0,0,size*(1.35+1.7*pulse),0,7);g.stroke();
+   }
+   g.restore();
+  }
   const size=wide?2.6:scale;
   g.save();g.translate(X(x),Z(z));g.rotate(yaw);g.fillStyle='white';g.strokeStyle='#051118';g.lineWidth=2;
   g.beginPath();g.moveTo(0,-5*size);g.lineTo(3*size,3*size);g.lineTo(0,size);g.lineTo(-3*size,3*size);g.closePath();g.fill();g.stroke();g.restore();
