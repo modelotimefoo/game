@@ -7,10 +7,31 @@ const Scores=(()=>{
   ['The Bookie','cafe','books','print',690,'Take the betting slips','Steal the payoff list','Collect the protection money'],
   ['Night Bloom','studio','barber','cafe',830,'Collect the banned orchids','Trade for the stolen trophy','Sell the trophy'],
   ['Velvet Rope','tower','pharmacy','studio',980,'Take the counterfeit passes','Steal the VIP cases','Sell the contraband'],
-  ['The House Cut','print','books','tower',1150,'Pick up the stolen crown','Lift the certificate','Rig the private auction']
+  ['The House Cut','print','books','tower',1150,'Pick up the stolen crown','Lift the certificate','Rig the private auction'],
+  ['Red Harvest','field','barn','field',365,'Take the forged manifest','Steal the orchid shipment','Load the getaway plane'],
+  ['Cold Freight','farm','hangar','farm',410,'Collect the stolen keys','Lift the sealed flight case','Fence the missing cargo'],
+  ['Afterimage','farm','gallery','field',590,'Pick up the replica','Switch the paintings','Sell the original at Northwind']
  ];
- const owned=p=>cityState().lots[p[1]]&&cityState().lots[p[3]];
- const target=q=>Briar.door(Briar.byId[plans[q.i][1+q.phase]]);
+ const cargo={
+  barn:{id:'barn',name:'Orchard Vale barn',x:-32.75,z:-114,road:-100},
+  hangar:{id:'hangar',name:'Northwind hangar',x:38.25,z:-186,road:-170}
+ };
+ const north=p=>!!County.sites[p[1]];
+ const owned=p=>north(p)||cityState().lots[p[1]]&&cityState().lots[p[3]];
+ function target(q){
+  const id=plans[q.i][1+q.phase],point=cargo[id]||County.sites[id];
+  return point?{...point}:Briar.door(Briar.byId[id]);
+ }
+ function activeCargo(){
+  const q=profile.business?.businessMissions?.active;
+  return q?.crew&&q.phase===1&&!survival&&!raid&&hub?cargo[plans[q.i][2]]:null;
+ }
+ function countyAction(id){
+  const q=biz().businessMissions?.active;
+  if(q?.crew)return action(id);
+  if(q)return false;
+  return ['County jobs',()=>board(true)];
+ }
  const task=q=>plans[q.i][5+q.phase];
  const seconds=q=>q.deadline&&!q.busted?Math.max(0,Math.ceil((q.deadline-now())/1000)):0;
  const bonus=q=>Math.round(q.pay*.5);
@@ -18,14 +39,17 @@ const Scores=(()=>{
  function brief(q){
   return '<section class="route-card"><small>'+q.name+' · '+(q.phase+1)+'/3</small><h3>'+task(q)+'</h3>'+target(q).name+' · '+dollars(q.pay)+status(q)+'</section>';
  }
- function board(){
+ function board(county=false){
   const state=businessMissionState();
   if(state.active)return districtDirectory();
-  const actions=plans.map((p,i)=>owned(p)&&[p[0]+' · '+dollars(p[4])+(state.scores?.[i]?' / Replay':''),()=>{
+  const actions=plans.map((p,i)=>north(p)===county&&owned(p)&&[p[0]+(county?' · '+County.sites[p[1]].name+' / ':' · ')+dollars(p[4])+(state.scores?.[i]?' / Replay':''),()=>{
    if(state.active||!owned(p)||!hub||raid||survival)return;
    const q=state.active={id:'crew',crew:true,route:true,name:p[0],pay:p[4],phase:0,i};
    districtPin=null;save();play();notice(task(q)+' · '+target(q).name);
   }]).filter(Boolean);
+  if(county)return localPanel('North County jobs','Three stops · No property required<br>Choose a 60-second police chase at the pickup for 50% extra.',
+   [...actions,['Map',districtDirectory,'back'],leaveLocal],'CREW SCORES');
+  actions.push(['North County jobs',()=>board(true)]);
   const next=plans.find(p=>!owned(p));
   const need=next&&[...new Set([next[1],next[3]])].filter(id=>!cityState().lots[id]).map(id=>Briar.byId[id].name).join(' and ');
   localPanel('Crew scores','Three stops · Optional timed bonus'+(need?'<br>Own '+need+' to unlock '+next[0]:''),[...actions,['Map',districtDirectory,'back']]);
@@ -33,31 +57,34 @@ const Scores=(()=>{
  function action(id){
   const state=businessMissionState(),q=state.active;
   if(!q?.crew||target(q).id!==id)return false;
-  const phase=q.phase,d=target(q);
+  const phase=q.phase,d=target(q),rural=County.sites[id]||cargo[id];
   function valid(){
-   return hub&&!raid&&!survival&&!driving&&!ofloor&&state.active===q&&q.phase===phase&&
-    (phase===1?districtInterior===id:!districtInterior&&cityState().lots[id]&&Math.hypot(x-d.x,z-d.z)<3);
+   if(!hub||raid||survival||driving||ofloor||state.active!==q||q.phase!==phase)return false;
+   if(rural)return !districtInterior&&Math.hypot(x-d.x,z-d.z)<(cargo[id]?2.1:2.8)&&walkLine(x,z,d.x,d.z);
+   return phase===1?districtInterior===id:!districtInterior&&cityState().lots[id]&&Math.hypot(x-d.x,z-d.z)<3;
   }
   function advance(hot){
    if(!valid())return;
    if(phase===2){
     const total=q.pay+(seconds(q)?bonus(q):0);
     state.active=null;state.scores??={};state.scores[q.i]=(state.scores[q.i]||0)+1;
+    if(rural){animateAction('handoff',.64);tactile('cash');}
     cash(total,'Crew score · '+q.name);save();play();notice(q.name+' · '+dollars(total));return;
    }
    q.phase++;
    if(hot){q.deadline=now()+60000;Patrol.report(2);heat(8);}
    else if(phase===1)heat(3);
-   save();if(phase===1)leaveDistrictInterior();else play();
+   if(rural){animateAction('pickup',.62);tactile('pack');}
+   save();if(phase===1&&!rural)leaveDistrictInterior();else play();
    notice(task(q)+' · '+target(q).name+status(q));
   }
   return [task(q)+status(q),()=>{
    if(!valid())return;
    if(phase!==1)return advance(false);
-   localPanel(q.name,'Finish at '+Briar.byId[plans[q.i][3]].name+'. A citation or timeout costs the bonus.',[
+   localPanel(q.name,'Finish at '+target({...q,phase:2}).name+'. A citation or timeout costs the bonus.',[
     ['Standard · '+dollars(q.pay),()=>advance(false)],
     ['High stakes · +'+dollars(bonus(q))+' / 60s / Patrol',()=>advance(true),'danger'],
-    ['Back',neighborhoodCounter,'back']
+    ['Back',rural?()=>play():neighborhoodCounter,'back']
    ]);
   }];
  }
@@ -69,5 +96,5 @@ const Scores=(()=>{
   const q=biz().businessMissions?.active;
   if(q?.crew&&q.deadline)q.busted=true;
  }
- return {target,brief,board,action,status,resume,forfeit};
+ return {activeCargo,countyAction,target,brief,board,action,status,resume,forfeit};
 })();

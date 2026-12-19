@@ -59,9 +59,10 @@ const County=(()=>{
  }
  function farm(){
   const b=state(),due=b.plants.filter(ready);
-  if(!b.beds)return localPanel(sites.farm.name,'Grow three outlawed flowers for the black market. Sell to the farm broker for +4 heat or deliver to Milepost for 40% extra and +8 heat.',[['Buy farm · $450',buyBed],leaveLocal],'North County');
+  if(!b.beds)return localPanel(sites.farm.name,'Grow three outlawed flowers for the black market. Sell to the farm broker for +4 heat or deliver to Milepost for 40% extra and +8 heat.',[Scores.countyAction('farm'),['Buy farm · $450',buyBed],leaveLocal],'North County');
   const list=b.plants.map(p=>'<div class="city-row">'+crops[p.type].name+(p.watered?' · Watered':'')+' · <span data-grow="'+p.until+'">'+(ready(p)?'Ready':Math.ceil((p.until-now())/1000)+'s left')+'</span></div>').join('');
   localPanel(sites.farm.name,statStrip([['Beds',b.plants.length+'/'+b.beds],['Ready',due.length],['Packed',dollars(b.produce)]])+list,[
+   Scores.countyAction('farm'),
    due.length&&['Harvest ready beds',harvest],
    b.plants.length<b.beds&&['Plant a bed',seed],
    b.plants.some(p=>!p.watered&&!ready(p))&&['Water crops · 25% less time',irrigate],
@@ -83,6 +84,7 @@ const County=(()=>{
  function hangar(){
   const b=state();
   localPanel(sites.field.name,dollars(profile.bank)+' available · Smuggle stolen art to Orchard Vale. Press E over the farm and G to return. Kestrel pays $165, Skylark pays $215. Heat +6 on delivery.',[
+   Scores.countyAction('field'),
    ...Object.entries(fleet).map(([id,v])=>[b.owned[id]?'Fly '+v.name:v.name+' · '+dollars(v.price),()=>{
     if(b.owned[id])return launch(id);
     localPanel(v.name, (id==='heli'?'Hover over the drop zone.':'Cruise faster across the valley.')+'<br>'+dollars(profile.bank)+' available · '+dollars(v.price)+' purchase price',[
@@ -170,9 +172,20 @@ const County=(()=>{
  }
  function aim(){
   if(z>-48||driving)return;
+  const load=Scores.activeCargo();
+  if(load&&Math.hypot(x-load.x,z-load.z)<2.1&&walkLine(x,z,load.x,load.z)){
+   const offer=Scores.action(load.id);
+   if(offer)return {kind:'county',id:load.id,label:offer[0]};
+  }
   for(const d of Object.values(sites))if(Math.hypot(x-d.x,z-d.z)<2.8)return {kind:'county',id:d.id,label:d.name};
  }
- function open(id){if(districtPin===id)districtPin=null;return id==='farm'?farm():hangar();}
+ function open(id){
+  if(!sites[id]){
+   const offer=Scores.action(id);
+   if(offer)offer[1]();
+   return;
+  }
+  if(districtPin===id)districtPin=null;return id==='farm'?farm():hangar();}
  return {sites,update,aim,open,delivery,drop,flight,view,instruction,fleet,crops,get air(){return air;},land(){air.returning=true;},reset(){air=null;}};
 })();
 

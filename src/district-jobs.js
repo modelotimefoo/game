@@ -171,7 +171,7 @@ function districtDirectory(group=""){
  const pins=choices.map(p=>'<button data-pin="'+p.id+'">'+(p.id==='home'?'Headquarters':p.name)+detail(lookup[p.id])+'</button>').join('');
  const categories=groups[group]?'<button data-group="">Back</button>':Object.keys(groups).map(k=>'<button data-group="'+k+'">'+k+'</button>').join('');
  const actions=[['Return to game',()=>play()]];
- if(!job)actions.push(["Crew scores",Scores.board]);
+ if(!job)actions.push(['Crew scores',()=>Scores.board()]);
  if(job?.vanRoute)actions.push(['Resume at van depot',()=>dispatchVan(job)]);
  if(job?.crew||leadFor(job)||job?.vanRoute)actions.push(['Cancel district job',()=>panel('DISTRICT / ROUTE','Cancel '+job.name+'?',
   job.crew?'<p>Lose this run and its bonus. Restart from Crew scores.</p>':'<p>No payment will be issued. Completed stages are safe and you can restart this job at the business.</p>',
@@ -181,7 +181,7 @@ function districtDirectory(group=""){
   }]])]);
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
- const county=group==='North County'||(!group&&(z<-48||County.sites[districtPin])&&!job?.crew&&!leadFor(job)&&!job?.vanRoute);
+ const county=group==='North County'||(job?.crew&&Scores.target(job).z< -48)||(!group&&(z<-48||County.sites[districtPin])&&!job?.crew&&!leadFor(job)&&!job?.vanRoute);
  panel('BRIAR / NAVIGATION',county?'North County':'District map',`<div class="district-guide">${county?countyMap():cityMap()}<div>
  ${job?.crew?Scores.brief(job):job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Choose a building or category')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
  </div></div>`,actions);

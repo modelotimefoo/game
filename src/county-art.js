@@ -48,6 +48,19 @@ function countyAircraft(id,X,Y,Z,angle,active=false){
  }
 }
 function countyMotion(){
+ const load=Scores.activeCargo();
+ if(load&&Math.hypot(x-load.x,z-load.z)<38){
+  // The middle storage box in each shed already blocks the player.
+  const a=load.x+1.75,b=load.z,top=1.16,trim=load.id==='barn'?'#c5853f':'#8095a3';
+  box(a,top+.36,b,1.05,.66,.71,trim,46);
+  box(a,top+.7,b,1.1,.08,.76,'#353b41',4);
+  for(const side of [-1,1]){
+   box(a+side*.37,top+.4,b,.074,.75,.78,'#222b31',4);
+   box(a+side*.37,top+.56,b+.4,.11,.11,.024,'#ffcf78',6);
+  }
+  const y=top+1.31+Math.sin(t*3)*.08;
+  for(let i=-3;i<=3;i++)box(a+i*.064,y+.053*Math.abs(i),b,.079,.071,.07,'#78ffe5',6);
+ }
  if(County.air)countyAircraft(County.air.id,x,County.air.h,z,yaw,true);
  if(County.air){
   const parcel=County.air.parcel;
