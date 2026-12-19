@@ -38,6 +38,7 @@ const assert=require('node:assert/strict');
       use();
       if(phase!==1){const button=$('buttons').firstChild;button.click();button.click();}
      }
+     if(phase===0)check(Rides.parked.some(car=>car.crew&&Math.hypot(car.x-d.x,car.z-d.road)<12),'getaway car '+name);
      if(phase===1){
       click(hot?'High stakes':'Standard');check(!Scores.activeCargo(),'package not removed');
       if(hot)check(Patrol.label()&&q.deadline>now(),'pursuit');

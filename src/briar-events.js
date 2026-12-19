@@ -2,7 +2,7 @@
 const Patrol=(()=>{
  let footAt=0,radioAt=0;
  let units=[],level=0,delay=0,contact=0,search=0,lead=null,serial=0,seen=false;
- function clear(){footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
+ function clear(){resetCar();footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
  function report(severity){
   if(!hub||raid||survival)return;
   if(!level)delay=1.75-.3*severity;
@@ -10,6 +10,87 @@ const Patrol=(()=>{
   lead={x,z};search=11+level*3;seen=false;
  }
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ // A cruiser follows the last stretch of road the patrol actually saw.
+ // Resample at short intervals so turns follow the driven line through a junction.
+ let car=null,trail=[],dispatched=false;
+ function resetCar(){car=null;trail=[];dispatched=false;}
+ function carHit(a,b,r){
+  return !!car&&Math.hypot(a-car.x,b-car.z)<3+r*1.42&&carBody(car.x,car.z,car.yaw,vehicles.sedan)(a,b,r,r);
+ }
+ function safe(p){
+  if(!vehicleClear(p.x,p.z,p.yaw,vehicles.sedan)||trafficAt(p.x,p.z,2.54,true))return false;
+  const collision=carBody(p.x,p.z,p.yaw,vehicles.sedan);
+  return !units.some(o=>collision(o.x,o.z,.28,.28))&&!streetNPCs.some(o=>!o.dead&&collision(o.x,o.z,.28,.28));
+ }
+ function tail(dt){
+  if(level<2||County.air)return false;
+  const gap=car?distance(car,{x,z}):Infinity;
+  const sight=driving&&car&&gap<28&&walkLine(car.x,car.z,x,z);
+  if(sight)car.lastSeen=t;
+  if(driving&&driveSpeed>1.5&&(!car||sight||seen)){
+   const last=trail.at(-1)||car;
+   if(last&&distance(last,{x,z})>3)trail=[];
+   if(!last||distance(last,{x,z})>.29)trail.push({x,z,yaw});
+   if(trail.length>125)trail.shift();
+  }
+  if(!car){
+   if(!driving)trail=[];
+   if(dispatched||!driving||driveSpeed<3||trail.length<20)return false;
+   const p=trail[0],d=distance(p,{x,z});
+   if(d<13)return false;
+   if(d>20||!safe(p)||!walkLine(p.x,p.z,x,z)){trail.splice(0,2);return false;}
+   car={...trail.shift(),speed:5,lastSeen:t};
+   dispatched=true;Motion.dispatch(car);notice('Patrol car behind · Hold B to look back');
+   return true;
+  }
+  if(!driving||driveSpeed<-.1)trail=[];
+  if(!driving&&!car.deployed&&gap<22&&walkLine(car.x,car.z,x,z)&&units.every(o=>distance(o,{x,z})>14)){
+   for(const side of [1,-1]){
+    const a=car.x+side*1.7*Math.cos(car.yaw),b=car.z+side*1.7*Math.sin(car.yaw);
+    if(blocked(a,b,.28)||trafficAt(a,b,.28)||Math.hypot(x-a,z-b)<2)continue;
+    units.push({x:a,z:b,id:serial++,angle:car.yaw,speed:0,stride:0,plan:0,stun:0,check:0});
+    car.deployed=true;break;
+   }
+  }
+  const stop=driving?6.15:4.2;
+  const limit=level===3?11.1:9.6;
+  const pace=trail.length?Math.min(limit,Math.max(0,(gap-stop)*2.9)):0;
+  car.braking=pace<car.speed-.2||pace<.5;
+  car.speed=clamp(pace,Math.max(0,car.speed-dt*14),car.speed+dt*5.4);
+  let budget=car.speed*dt;
+  while(budget>.0001&&trail.length){
+   const q=trail[0],d=distance(q,car);
+   if(d<.001){trail.shift();continue;}
+   const step=Math.min(d,budget,.18),f=step/d;
+   const next={x:car.x+(q.x-car.x)*f,z:car.z+(q.z-car.z)*f,
+    yaw:car.yaw+f*Math.atan2(Math.sin(q.yaw-car.yaw),Math.cos(q.yaw-car.yaw))};
+   if(distance(next,{x,z})<stop||!safe(next)){car.speed=0;car.braking=true;break;}
+   Object.assign(car,next);budget-=step;
+   if(step===d)trail.shift();
+  }
+  if(t-car.lastSeen>3&&gap>38){car=null;trail=[];}
+  return !!sight;
+ }
+ function cruiserMesh(){
+  if(!car||distance(car,{x,z})>60)return;
+  movingVehicle('sedan',car.x,car.z,car.yaw,car.braking);
+  const start=V.length;
+  const red=Math.sin(t*13)>0;
+  box(0,1.55,0,1.28,.075,.28,'#131e2a',4);
+  for(const side of [-1,1]){
+   const lit=red===(side===1),color=side===1?'#ff383d':'#3987ff';
+   box(side*.39,1.64,0,.49,.113,.24,color,lit?6:4);
+   box(side*.42,.75,-2.36,.22,.073,.055,color,lit?6:4);
+   box(side*.92,.76,0,.048,.38,1.37,'#e1e7ed',4);
+   box(side*.95,.75,0,.023,.13,1.36,'#183756',4);
+   box(side*.96,.75,0,.025,.22,.21,'#edb45a',4);
+  }
+  const c=Math.cos(car.yaw),s=Math.sin(car.yaw);
+  for(let j=start;j<V.length;j+=10)for(const off of [0,3]){
+   const i=j+off,a=V[i],b=V[i+2];
+   V[i]=c*a-s*b+(off?0:car.x);V[i+2]=s*a+c*b+(off?0:car.z);
+  }
+ }
  function spawn(){
   const candidates=[];
   for(let i=0;i<24;i++){
@@ -44,11 +125,13 @@ const Patrol=(()=>{
    return;
   }
   delay-=dt;
-  if(delay<=0&&units.length<level){spawn();delay=1.18;}
-  seen=units.some(n=>t>=n.stun&&Math.hypot(n.x-x,n.z-z)<24&&walkLine(n.x,n.z,x,z));
+  // A moving getaway gets a road response. Foot patrols join when it slows.
+  const pursuit=driving&&level>=2&&Math.abs(driveSpeed)>3;
+  if(delay<=0&&!pursuit&&(!dispatched||seen)&&units.length<level){spawn();delay=1.18;}
+  seen=tail(dt)||units.some(n=>t>=n.stun&&Math.hypot(n.x-x,n.z-z)<24&&walkLine(n.x,n.z,x,z));
   if(seen){lead={x,z};search=9+level*2;}
   else if((search-=dt)<=0){clear();notice('Patrol stood down');return;}
-  let near=false;
+  let near=!!car&&driving&&Math.abs(driveSpeed)<1.5&&distance(car,{x,z})<7.6&&t-car.lastSeen<.12;
   for(const n of units){
    if(t<n.stun)continue;
    const d=Math.hypot(n.x-x,n.z-z),direct=walkLine(n.x,n.z,lead.x,lead.z);
@@ -59,7 +142,11 @@ const Patrol=(()=>{
     n.speed=0;n.angle=n.reaching?Math.atan2(x-n.x,n.z-z):n.angle+dt*1.32;continue;
    }
    n.plan-=dt;
-   if(direct){n.path=[[lead.x,lead.z]];n.plan=0;}
+   if(pursuit&&d>3&&direct){
+    const side=(n.x-x)*Math.cos(yaw)+(n.z-z)*Math.sin(yaw)<0?-1:1;
+    n.path=[[x+side*3.25*Math.cos(yaw),z+side*3.25*Math.sin(yaw)]];
+    n.plan=0;
+   }else if(direct){n.path=[[lead.x,lead.z]];n.plan=0;}
    else if(!n.path||n.plan<=0){n.path=StreetLife.route(n,lead.x,lead.z);n.plan=.84;}
    while(n.path.length>1&&Math.hypot(n.x-n.path[0][0],n.z-n.path[0][1])<.25)n.path.shift();
    const [a,b]=n.path[0],heading=Math.atan2(a-n.x,n.z-b);
@@ -95,6 +182,7 @@ const Patrol=(()=>{
  }
  function mesh(){
   if(!hub||raid||survival||districtInterior||ofloor)return;
+  cruiserMesh();
   for(const n of units){
    const o=castMember(n.id+2,'#203b59','patrol');
    o.index=6+n.id%6;o.hat=['cap','Cap','#182d43'];o.pants[2]='#172938';o.officer=true;o.bodyKey=n;
@@ -105,6 +193,7 @@ const Patrol=(()=>{
   }
  }
  function map(g,X,Z){
+  if(car)MapMarks.draw(g,'car',X(car.x),Z(car.z),13,Math.sin(t*10)>0?'#72bcff':'#ff625e');
   for(const n of units){
    g.fillStyle=Math.sin(t*10)>0?'#79bdff':'#ff7875';g.beginPath();g.arc(X(n.x),Z(n.z),4,0,Math.PI*2);g.fill();
   }
@@ -112,9 +201,9 @@ const Patrol=(()=>{
  function label(){
   if(!level||!hub||raid||survival)return '';
   return 'PATROL  '+('★'.repeat(level))+'  /  '+(contact?'Citation in '+Math.ceil(2-contact)+'s':
-   seen?'Pursuit':!units.length?'Responding':'Searching · '+Math.ceil(search)+'s');
+   seen?(car?'Cruiser · '+Math.round(distance(car,{x,z}))+' m':'Pursuit'):!units.length&&!dispatched?'Responding':'Searching · '+Math.ceil(search)+'s');
  }
- return {report,tick,mesh,map,label,clear,hurt,get units(){return units;}};
+ return {carHit,get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return units;}};
 })();
 const Tour=(()=>{
  let step=-1,origin,oldPin,view;

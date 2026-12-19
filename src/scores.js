@@ -71,12 +71,13 @@ const Scores=(()=>{
     if(rural){animateAction('handoff',.64);tactile('cash');}
     cash(total,'Crew score · '+q.name);save();play();notice(q.name+' · '+dollars(total));return;
    }
+   if(phase===0&&rural)Rides.stage(d);
    q.phase++;
    if(hot){q.deadline=now()+60000;Patrol.report(2);heat(8);}
    else if(phase===1)heat(3);
    if(rural){animateAction('pickup',.62);tactile('pack');}
    save();if(phase===1&&!rural)leaveDistrictInterior();else play();
-   notice(task(q)+' · '+target(q).name+status(q));
+   notice(task(q)+' · '+target(q).name+status(q)+(phase===0&&rural?' · G for the car by the road':''));
   }
   return [task(q)+status(q),()=>{
    if(!valid())return;
@@ -90,6 +91,7 @@ const Scores=(()=>{
  }
  function resume(){
   const q=biz().businessMissions?.active;
+  if(q?.crew&&q.phase>0&&north(plans[q.i]))Rides.stage(County.sites[plans[q.i][1]]);
   if(q?.crew&&seconds(q)&&!Patrol.label())Patrol.report(2);
  }
  function forfeit(){

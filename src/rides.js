@@ -6,6 +6,17 @@ const Rides=(()=>{
   active=null;parked=[];
   for(const q of districtCars)q.taken=false;
  }
+ // Park on the shoulder nearest the counter and leave the centre lane clear.
+ function stage(site){
+  if(!site||survival||active||parked.some(p=>Math.hypot(p.x-site.x,p.z-site.road)<12))return;
+  const id='compact',angle=site.x<0?Math.PI/2:-Math.PI/2;
+  for(const shift of [5,-5,9,-9,0]){
+   const a=site.x+shift,b=site.road-1.98;
+   if(!vehicleClear(a,b,angle,vehicles[id])||trafficAt(a,b,2.2)||Math.hypot(x-a,z-b)<3)continue;
+   parked.push({x:a,z:b,yaw:angle,id,crew:true});
+   return;
+  }
+ }
  function scatter(){
   const pool=['compact','coupe','sedan','luxury','pickup','icecream'];
   for(const Z of [-170,-100,-40,-12,12,40]){
@@ -44,7 +55,7 @@ const Rides=(()=>{
    const exit=[[w/2+.62,0],[-w/2-.62,0],[0,l/2+.6],[0,-l/2-.6]].map(([a,b])=>[x+a*Math.cos(yaw)-b*Math.sin(yaw),z+a*Math.sin(yaw)+b*Math.cos(yaw)])
     .find(([a,b])=>playerClear(a,b)&&(!survival||Blackout.inside(a,b)));
    if(!exit){notice('Move to a clear exit');return true;}
-   parked.push({id:active.id,x,z,yaw});
+   parked.push({id:active.id,x,z,yaw,crew:active.crew});
    active=null;driving=false;driveSpeed=driveWheel=0;[x,z]=exit;land();height=STAND_EYE;
    if(survival?.city)Blackout.refreshCars();notice('Parked · G to get back in');return true;
   }
@@ -59,7 +70,7 @@ const Rides=(()=>{
  }
  function draw(){for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
  function hint(){
-  const q=near();return q?'[G] '+(q.car?'Carjack ':'Drive ')+vehicles[q.id].name:'';
+  const q=near();return q?'[G] '+(q.car?'Carjack ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name:'';
  }
- return {reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active;}};
+ return {stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active;}};
 })();

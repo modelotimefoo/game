@@ -24,7 +24,7 @@ const Radio=(()=>{
   const active=live&&!!Patrol.label()&&!districtInterior;
   if(active&&!siren)siren=layer('sine',540);
   if(siren){
-   const near=Math.min(35,...Patrol.units.map(n=>Math.hypot(n.x-x,n.z-z)));
+   const near=Math.min(35,Patrol.cruiser?Math.hypot(x-Patrol.cruiser.x,z-Patrol.cruiser.z):35,...Patrol.units.map(n=>Math.hypot(n.x-x,n.z-z)));
    siren.o.frequency.setTargetAtTime(620+174*Math.sin(q*4.6),q,.065);
    siren.g.gain.setTargetAtTime(active?.028-near*.00062:0,q,.21);
   }

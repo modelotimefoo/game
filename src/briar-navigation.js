@@ -55,13 +55,13 @@ function trafficStep(dt){
  for(const car of districtCars){
   if(car.taken)continue;
   const p=lanePoint(car.at),near=lanePoint(car.at+3.8);
-  const wait=Rides.hit(near.x,near.z,1.1)||Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?6.2:3.05)||
+  const wait=Patrol.carHit(near.x,near.z,2.5)||Rides.hit(near.x,near.z,1.1)||Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?6.2:3.05)||
    districtCars.some(q=>!q.taken&&q!==car&&(q.at-car.at+lapLength)%lapLength<7.1);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
   const at=(car.at+car.speed*dt)%lapLength,next=lanePoint(at);
   const swept=carBody(next.x,next.z,next.yaw,vehicles[car.id]);
   const conflict=n=>!n.dead&&(Math.hypot(next.x-n.x,next.z-n.z)<2.99||swept(n.x,n.z,.35,.35));
-  if(!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n))&&
+  if(!Patrol.carHit(next.x,next.z,2.8)&&!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n))&&
     Math.hypot(next.x-x,next.z-z)>(driving?5.75:2.98)&&!swept(x,z,.34,.34))car.at=at;
   else car.speed=0;
  }
@@ -73,8 +73,8 @@ function trafficMesh(){
   if(Math.hypot(p.x-x,p.z-z)<62)movingVehicle(car.id,p.x,p.z,p.yaw,car.speed<.4);
  }
 }
-function trafficAt(a,b,r=.24){
- return Rides.hit(a,b,r)||!survival&&districtCars.some(car=>{
+function trafficAt(a,b,r=.24,ignorePatrol=false){
+ return (!ignorePatrol&&Patrol.carHit(a,b,r))||Rides.hit(a,b,r)||!survival&&districtCars.some(car=>{
   if(car.taken)return false;
   const p=lanePoint(car.at);
   return Math.hypot(a-p.x,b-p.z)<r*1.42+2.8&&carBody(p.x,p.z,p.yaw,vehicles[car.id])(a,b,r,r);
@@ -154,7 +154,7 @@ function districtMiniMap(){
  if(county)countyRects(draw);
  mapRects(draw);
  for(const p of [...Briar.sites,...Object.values(County.sites)])MapMarks.draw(ctx,p.id,X(p.x),Z(p.z),county?7:8);
- for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),8,'#87baff');
+ for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),p.crew?12:8,p.crew?'#ffda7d':'#87baff');
  StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);
  if(County.air){
   const q=County.air,goal=q.seen||q.returning?q.home:[-35,-107];
