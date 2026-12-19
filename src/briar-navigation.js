@@ -55,14 +55,19 @@ function trafficStep(dt){
  for(const car of districtCars){
   if(car.taken)continue;
   const p=lanePoint(car.at),near=lanePoint(car.at+3.8);
-  const wait=Patrol.carHit(near.x,near.z,2.5)||Rides.hit(near.x,near.z,1.1)||Math.min(Math.hypot(p.x-x,p.z-z),Math.hypot(near.x-x,near.z-z))<(driving?6.2:3.05)||
+  const obstructed=point=>{
+   const q=vehicles[car.id],{x:a,z:b,yaw:angle}=point;
+   return (driving&&!County.air?carsOverlap(a,b,angle,q,{x,z,yaw},Rides.current()):Math.hypot(a-x,b-z)<3.05)||
+    (Patrol.cruiser&&carsOverlap(a,b,angle,q,Patrol.cruiser,'sedan'))||
+    Rides.parked.some(o=>carsOverlap(a,b,angle,q,o));
+  };
+  const wait=obstructed(near)||
    districtCars.some(q=>!q.taken&&q!==car&&(q.at-car.at+lapLength)%lapLength<7.1);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
   const at=(car.at+car.speed*dt)%lapLength,next=lanePoint(at);
   const swept=carBody(next.x,next.z,next.yaw,vehicles[car.id]);
   const conflict=n=>!n.dead&&(Math.hypot(next.x-n.x,next.z-n.z)<2.99||swept(n.x,n.z,.35,.35));
-  if(!Patrol.carHit(next.x,next.z,2.8)&&!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n))&&
-    Math.hypot(next.x-x,next.z-z)>(driving?5.75:2.98)&&!swept(x,z,.34,.34))car.at=at;
+  if(!obstructed(next)&&!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n)))car.at=at;
   else car.speed=0;
  }
 }
@@ -80,10 +85,21 @@ function trafficAt(a,b,r=.24,ignorePatrol=false){
   return Math.hypot(a-p.x,b-p.z)<r*1.42+2.8&&carBody(p.x,p.z,p.yaw,vehicles[car.id])(a,b,r,r);
  });
 }
+// Express the moving vehicle in the other car's local frame. The four
+// separating axes then work for both parallel parking and angled passes.
+function carsOverlap(a,b,angle,q,other,id=other.id){
+ const dx=a-other.x,dz=b-other.z;
+ if(dx*dx+dz*dz>36)return false;
+ const c=Math.cos(other.yaw),s=Math.sin(other.yaw),[w,,l]=fleetSize[id];
+ return carBody(dx*c+dz*s,dz*c-dx*s,angle-other.yaw,q)(0,0,w/2+.06,l/2+.06);
+}
 function driveClear(a,b,angle,q){
+ if(!vehicleClear(a,b,angle,q)||Rides.parked.some(o=>carsOverlap(a,b,angle,q,o)))return false;
+ if(survival?.city)return Blackout.inside(a,b);
  const hit=carBody(a,b,angle,q);
- if(survival?.city)return Blackout.inside(a,b)&&vehicleClear(a,b,angle,q)&&!Rides.hit(a,b,Math.max(...dimensions(q))/2);
- return !streetNPCs.some(n=>!n.dead&&hit(n.x,n.z,.28,.28))&&vehicleClear(a,b,angle,q)&&!trafficAt(a,b,Math.hypot(dimensions(q)[0],dimensions(q)[2])/2);
+ return !streetNPCs.some(n=>!n.dead&&hit(n.x,n.z,.28,.28))&&
+  !(Patrol.cruiser&&carsOverlap(a,b,angle,q,Patrol.cruiser,'sedan'))&&
+  !districtCars.some(o=>!o.taken&&carsOverlap(a,b,angle,q,lanePoint(o.at),o.id));
 }
 function playerClear(a,b){
  const street=hub&&!ofloor&&!districtInterior&&!cityDefenseArea(a,b);

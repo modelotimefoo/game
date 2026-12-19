@@ -10,14 +10,14 @@ function districtLight(){
  };
 }
 function districtControls(){
- const text=survival?.city?(driving?'W/S Drive · A/D Turn · G Park · Esc Pause':'E Use · 1–5 Equip · R Reload · G Car · Esc Pause'):County.air?'W/S Speed · A/D Turn · E Drop · G Return and land · Esc Pause':driving?'W/S Accelerate & reverse · A/D Steer · Space Brake · Hold B Rear view'+(biz().businessMissions?.active?.vanRoute?' · E Trade':'')+' · G Park · M Map':
+ const text=survival?.city?(driving?'W/S Drive · A/D Turn · Space Slide · H Horn · G Park · Esc Pause':'E Use · 1–5 Equip · R Reload · G Car · Esc Pause'):County.air?'W/S Speed · A/D Turn · E Drop · G Return and land · Esc Pause':driving?'W/S Accelerate & reverse · A/D Steer · Space Brake / slide · H Horn · Hold B Rear view'+(biz().businessMissions?.active?.vanRoute?' · E Trade':'')+' · G Park · M Map':
  districtInterior?'E Counter or exit · M Map · B Camera · Esc Pause':
  hub&&!raid?'WASD Move · Shift Sprint · E Interact · H Shove · G Drive · M Map · B Camera · Esc Pause':
  'WASD Move · Shift Sprint · C Crouch · E Interact · M Map · B Camera · Esc Pause';
  if($('keys').textContent!==text)$('keys').textContent=text;
 }
 function vehicleView(){
- const heading=yaw+(keys.has("KeyB")?Math.PI:0);
+ const heading=yaw+Handling.slip*.42+(keys.has("KeyB")?Math.PI:0);
  const fx=Math.sin(heading),fz=-Math.cos(heading);
  let distance=0;
  for(let n=.25;n<=7.5;n+=.25){
@@ -56,7 +56,7 @@ function streetCar(id,X,Z,yaw,braking,display=false){
  }
 
 }
-function movingVehicle(id=Rides.current(),x0=x,z0=z,angle=yaw,braking=keys.has('Space')||keys.has('KeyS')){
+function movingVehicle(id=Rides.current(),x0=x,z0=z,angle=yaw,braking=Handling.braking()){
  if(fleetData[id])return streetCar(id,x0,z0,angle,braking);
  const q=vehicles[id],start=V.length;
  const van=q.kind==='van',bike=q.kind==='bike',truck=q.kind==='truck';

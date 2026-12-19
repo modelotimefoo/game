@@ -1,7 +1,7 @@
 'use strict';
 // Eight-bar arrangements. Times are scheduled against the audio clock.
 const Radio=(()=>{
- let motor,siren,brake=false,nextCar=0;
+ let motor,siren,nextCar=0;
  function layer(type,hz){
   const o=ac.createOscillator(),g=ac.createGain();
   o.type=type;o.frequency.value=hz;g.gain.value=0;
@@ -18,9 +18,6 @@ const Radio=(()=>{
    const rotor=County.air?.id==='heli';
    g.gain.setTargetAtTime(moving?(rotor?.052+.035*Math.sin(q*44):.024+Math.min(speed,12)*.002)/(i+1):0,q,rotor?.012:.1);
   });
-  const skid=moving&&!County.air&&speed>3&&keys.has('Space');
-  if(skid&&!brake){grit(.35,.07,3600);tone(630,265,.31,.016,'triangle');}
-  brake=skid;
   const active=live&&!!Patrol.label()&&!districtInterior;
   if(active&&!siren)siren=layer('sine',540);
   if(siren){

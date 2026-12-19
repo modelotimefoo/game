@@ -3,7 +3,7 @@ const Rides=(()=>{
  let active=null,parked=[];
  const current=()=>active?.id||vehicleState().active;
  function reset(){
-  active=null;parked=[];
+  Handling.reset();active=null;parked=[];
   for(const q of districtCars)q.taken=false;
  }
  // Park on the shoulder nearest the counter and leave the centre lane clear.
@@ -68,9 +68,136 @@ const Rides=(()=>{
   scoped=trigger=false;land();if(survival?.city)Blackout.refreshCars();tactile('engine');
   notice(vehicles[q.id].name+' · G to park'+(q.car?' · Patrol alerted':''));return true;
  }
- function draw(){for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
+ function draw(){Handling.draw();for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
  function hint(){
   const q=near();return q?'[G] '+(q.car?'Carjack ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name:'';
  }
  return {stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active;}};
+})();
+
+// Road handling uses metres and seconds. Steering turns the chassis before
+// grip brings the direction of travel back in line with the wheels.
+const Handling=(()=>{
+ // Acceleration, service brake, steering response, yaw limit, grip.
+ const tune={
+  bike:[5.8,8,10,2.48,19],compact:[5.1,9,8.6,2.07,14],
+  sedan:[4.8,9.6,7.4,1.94,13],pickup:[4.3,8.4,6.3,1.78,11],
+  coupe:[6.3,11.4,9.5,2.21,16],luxury:[5.4,10.2,7.5,1.99,14],
+  icecream:[3.9,8,5.8,1.66,10]
+ };
+ let slip=0,sliding=false,lastHit=-10,lastSkid=-10,hornAt=-10;
+ const tracks=[],impacts=[];
+ function braking(){
+  return keys.has('Space')||driveSpeed>0&&(keys.has('KeyS')||keys.has('ArrowDown'))||
+   driveSpeed<0&&(keys.has('KeyW')||keys.has('ArrowUp'));
+ }
+ function horn(){
+  if(t-hornAt<.54||!driving||County.air)return;
+  hornAt=t;
+  const id=Rides.current();
+  if(id==='bike'){
+   for(const delay of [0,.12])tone(1780,1750,.36,.055,'sine',delay);
+   return;
+  }
+  const low=vehicles[id].kind==='car'?350:219;
+  for(const n of [1,1.26,2.01])tone(low*n,low*n*.99,.42,.105/n,'triangle');
+  grit(.08,.044,920);
+ }
+ function lamps(){
+  const id=Rides.current();
+  if(id==='bike'||driveSpeed>=-.08||braking())return;
+  const [width,,length]=fleetSize[id],start=V.length;
+  for(const side of [-1,1])box(side*width*.29,.56,length*.5,.17,.076,.04,'#effaff',6);
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(let i=start;i<V.length;i+=10)for(const off of [0,3]){
+   const k=i+off,a=V[k],b=V[k+2];
+   V[k]=a*c-b*s+(off?0:x);V[k+2]=b*c+a*s+(off?0:z);
+  }
+ }
+ function park(){slip=driveWheel=0;sliding=false;}
+ function reset(){park();tracks.length=impacts.length=0;lastHit=lastSkid=hornAt=-10;}
+ function impact(speed,dir,length){
+  if(speed<2.4||t-lastHit<.4)return;
+  lastHit=t;
+  const gain=Math.min(1,speed/10);
+  tone(134,40,.24,.16*gain,'triangle');
+  grit(.25,.23*gain,1280);grit(.09,.15*gain,4600,.2,.034);
+  const side=Math.sign(driveSpeed);
+  impacts.push({x:x+side*Math.sin(dir)*length*.46,z:z-side*Math.cos(dir)*length*.46,start:t,gain});
+ }
+ function step(dt,f,a,id){
+  const q=vehicles[id],bike=id==='bike',brake=keys.has('Space');
+  const max=(bike?7.2:q.kind==='van'?8.1:q.kind==='truck'?8.7:10.2)*q.speed/2.1;
+  const [accel,decel,response,limit,grip]=tune[id];
+  const [width,,length]=fleetSize[id];
+  const count=Math.max(1,Math.ceil(dt*90)),h=dt/count;
+  let skid=false;
+  for(let i=0;i<count;i++){
+   const v=Math.abs(driveSpeed),sign=Math.sign(driveSpeed);
+   const drift=brake&&!bike&&v>3.6&&Math.abs(a)>.2;
+   if(brake)driveSpeed=sign*Math.max(0,v-h*(drift?6.6:15));
+   else if(f&&sign&&f!==sign)driveSpeed=sign*Math.max(0,v-h*decel);
+   else if(f)driveSpeed=clamp(driveSpeed+f*accel*h,-max*.34,max);
+   else driveSpeed=sign*Math.max(0,v-h*(.72+.31*v));
+   driveWheel+=(a-driveWheel)*(1-Math.exp(-h*response));
+   const speed=Math.abs(driveSpeed);
+   const turn=driveWheel*Math.sign(driveSpeed)*Math.min(speed/(length*.67),limit)*(drift?1.48:1)*h;
+   if(turn&&driveClear(x,z,yaw+turn,q)){
+    yaw+=turn;slip=clamp(slip-turn,-.58,.58);
+   }
+   slip*=Math.exp(-h*(drift?2.8:grip));
+   if(speed<.05){slip=0;continue;}
+   const dir=yaw+slip,dx=Math.sin(dir)*driveSpeed*h,dz=-Math.cos(dir)*driveSpeed*h;
+   if(driveClear(x+dx,z+dz,yaw,q)){x+=dx;z+=dz;}
+   else{
+    // A shallow scrape keeps the component parallel to the curb.
+    const alongX=Math.abs(dx)>Math.abs(dz);
+    const normal=Math.abs(alongX?dz:dx)/h;
+    if(normal<speed*.56&&driveClear(x+(alongX?dx:0),z+(alongX?0:dz),yaw,q)){
+     if(alongX)x+=dx;else z+=dz;
+     impact(normal,dir,length);
+     driveSpeed*=Math.exp(-h*(.8+normal*.45));
+    }else{
+     impact(speed,dir,length);
+     driveSpeed=slip=0;break;
+    }
+   }
+   skid||=!bike&&speed>3&&(brake||Math.abs(slip)>.24);
+  }
+  sliding=skid&&Math.abs(slip)>.13&&Math.abs(driveSpeed)>2;
+  if(skid){
+   if(t-lastSkid>.48){grit(.33,.083,2100);tone(690,290,.29,.029,'triangle');lastSkid=t;}
+   const last=tracks.at(-1);
+   if(!last||t-last.time>.12||Math.hypot(x-last.x,z-last.z)>.16){
+    tracks.push({x,z,time:t,angle:yaw,w:width*.37,l:length*.31});
+    if(tracks.length>85)tracks.shift();
+   }
+  }
+ }
+ function draw(){
+  while(tracks.length&&t-tracks[0].time>5)tracks.shift();
+  let prev;
+  for(const m of tracks){
+   const c=Math.cos(m.angle),s=Math.sin(m.angle);
+   const connected=prev&&m.time-prev.time<=.12&&Math.hypot(m.x-prev.x,m.z-prev.z)<1.6;
+   const edges=[];
+   for(const side of [-1,1]){
+    const point=(u,v=0)=>[m.x+c*(side*m.w+u)-s*(m.l+v),-.023,m.z+s*(side*m.w+u)+c*(m.l+v)];
+    const [left,right]=connected?prev.edges[edges.length]:[point(-.077,.1),point(.077,.1)];
+    const pair=[point(-.077),point(.077)];
+    atlasQuad(pair[0],left,right,pair[1],'#303438',40);
+    edges.push(pair);
+   }
+   prev={x:m.x,z:m.z,time:m.time,edges};
+  }
+  while(impacts.length&&t-impacts[0].start>.36)impacts.shift();
+  for(const p of impacts){
+   const u=t-p.start;
+   for(let i=0;i<14;i++){
+    const y=.48+u*(i%5)*.79-6*u*u;
+    if(y>0)box(p.x+Math.cos(i*2.4)*u*4*p.gain,y,p.z+Math.sin(i*2.4)*u*4*p.gain,.024,.04,.024,i%2?'#ffbd62':'#ffebbe',80);
+   }
+  }
+ }
+ return {step,draw,reset,park,lamps,braking,horn,get sliding(){return sliding;},get slip(){return slip;}};
 })();
