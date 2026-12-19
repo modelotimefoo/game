@@ -16,11 +16,16 @@ const CityRender=(()=>{
  attribute float material;
  uniform vec3 eye,r,u,f;
  uniform vec2 scale;
+ uniform float clock;
  varying vec3 w,n,c;
  varying float m,depth;
  void main(){
   w=pos;n=norm;c=col;m=material;
-  vec3 v=pos-eye;
+  if(material==49.){
+   float breeze=sin(clock*1.47+pos.x*.89+pos.z*.35)+.33*sin(clock*3.1+pos.z*1.8);
+   w.xz+=vec2(.048,.027)*breeze*(1.-col.y);
+  }
+  vec3 v=w-eye;
   depth=dot(v,f);
   gl_Position=vec4(dot(v,r)*scale.x,dot(v,u)*scale.y,depth*1.00031-.11,depth);
  }`;
@@ -28,7 +33,7 @@ const CityRender=(()=>{
  precision highp float;
  varying vec3 w,n,c;
  varying float m,depth;
- uniform sampler2D baseA,baseB,normals,lettering,shadeMap;
+ uniform sampler2D baseA,baseB,normals,lettering,shadeMap,leaves;
  uniform vec3 eye,sky;
  uniform float day,warm,clock,loaded,shadeReady,ruined;
  uniform vec3 burn[4];
@@ -75,7 +80,16 @@ const CityRender=(()=>{
   float damp=clamp(1.-day+ruined*.6,0.,1.);
   bool asphalt=id==30.&&up>.9;
   float grain=0.;
-  if(id==50.){ // printed sign, UV in color.xy
+  if(id==49.){
+   vec4 leaf=texture2D(leaves,c.xy);
+   if(leaf.a<.39)discard;
+   float lit=max(0.,dot(N,sun));
+   float bright=mix(.54,1.,vis)*(.53+.47*lit);
+   vec3 green=leaf.rgb*c.z;
+   green=mix(green,green*vec3(1.29,.59,.39),ruined);
+   result=green*(vec3(.23,.34,.49)+day*(vec3(.23,.21,.16)+vec3(.96,.91,.64)*bright));
+   result+=green*vec3(.73,.66,.23)*pow(max(0.,dot(-view,sun)),5.)*day;
+  }else if(id==50.){ // printed sign, UV in color.xy
     vec3 ink=texture2D(lettering,c.xy).rgb;
     result=ink*(.96+.09*day);
   }else if(id==44.||id==6.){
@@ -103,6 +117,7 @@ const CityRender=(()=>{
     float spec=0.;
     if(mat>=0.&&mat<8.&&loaded>.5){
       float size=mat==0.?4.:mat==1.?3.6:mat==2.?1.71:mat==3.?3.3:mat==4.?2.6:mat==6.?5.:3.1;
+      if(mat==6.&&w.y>.2)uv=w.xz+vec2(.37,.24)*w.y;
       uv/=size;
       vec2 tile=vec2(mod(mat,2.),mod(floor(mat*.5),2.));
       vec2 at=coords(uv,tile,vec2(2.));
@@ -130,7 +145,13 @@ const CityRender=(()=>{
        albedo*=1.-.095*rubber-.29*smoothstep(2.97,3.54,curb);
        spec=.074*pow(1.-max(0.,dot(view,N)),3.);
       }
-      if(mat==6.)albedo*=vec3(.98,.95,1.16);
+      if(mat==6.){
+       albedo*=vec3(.98,.95,1.16);
+       if(w.y>.2){
+        float rock=smoothstep(.26,.78,1.-up+w.y*.012+tex.r*.69);
+        albedo=mix(albedo,vec3(.39,.38,.36)*(.6+tex.r*1.7),rock);
+       }
+      }
     }
     if(id==31.&&up>.9&&w.y<.02){
      vec2 joint=abs(fract(w.xz/1.46+.5)-.5);
@@ -239,8 +260,21 @@ const CityRender=(()=>{
   }
   gl_FragColor=vec4(c,1.);
  }`;
- const shadowVS='attribute vec3 pos;'+proj+'void main(){gl_Position=vec4(lightSpace(pos),1.);}';
- const shadowFS='precision highp float;void main(){float d=gl_FragCoord.z*255.;gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);}';
+ const shadowVS=`
+ attribute vec3 pos,col;
+ attribute float material;
+ varying vec3 cutout;
+ ${proj}
+ void main(){cutout=vec3(col.xy,material);gl_Position=vec4(lightSpace(pos),1.);}`;
+ const shadowFS=`
+ precision highp float;
+ varying vec3 cutout;
+ uniform sampler2D leaves;
+ void main(){
+  if(abs(cutout.z-49.)<.1&&texture2D(leaves,cutout.xy).a<.42)discard;
+  float d=gl_FragCoord.z*255.;
+  gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);
+ }`;
  function program(vs,fs){
   const p=gl.createProgram();
   for(const [kind,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -410,6 +444,45 @@ const CityRender=(()=>{
   gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);
   gl.useProgram(prog);bind(vbo);
  }
+ // Build one mipmapped cutout atlas at startup, shared across both modes.
+ function foliage(){
+  const el=document.createElement('canvas');el.width=1024;el.height=512;
+  const ctx=el.getContext('2d');
+  let seed=1782;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function twig(x,y,u,v,w){
+   ctx.lineWidth=w;ctx.strokeStyle='#463d2a';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
+  }
+  function leaf(x,y,r,angle,pine,light){
+   const k=light*(.58+rand()*.53);
+   ctx.fillStyle='rgb('+[pine?43:72,pine?82:106,pine?59:50].map(c=>Math.round(c*k)).join(',')+')';
+   ctx.beginPath();ctx.ellipse(x,y,r,(pine?.22:.48)*r,angle,0,Math.PI*2);ctx.fill();
+  }
+  // Grow dense sprays from the inside out with highlights on the top leaves.
+  for(let i=0;i<73;i++){
+   const a=i*2.4,r=(161+23*Math.sin(a*5))*Math.sqrt(rand()),x=256+r*Math.cos(a),y=258+r*Math.sin(a);
+   twig(256,314,x,y,2);
+   for(let j=0;j<56;j++){
+    const b=rand()*6.28,q=rand()*53;
+    leaf(x+Math.cos(b)*q,y+Math.sin(b)*q,5+rand()*8,b+.4,false,.68+.59*(1-y/512)+j*.002);
+   }
+  }
+  twig(768,498,768,16,7);
+  for(let i=0;i<105;i++){
+   const h=i/105,y=420-h*401,side=i%2?1:-1;
+   const span=side*(.46+rand()*.54)*(204*(1-h)+9);
+   const rise=(.18+rand()*.23)*Math.abs(span);
+   twig(768,y,768+span,y+rise,4-3*h);
+   for(let j=0;j<Math.abs(span)*1.8;j++){
+    const f=rand(),x=768+span*f,v=y+rise*f;
+    leaf(x,v+(rand()-.46)*(.18*Math.abs(span)*(1-f)+9),6+rand()*11,side*(rand()*1.9-.48),true,.71+h*.46+f*.27);
+   }
+  }
+  const tex=texture(7,1024,512);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,el);
+  mip(7,tex);gl.activeTexture(gl.TEXTURE0);
+  return tex;
+ }
  function init(){
   if(gpu)return;
   const grad=gl.getExtension('EXT_shader_texture_lod')&&gl.getExtension('OES_standard_derivatives');
@@ -417,6 +490,8 @@ const CityRender=(()=>{
   gpu={fire:program(fireVS,fireFS),contact:program(contactVS,contactFS),stream:gl.createBuffer(),main:program(vertex,ext+fragment),sky:program(skyVS,skyFS),depth:program(shadowVS,shadowFS),
    tri:buffer(new Float32Array([-1,-1,3,-1,-1,3])),maps:{}};
   const g=gpu;
+  g.maps[7]=foliage();
+  gl.useProgram(g.depth.p);gl.uniform1i(g.depth.loc('leaves'),7);
   g.maps[5]=texture(5,2048,2048);
   g.maps[6]=texture(6,2048,2048,true);
   g.fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,g.fbo);
@@ -428,7 +503,7 @@ const CityRender=(()=>{
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   materials().catch(e=>{state.errors.push(e.message);console.error(e);});
   gl.useProgram(g.main.p);
-  ['baseA','baseB','normals','lettering','shadeMap'].forEach((name,i)=>gl.uniform1i(g.main.loc(name),i+2));
+  ['baseA','baseB','normals','lettering','shadeMap','leaves'].forEach((name,i)=>gl.uniform1i(g.main.loc(name),i+2));
   gl.useProgram(prog);gl.activeTexture(gl.TEXTURE0);
  }
  function label(text,fg,bg){
@@ -449,6 +524,7 @@ const CityRender=(()=>{
   if(state.shadows){
    gl.bindFramebuffer(gl.FRAMEBUFFER,gpu.fbo);gl.viewport(0,0,2048,2048);
    gl.clearColor(1,1,1,1);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
+   gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,gpu.maps[7]);
    gl.useProgram(gpu.depth.p);gl.disable(gl.CULL_FACE);useMesh(scene.mesh);
    gl.drawArrays(gl.TRIANGLES,0,state.vertices);
    gl.enable(gl.CULL_FACE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(...glv);
@@ -489,6 +565,7 @@ const CityRender=(()=>{
    gl.uniform2f(sh.loc('scale'),sx,sy);gl.uniform1f(sh.loc('day'),day);gl.uniform1f(sh.loc('warm'),1-Math.abs(2*day-1));gl.uniform1f(sh.loc('clock'),t);
   }
   const sh=gpu.main;uniforms(sh);
+  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,gpu.maps[7]);
   if(day<.98||survival?.city){
    const distance=p=>(p[0]-eye[0]-f[0]*6)**2+(p[1]-eye[2]-f[2]*6)**2;
    streetLights??=Briar.blocks.flatMap(b=>[[b.l+.45,b.f+.45],[b.r-.45,b.k-.45]]);

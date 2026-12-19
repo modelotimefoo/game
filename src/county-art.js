@@ -105,10 +105,45 @@ function buildCounty(batch,flat){
   for(const h of [.47,.98])box(x+w/2,h,z,w,.12,.12,'#b69b74',34);
   boundary(x+w/2,z,w,.15);
  }
+ // Overlapping skirts lie beyond the county fence, outside playable land.
+ function ridge(dx,dz,start,span){
+  const origin=dx?61:225,seed=dx*17+dz*43;
+  const rows=[[0,-1],[6,3],[14,8],[22,15],[33,22],[50,13],[64,25],[82,33],[111,-1]];
+  const normals=new Map();
+  let prev;
+  for(const [distance,level] of rows){
+   const row=[];
+   for(let i=0;i<=64;i++){
+    const u=start+i*span/64,k=u+seed+distance*.35;
+    const folds=Math.sin(k*.093)+.62*Math.sin(k*.22)+.27*Math.cos(k*.63);
+    const h=level<0?level:level+folds*Math.min(level*.43,5.2)+1.18*Math.sin(k*4.51);
+    const out=origin+distance+(distance?Math.sin(k*.28)*1.4:0);
+    row.push(dx?[dx*out,h,u]:[u,h,dz*out]);
+    if(!prev||!i)continue;
+    const a=prev[i-1],b=prev[i],c=row[i],d=row[i-1];
+    const quad=dx>0||dz<0?[a,b,c,d]:[d,c,b,a];
+    const first=V.length;
+    atlasQuad(...quad,'#547054',36);
+    let index=first+3;
+    for(const corner of [0,1,2,0,2,3]){
+     const pt=quad[corner];
+     if(!normals.has(pt))normals.set(pt,[]);
+     normals.get(pt).push(index);index+=10;
+    }
+   }
+   prev=row;
+  }
+  // Average light across adjacent faces without rounding off the skyline.
+  for(const group of normals.values()){
+   const n=[0,1,2].map(k=>group.reduce((sum,i)=>sum+V[i+k],0));
+   const length=Math.hypot(...n)||1;
+   for(const i of group)for(let k=0;k<3;k++)V[i+k]=n[k]/length;
+  }
+ }
  function pine(a,b,h){
   if(Math.abs(a)<60&&b>-224)boundary(a,b,.5,.5);
   atlasLathe(a,b,[[0,.22],[h*.76,.12]],'#725133',34,7);
-  for(let j=0;j<3;j++)atlasLathe(a,b,[[h*(.2+j*.19),h*(.27-j*.04)],[h*(.68+j*.19),.01]],['#315943','#356a47','#51804a'][j],45,9);
+  canopy(a,h*.59,b,h*.68,h*.98,a+b,.98+.14*Math.sin(a*7+b),true);
  }
  batch(0,-136,140,()=>{
   flat(0,-136,120,176,-.085,'#7c9752',36);
@@ -125,12 +160,12 @@ function buildCounty(batch,flat){
   for(const s of [-1,1]){
    box(s*60.2,.45,-136,.4,.98,176,'#756447',34,true);
    for(let j=0;j<29;j++)pine(s*(62+3*Math.sin(j*7)),-54-j*6,6+3*Math.sin(j*4));
-   for(let j=0;j<12;j++)atlasLathe(s*(90+12*Math.sin(j)),-60-18*j,[[-2,35],[13,20],[23+12*Math.cos(j*6.7),2],[26+12*Math.cos(j*6.7),.1]],'#61765c',36,9);
+   ridge(s,0,-240,198);
   }
+  ridge(0,-1,-109,218);
   box(0,.49,-224.2,120,1,.4,'#756447',34,true);
   for(let i=-6;i<=6;i++){
    pine(i*10,-227,8+Math.sin(i)*3);
-   atlasLathe(i*14,-260,[[-2,40],[16,22],[30+11*Math.cos(i),.01]],'#586d5a',36,10);
   }
   for(const a of [-18,18]){
    box(a+4.9,1.5,-55,.15,3,.15,dark,46,true);

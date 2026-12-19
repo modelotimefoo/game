@@ -1,5 +1,18 @@
 'use strict';
 
+// Crossed foliage planes with mirrored backs. The two texture halves contain
+// broadleaf sprays and conifers. Rounded normals soften the plane boundaries.
+function canopy(x,y,z,width,height,angle,tint,pine=false){
+ for(let i=0;i<3;i++){
+  const phi=angle+i*Math.PI/3,c=Math.cos(phi),s=Math.sin(phi);
+  for(const k of [0,1,2,0,2,3,2,1,0,3,2,0]){
+   const u=k===1||k===2?1:0,v=k>=2?1:0;
+   const a=(u-.5)*width,b=(v-.5)*height,lean=b*(pine?0:(i-1)*.43);
+   V.push(x+c*a-s*lean,y+b,z+s*a+c*lean,c*(u-.5),.12+v*.75,s*(u-.5),
+    (pine?.5:0)+.004+.492*u,.992-.984*v,tint,49);
+  }
+ }
+}
 function buildBriar(batch){
  const {east,south,half,blocks,sites}=Briar;
  const iron='#313e43',ivory='#e7dec1',sand='#bbb5a7';
@@ -73,7 +86,7 @@ function buildBriar(batch){
    for(const i of [0,2])BriarArt.siteFrame(x,z,i).sign(label,0,2.91,.056,1.8,.35,'#fff6cf','#184539');
   }
  }
- // Irregular, closed leaf clusters. A repeatable seed keeps the silhouette stable across rebuilds.
+ // A repeatable seed keeps each tree stable across rebuilds.
  function tree(x,z,s,seed){
   let a=seed+221;
   const rnd=()=>((a=Math.imul(1664525,a)+1013904223>>>0)/4294967296);
@@ -86,21 +99,12 @@ function buildBriar(batch){
    const angle=i*2.4,r=i===5?0:(.82+rnd()*.45)*s;
    const u=x+Math.cos(angle)*r,v=z+Math.sin(angle)*r,h=(i===5?5:3.54+rnd()*.86)*s;
    atlasBeam([x,(1.97+rnd()*.54)*s,z],[u,h,v],.106*s,bark,34);
-   const rad=(1.02+rnd()*.45)*s,colors=['#496b38','#5f833e','#537a44','#84983f','#708847'];
-   const col=colors[(i+seed)%colors.length],rings=[];
-   for(let j=0;j<5;j++){
-    const row=[],t=Math.PI*j/4;
-    for(let k=0;k<7;k++){
-     const an=k*Math.PI*2/7+j*.48,extent=rad*Math.sin(t)*(.77+rnd()*.43);
-     row.push([u+Math.cos(an)*extent,h+rad*Math.cos(t)*.9+(j%4?(rnd()-.5)*.33:0),v+Math.sin(an)*extent]);
-    }
-    rings.push(row);
+   const rad=(1.09+rnd()*.41)*s;
+   for(const side of [-1,1]){
+    const phi=angle+side*1.05;
+    atlasBeam([u,h-.31*s,v],[u+rad*.43*Math.cos(phi),h+.15*s,v+rad*.43*Math.sin(phi)],.037*s,bark,34);
    }
-   for(let j=0;j<4;j++)for(let k=0;k<7;k++){
-    const l=(k+1)%7,b=rings[j],c=rings[j+1];
-    if(j)atlasTri(b[k],b[l],c[k],col,45);
-    if(j<3)atlasTri(c[k],b[l],c[l],col,45);
-   }
+   canopy(u,h,v,rad*2.29,rad*2.22,angle+rnd(),.79+(seed%5)*.048+rnd()*.19+(i===5?.13:0));
   }
  }
  function bench(x,z){
