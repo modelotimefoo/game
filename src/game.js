@@ -24,10 +24,21 @@ if(texturedHub>.5&&scene>.5&&(abs(m-2.)<.1||abs(m-19.)<.1||m<.1)){
  b=mix(b,c*detailColor*(abs(m-2.)<.1?2.64:2.08),abs(m-2.)<.1?.89:.61);
 }
 if(m>52.5&&m<55.5){
- float sky=smoothstep(-.55,.82,n.y);
- float gloss=pow(max(0.,dot(normalize(n),normalize(vec3(-.4,.63,.61)))),18.);
- b=m>54.5?c*(.88+.15*s):m>53.5?mix(vec3(.045,.09,.13),vec3(.30,.44,.52),sky):c*(.74+.5*sky);
- if(m<54.5)b+=vec3(.48,.52,.58)*gloss;
+ vec3 N=normalize(n),V=normalize(eye-w);
+ vec3 R=reflect(-V,N);
+ float edge=pow(1.-clamp(dot(N,V),0.,1.),3.);
+ float sun=pow(max(0.,dot(R,normalize(vec3(-.72,1.,.43)))),54.);
+ float band=floor(atan(R.z,R.x)*6.);
+ float roof=.055+.25*hash(vec2(band,1.));
+ float horizon=smoothstep(roof-.025,roof+.025,R.y);
+ vec3 env=mix(vec3(.045,.076,.092),mix(vec3(.68,.78,.88),vec3(.17,.39,.62),smoothstep(.18,.99,R.y)),horizon);
+ float rim=1.-smoothstep(.01,.065,abs(R.y-roof));
+ float brightness=clamp(districtSun.g+.24,.42,1.);
+ vec3 coat=(env+vec3(.41,.46,.51)*rim)*brightness;
+ if(m>54.5)b=c*(.77+.17*s)+coat*edge*.15;
+ else if(m>53.5)b=vec3(.018,.048,.067)+coat*(.49+.39*edge);
+ else b=c*(.55+.46*smoothstep(-.45,1.,N.y))*(1.-edge*.28)+coat*(.085+.6*edge);
+ if(m<54.5)b+=vec3(1.,.85,.66)*sun*brightness;
 }
 if(scene>.5&&m>2.5&&m<8.5&&abs(m-6.)>.4){
  float pore=texture2D(detail,uv*.54).r;

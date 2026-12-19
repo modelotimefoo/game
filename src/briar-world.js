@@ -6,6 +6,16 @@ function buildBriar(batch){
  const flat=(x,z,w,d,y,c,m=40)=>atlasQuad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],c,m);
  const gaps=(list,end)=>[-end,...list.map(v=>v+half)].map((a,i)=>[a,i<list.length?list[i]-half:end]);
  const xs=gaps(east,60),zs=gaps(south,48);
+ // Flush cast iron covers sit below tire marks and outside the collision mesh.
+ function cover(x,z){
+  atlasLathe(x,z,[[-.047,.394],[-.04,.35],[-.039,.326],[-.039,0]],'#30373e',46,20);
+  atlasLathe(x,z,[[-.037,.31],[-.037,.29]],'#737774',46,20);
+  for(let i=-3;i<=3;i++){
+   const d=Math.sqrt(.26**2-(i*.07)**2)*2;
+   flat(x+i*.07,z,.026,d,-.035,'#62686b',46);
+  }
+  for(const i of [-1,1])flat(x,z+i*.17,.12,.048,-.033,'#121923');
+ }
  function street(){
   for(const x of east)flat(x,0,half*2,96,-.05,'#646872',30);
   for(const [a,b] of xs){
@@ -24,12 +34,26 @@ function buildBriar(batch){
     const stripe=(u,v,w,d,col=ivory,y=-.038)=>axis?flat(q+u,v,w,d,y,col):flat(v,q+u,d,w,y,col);
     const span=b-a;
     if(span<6)continue;
+    const mid=(a+b)*.5;
+    if(span>14){
+     if(axis)cover(q-1.31,mid);else cover(mid,q+1.31);
+    }
     for(const s of [-1,1]){
      stripe(s*3.23,(a+b)/2,.083,span-.7);
      stripe(s*.11,(a+b)/2,.068,span-6.4,'#d5a44a');
      const end=s>0?a:b;
      for(let j=-6;j<=6;j++)stripe(j*.485,end+s*1.25,.28,1.72,'#dfdbcf');
      stripe((axis?1:-1)*s*1.66,end+s*2.72,2.94,.24);
+     if(span>14){
+      const lane=(axis?1:-1)*s*1.66;
+      stripe(lane,end+s*5.38,.175,1.58,'#c6c3b6');
+      for(const side of [-1,1]){
+       const tip=[lane,end+s*4.02],base=[lane+side*.53,end+s*4.96],tail=[lane,end+s*4.72];
+       const point=([u,v])=>axis?[q+u,-.038,v]:[v,-.038,q+u];
+       const order=side*s*(axis?1:-1)<0?[tip,base,tail]:[tip,tail,base];
+       atlasTri(...order.map(point),'#c6c3b6',40);
+      }
+     }
      const drain=end+s*4;
      stripe(3.37*s,drain,.26,.69,iron);
      for(let n=-3;n<=3;n++)stripe(3.37*s,drain+n*.08,.24,.031,'#909391',-.029);

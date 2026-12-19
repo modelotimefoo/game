@@ -49,10 +49,10 @@ function streetCar(id,X,Z,yaw,braking,display=false){
  }
  const buf=fleetCache.get(id),s=Math.sin(yaw),c=Math.cos(yaw);
  for(let i=0;i<buf.length;i+=10){
-  const m=buf[i+9],stop=m===47&&braking;
+  const m=buf[i+9],tail=m===47,stop=tail&&braking;
   V.push(X+c*buf[i]-s*buf[i+2],buf[i+1]-(display?.014:.049),Z+s*buf[i]+c*buf[i+2],
    c*buf[i+3]-s*buf[i+5],buf[i+4],s*buf[i+3]+c*buf[i+5],
-   stop?1:buf[i+6],buf[i+7],buf[i+8],stop?6:display?m:m===6?6:m===42?54:m===40?55:53);
+   stop?1:tail?.76:buf[i+6],tail?(stop?.19:.052):buf[i+7],tail?.034:buf[i+8],tail?6:display?m:m===6?6:m===42?54:m===40?55:53);
  }
 
 }

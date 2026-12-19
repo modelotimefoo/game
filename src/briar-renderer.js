@@ -32,6 +32,19 @@ const CityRender=(()=>{
  uniform vec3 eye,sky;
  uniform float day,warm,clock,loaded,shadeReady,ruined;
  uniform vec3 burn[4];
+ uniform vec4 car;
+ uniform vec2 lamps[4];
+ uniform vec3 beam;
+ // Project a rough reflection of a point light onto the pavement.
+ float streak(vec2 at,float height,vec3 ray,float rough){
+  vec2 delta=at-w.xz;
+  float along=dot(delta,ray.xz);
+  float crosswise=abs(delta.x*ray.z-delta.y*ray.x);
+  float width=.24+rough+.09*max(0.,along);
+  float vertical=abs(height*length(ray.xz)-along*ray.y);
+  return smoothstep(-.5,.4,along)*(1.-smoothstep(0.,width,crosswise))
+   *(1.-smoothstep(.0,height+.55,vertical))*(1.-smoothstep(3.,19.,along));
+ }
  ${proj}
  float hash(vec2 v){return fract(sin(dot(v,vec2(41.7,273.3)))*16348.32);}
  float shade(vec3 N){
@@ -59,6 +72,9 @@ const CityRender=(()=>{
   float vis=shade(N);
   float fog=smoothstep(18.,156.,depth);
   vec3 result;
+  float damp=clamp(1.-day+ruined*.6,0.,1.);
+  bool asphalt=id==30.&&up>.9;
+  float grain=0.;
   if(id==50.){ // printed sign, UV in color.xy
     vec3 ink=texture2D(lettering,c.xy).rgb;
     result=ink*(.96+.09*day);
@@ -105,6 +121,8 @@ const CityRender=(()=>{
       N=normalize(N+(normal.x*tangent+normal.y*bitangent)*.57*(1.-smoothstep(10.,52.,depth)));
       albedo*=tex*(mat==0.?3.14:mat==1.?2.06:mat==2.?2.07:mat==3.?1.55:mat==4.?3.0:mat==5.?2.07:mat==6.?2.33:2.63);
       if(mat==0.){
+       grain=clamp(normal.x*.48+normal.y*.38+(tex.g-.26)*1.4,-.42,.42);
+       albedo*=1.-.24*damp;
        vec2 lane=abs(abs(w.xz)-vec2(18.,12.));
        lane=min(lane,abs(abs(w.xz)-vec2(52.,40.)));
        float curb=min(lane.x,lane.y);
@@ -113,6 +131,16 @@ const CityRender=(()=>{
        spec=.074*pow(1.-max(0.,dot(view,N)),3.);
       }
       if(mat==6.)albedo*=vec3(.98,.95,1.16);
+    }
+    if(id==31.&&up>.9&&w.y<.02){
+     vec2 joint=abs(fract(w.xz/1.46+.5)-.5);
+     float seam=1.-smoothstep(.003,.014,min(joint.x,joint.y));
+     albedo*=1.+(.075*hash(floor(w.xz/1.46))-.04-seam*.41)*(1.-smoothstep(8.,23.,depth));
+    }
+    if(id==40.&&up>.9&&w.y<-.03&&w.y>-.045){
+     float chip=hash(floor(w.xz*48.));
+     float wear=hash(floor(w.xz*4.));
+     albedo*=1.-(.06+.34*smoothstep(.78,.98,chip+.16*wear))*(1.-smoothstep(5.,23.,depth));
     }
     if(id==41.||id==45.){
      vec2 p=uv*31.;
@@ -125,13 +153,34 @@ const CityRender=(()=>{
     vec3 ambient=mix(vec3(.205,.268,.38),vec3(.54,.63,.72),day)*(.91+.14*N.y);
     vec3 direct=vec3(1.,.866,.66)*day*(.97+.18*warm)*ndl*vis;
     vec3 light=ambient*baseOcclusion+direct;
-    if(day<.95){
-     float x=min(abs(abs(w.x)-18.),abs(abs(w.x)-52.));
-     float z=min(abs(abs(w.z)-12.),abs(abs(w.z)-40.));
-     float pool=min(length(vec2(x-4.42,mod(w.z+7.,14.)-7.)),length(vec2(z-4.42,mod(w.x+8.5,17.)-8.5)));
-     light+=vec3(1.,.66,.30)*(1.-day)*max(0.,1.-pool*.19)*max(0.,1.-w.y*.22);
+    vec3 sheen=vec3(0.);
+    if(damp>.02){
+     for(int i=0;i<4;i++){
+      vec2 lamp=lamps[i].xy;
+      vec3 delta=vec3(lamp.x,4.,lamp.y)-w;
+      float radius=dot(delta,delta);
+      if(radius<84.){
+       float pool=1.-smoothstep(3.,84.,radius);
+       light+=vec3(1.,.59,.24)*pool*pool*max(.0,dot(N,normalize(delta)))*1.32*damp;
+      }
+      if(asphalt&&radius<420.)sheen+=vec3(.94,.51,.18)*streak(lamp,4.,view,.33+grain)*.66;
+     }
+     if(asphalt)sheen+=vec3(.055,.096,.155)*pow(1.-clamp(view.y,0.,1.),2.);
+     if(beam.x>0.){
+      vec2 offset=w.xz-car.xy;
+      float forward=dot(offset,car.zw);
+      float across=abs(dot(offset,vec2(car.w,-car.z)));
+      float reach=max(-1.,forward-beam.x);
+      float cone=1.-smoothstep(.24+reach*.035,.64+reach*.19,abs(across-beam.y));
+      float cutoff=smoothstep(-.16,1.6,reach)*(1.-smoothstep(4.,20.,reach));
+      float facing=max(.0,dot(N,normalize(vec3(-car.z,.44,-car.w))));
+      light+=vec3(.91,1.,1.12)*cone*cutoff*(.62+facing)*1.69*(1.-smoothstep(1.,2.7,w.y))*damp*damp;
+      float rear=-forward-beam.x;
+      float spill=(1.-smoothstep(.0,.95,abs(across-beam.y)))*smoothstep(-.8,.1,rear)*(1.-smoothstep(.1,3.1,rear));
+      if(asphalt)sheen+=vec3(1.,.042,.008)*spill*beam.z;
+     }
     }
-    result=albedo*light+spec*vis*day;
+    result=albedo*light+spec*vis*day+sheen*damp*clamp(.76+grain*2.,.15,1.4);
   }
   if(ruined>.5){
    float ash=hash(floor(w.xz*3.1));
@@ -140,12 +189,17 @@ const CityRender=(()=>{
    for(int i=0;i<4;i++){
     vec3 light=burn[i];
     float d=length(w-vec3(light.x,1.,light.y));
+    if(asphalt)result+=vec3(1.,.27,.035)*streak(light.xy,1.65,view,.37+grain)*(.6+grain)*(.9+.1*sin(clock*9.+light.x));
     float glow=1.-smoothstep(.1,light.z*4.4,d);
     result+=vec3(1.,.267,.046)*glow*glow*(.85+.08*sin(clock*12.+light.x)+.07*sin(clock*17.+light.y));
    }
    fog=max(fog,smoothstep(12.,91.,depth)*.74);
   }
-  result=mix(result,sky*.87+vec3(.13,.12,.095)*day,fog*.87);
+  // Cool distance haze and a warmer band near the horizon.
+  vec3 haze=sky*.83+vec3(.19,.17,.15)*day+vec3(.09,.023,.0)*warm;
+  if(ruined>.5)haze=vec3(.24,.153,.17);
+  result=mix(result,haze,min(.96,fog*.87+.105*smoothstep(6.,52.,depth)));
+  result=max(vec3(0.),(result-.31)*1.055+.31);
   gl_FragColor=vec4(result/(1.+max(vec3(0.),result-.84)*.85),1.);
  }`;
  const skyVS=`
@@ -167,13 +221,20 @@ const CityRender=(()=>{
   vec3 c=mix(sky+vec3(.38,.24,.13)*day+vec3(.30,.08,.01)*warm,sky*vec3(.47,.69,.94),smoothstep(.0,.67,h));
   vec2 st=d.xz/(.12+h)*2.4+vec2(clock*.002,0.);
   float cloud=noise(st)*.57+noise(st*2.1)*.26+noise(st*4.3)*.13+noise(st*9.)*.06;
-  c=mix(c,vec3(.995,.95,.86)*(.20+.8*day),smoothstep(.52,.80,cloud)*smoothstep(.0,.20,h)*.74);
+  float cover=smoothstep(.44,.72,cloud)*smoothstep(.0,.14,h);
+  vec3 rim=mix(vec3(.66,.76,.87),vec3(1.,.98,.92),smoothstep(.42,.65,cloud));
+  c=mix(c,rim*(.16+.84*day)+warm*vec3(.43,.16,.025),cover*.86);
+  c+=vec3(.42,.14,.035)*warm*exp(-h*5.);
+  c*=mix(vec3(1.),vec3(.72,.91,1.05),day*smoothstep(.06,.54,h));
   float s=max(0.,dot(d,normalize(vec3(-.72,1.,.43))));
   c+=day*vec3(1.,.82,.51)*(.52*pow(s,18.)+.83*pow(s,320.)+step(.99955,s));
   c+=(1.-day)*smoothstep(.998,1.,hash(floor(d.xz/(.12+h)*340.)))*.7;
+  float moon=length(d-normalize(vec3(.145,.31,-1.)));
+  c+=vec3(.69,.87,1.)*(1.-day)*(1.-.8*cover)*(.23*exp(-moon*9.)+1.-smoothstep(.028,.031,moon));
   if(ruined>.5){
    c=mix(vec3(.69,.225,.087),vec3(.087,.09,.16),smoothstep(.0,.42,h));
    c=mix(c,vec3(.079,.062,.086),smoothstep(.23,.79,cloud)*.96);
+   c+=vec3(1.,.41,.17)*(1.-.8*cover)*(.36*exp(-moon*10.)+1.-smoothstep(.045,.048,moon));
    c+=vec3(1.,.29,.06)*exp(-h*14.)*(.14+.16*noise(st*3.));
   }
   gl_FragColor=vec4(c,1.);
@@ -413,6 +474,7 @@ const CityRender=(()=>{
   }
   sol.push(...scene.sol);
  }
+ let streetLights;
  function draw(eye,r,u,f,sx,sy,light){
   const day=clamp((light.light[1]-.18)/.72,0,1);
   function uniforms(sh){
@@ -427,6 +489,18 @@ const CityRender=(()=>{
    gl.uniform2f(sh.loc('scale'),sx,sy);gl.uniform1f(sh.loc('day'),day);gl.uniform1f(sh.loc('warm'),1-Math.abs(2*day-1));gl.uniform1f(sh.loc('clock'),t);
   }
   const sh=gpu.main;uniforms(sh);
+  if(day<.98||survival?.city){
+   const distance=p=>(p[0]-eye[0]-f[0]*6)**2+(p[1]-eye[2]-f[2]*6)**2;
+   streetLights??=Briar.blocks.flatMap(b=>[[b.l+.45,b.f+.45],[b.r-.45,b.k-.45]]);
+   const nearest=streetLights.slice().sort((a,b)=>distance(a)-distance(b)).slice(0,4);
+   gl.uniform2fv(sh.loc('lamps[0]'),nearest.flat());
+   const id=driving&&!County.air&&Rides.current();
+   if(id&&id!=='bike'){
+    const [width,,length]=fleetSize[id];
+    gl.uniform4f(sh.loc('car'),x,z,Math.sin(yaw),-Math.cos(yaw));
+    gl.uniform3f(sh.loc('beam'),length*.5,width*.31,Handling.braking()?.85:.24);
+   }else gl.uniform3f(sh.loc('beam'),0,0,0);
+  }
   gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,gpu.maps[6]);gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(sh.loc('loaded'),state.ready?1:0);gl.uniform1f(sh.loc('shadeReady'),state.shadows?1:0);
   useMesh(scene.mesh);

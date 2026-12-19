@@ -18,6 +18,7 @@ const Blackout=(()=>{
  }
  function start(){
   if(survival)return;
+  $('fitToasts')?.replaceChildren();
   const career=profile;
   profile=JSON.parse(JSON.stringify(career));Falls.reset();Rides.reset();Patrol.clear();Tour.end();
   hub=true;session=true;ofloor=0;districtInterior=null;raid=field=approach=null;driving=false;driveSpeed=0;doorOpen=true;
