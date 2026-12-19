@@ -192,3 +192,9 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
  #modal.title-screen #tag{max-width:75%;font-size:9px}
  #modal.title-screen .brand-data{margin:6px 0 12px}
 }
+
+/* Keep the optic centred at every render scale and aspect ratio. */
+#optic{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,transparent 29vmin,#102f4022 37vmin,#05131bae 43vmin,#090e12 44vmin,#04070af5 47vmin)}
+#optic svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:90vmin;height:90vmin;filter:drop-shadow(0 0 .8px #fffa)}
+#optic:not([hidden]) ~ #cross{display:none}
+#optic:not([hidden]) ~ :is(small,#zone,#goal){position:relative}
