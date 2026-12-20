@@ -194,7 +194,7 @@ function mapRects(rect){
 }
 let miniBase;
 function districtMiniMap(){
- const county=z<-47||destination()?.z<-48;
+ const county=!!Crew.code||z<-47||destination()?.z<-48;
  const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:124),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-240,-34):0))*S;
  const title=z< -224?'IRONWOOD':county?'NORTH COUNTY':'BRIAR DISTRICT';
  if(c.previousElementSibling.textContent!==title)c.previousElementSibling.textContent=title;
@@ -213,7 +213,7 @@ function districtMiniMap(){
   if(!county)ctx.drawImage(canvas,0,0);
  }
  for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),p.crew?12:8,p.crew?'#ffda7d':'#87baff');
- StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);
+ StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);Crew.map(ctx,X,Z);
  if(County.air){
   const q=County.air,goal=q.seen||q.returning?q.home:[-35,-107];
   ctx.beginPath();ctx.arc(X(goal[0]),Z(goal[1]),9,0,Math.PI*2);

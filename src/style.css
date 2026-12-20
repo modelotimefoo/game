@@ -274,3 +274,8 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 #careerForm input{width:100%;box-sizing:border-box;background:#09181f;color:white;font:16px system-ui;padding:12px;border:1px solid #476468;border-radius:6px}
 #careerForm button{background:#98edcc;color:#081d21;min-height:46px;font-weight:700;border:0;border-radius:6px}
 #cloudState{color:#ffcf87;font-weight:600}
+#joinCode{display:block;margin:8px auto;background:#0c2028;color:white;padding:11px 14px;text-transform:uppercase;letter-spacing:.2em;font:bold 18px monospace;border:1px solid #698f91;border-radius:6px;max-width:90%}
+#joinMessage{color:#ffce77}
+#roomBadge{position:fixed;top:12%;left:50%;transform:translateX(-50%);padding:6px 10px;background:#0c2028ed;color:#aaf4e0;border:1px solid #73bfaf88;border-radius:6px;font:600 12px system-ui;z-index:5;cursor:pointer;white-space:nowrap}
+.touch #roomBadge{font-size:10px;top:calc(var(--t) + 47px)}
+@media(orientation:portrait){.touch #roomBadge{top:24%}}

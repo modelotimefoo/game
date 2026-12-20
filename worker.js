@@ -22,6 +22,10 @@ function valid(save){
 export default {
  async fetch(req,env){
   const url=new URL(req.url),action=url.pathname.split('/')[2];
+  if(/^\/crew\/[A-F0-9]{8}$/.test(url.pathname)){
+   if(req.headers.get('Origin')!==url.origin||req.headers.get('Upgrade')!=='websocket')return fail(403,'WebSocket required');
+   return env.ROOMS.getByName(action).fetch(req);
+  }
   if(url.pathname!=='/career/'+action||!['create','login','restore','save','logout'].includes(action))return fail(404,'Not found');
   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json')return fail(403,'Invalid request');
   const size=Number(req.headers.get('Content-Length'));
@@ -69,5 +73,57 @@ export class Career extends DurableObject{
    await db.put('account',account);
    return reply({revision:account.revision});
   });
+ }
+}
+
+// Ephemeral friend rooms. Only the first player can publish a horde or start a crew run.
+export class Room extends DurableObject{
+ peers=new Map();
+ send(id,data){
+  const socket=this.peers.get(id);
+  if(socket?.readyState===1)socket.send(JSON.stringify(data));
+ }
+ broadcast(message,except){
+  for(const id of this.peers.keys())if(id!==except)this.send(id,message);
+ }
+ leave(id){
+  if(!this.peers.delete(id))return;
+  if(id===1){
+   for(const ws of this.peers.values())ws.close(1000,'Host left');
+   this.peers.clear();
+  }else this.broadcast({left:id});
+ }
+ fetch(req){
+  const pair=new WebSocketPair(),ws=pair[1],want=new URL(req.url).searchParams.get('mode');
+  ws.accept();
+  const reject=want==='join'?(!this.peers.size?'Room not found':this.peers.size>=4?'Room full':''):
+   this.peers.size||!['city','night'].includes(want)?'Choose another room':'';
+  if(reject)ws.close(4000,reject);
+  else{
+   if(!this.peers.size)this.mode=want;
+   const id=[1,2,3,4].find(n=>!this.peers.has(n));
+   this.peers.set(id,ws);
+   this.send(id,{welcome:id,mode:this.mode});
+   let last=0;
+   ws.addEventListener('message',event=>{
+    if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(id===1?20000:2500))return;
+    const now=Date.now();if(now-last<30)return;last=now;
+    let frame;try{frame=JSON.parse(event.data);}catch{return;}
+    const p=frame?.p;
+    if(!Array.isArray(p)||p.length!==8||!p.every(Number.isFinite)||Math.abs(p[0])>61||Math.abs(p[1])>321)return;
+    const packet={id,p};
+    if(id===1&&this.mode==='night'&&Array.isArray(frame.world)&&frame.world.length>=3&&frame.world.length<=31&&
+       frame.world.every((row,i)=>Array.isArray(row)&&row.length===(i===0?6:i<3?10:11)&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;
+    if(id===1&&this.mode==='city'&&[0,1,2].includes(frame.job))packet.job=frame.job;
+    this.broadcast(packet,id);
+    if(id!==1&&this.mode==='night'&&Array.isArray(frame.actions)){
+     const actions=frame.actions.slice(0,30).filter(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite));
+     if(actions.length)this.send(1,{from:id,actions});
+    }
+   });
+   const close=()=>{if(this.peers.get(id)===ws)this.leave(id);};
+   ws.addEventListener('close',close);ws.addEventListener('error',close);
+  }
+  return new Response(null,{status:101,webSocket:pair[0]});
  }
 }

@@ -111,10 +111,14 @@ const Blackout=(()=>{
  function flow(s){
   s.repath=t+.24;
   const root=nearest(x,z,false);
-  if(root<0||s.root===root)return;
+  const allies=Crew.host?Crew.team().map(q=>nearest(q.x,q.z,false)).filter(k=>k>=0):[];
+  const group=allies.join(',');
+  if(root<0||s.root===root&&s.group===group)return;
+  s.group=group;
   s.root=root;parents.fill(-1);
   parents[root]=root;queue[0]=root;steps[root]=0;
   let count=1;
+  for(const k of allies)if(parents[k]===-1){parents[k]=k;queue[count++]=k;steps[k]=0;}
   for(let i=0;i<count;i++){
    const k=queue[i];
    for(let l=0;l<4;l++){
@@ -130,8 +134,8 @@ const Blackout=(()=>{
   for(let i=1;i<=n;i++)if(mask[idx(a+(u-a)*i/n,b+(v-b)*i/n)])return false;
   return true;
  }
- function pursue(b,dt,speed){
-  const s=survival,d=dist(b);
+ function pursue(b,dt,speed,target){
+  const s=survival,x=target.x,z=target.z,d=Math.hypot(x-b.x,z-b.z);
   let a=x,c=z;
   if(d>1.2||!walkLine(b.x,b.z,x,z)){
    let k=nearest(b.x,b.z,true);
@@ -390,7 +394,7 @@ const Blackout=(()=>{
     used=true;
     if(kit)s.kits--;
     s.points-=points;
-    q.hp=trap?0:6;q.until=trap?t+25:0;q.hitAt=q.breach=q.pulse=-Infinity;
+    Crew.build(q,trap);q.hp=trap?0:6;q.until=trap?t+25:0;q.hitAt=q.breach=q.pulse=-Infinity;
     play();animateAction('interact',.65);tactile(trap?'metal':'wood');
     notice((trap?'Pulse trap · 25s':q.hp+' boards secured')+' · '+(kit?'1 kit used':points+' pts spent'));
    }
@@ -572,7 +576,7 @@ const Blackout=(()=>{
  }
  function step(dt){
   const s=survival;
-  s.live=s.live.filter(b=>!b.dead);s.drops=s.drops.filter(q=>q.until>t);s.faded=s.faded.filter(q=>q.until>t);
+  if(!Crew.guest)s.live=s.live.filter(b=>!b.dead);s.drops=s.drops.filter(q=>q.until>t);s.faded=s.faded.filter(q=>q.until>t);
   tickPowers(s,dt);
   // Count only time spent in a live wave against the trap charge.
   if(Number.isFinite(s.next)){
@@ -593,6 +597,19 @@ const Blackout=(()=>{
   if(hp<=30&&t>=(s.beatAt||0)){
    s.beatAt=t+.58+hp*.014;
    tone(93,39,.22,.102);tone(79,41,.18,.071,'sine',.16);
+  }
+  if(Crew.guest){
+   for(const b of s.live){
+    if(b.dead)continue;
+    b.x+=(b.tx-b.x)*Math.min(1,dt*16);b.z+=(b.tz-b.z)*Math.min(1,dt*16);
+    const close=driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):dist(b)<1;
+    if(!Crew.live||!close||!clearShot(x,z,b.x,b.z,1.1,1.1)){b.strike=0;continue;}
+    if(b.strike&&t>=b.strike){
+     b.strike=0;if(t-s.lastDamage>.42)hurt(b.heavy?38:Math.min(30,16+s.wave),b);
+     if(!survival)return;
+    }else if(t>=b.cool){b.strike=t+.19;b.cool=t+1.12;Motion.growl(b,true);}
+   }
+   return finishStep(dt,s);
   }
   if(Number.isFinite(s.next)){
    const left=s.next-t;
@@ -615,6 +632,7 @@ const Blackout=(()=>{
    s.next=t+12;s.points+=200;s.kits++;hp=100;Motion.sting(true);notice('Round clear · +200 pts · +1 kit');
   }
   if(s.spawnLeft&&t>=s.spawnAt&&s.live.length<28)spawn(s);
+  const players=Crew.host?Crew.team():[];
   for(const b of s.live){
    if(b.dead)continue;
    pushBack(s,b);
@@ -626,7 +644,11 @@ const Blackout=(()=>{
    if(t>=(s.voiceAt||0)&&t>=(b.voiceAt||0)&&dist(b)<13){
     Motion.growl(b);s.voiceAt=t+.72;b.voiceAt=t+3+Math.random()*2;
    }
-   const d=dist(b);
+   let d=dist(b),target={x,z};
+   for(const q of players){
+    const gap=Math.hypot(q.x-b.x,q.z-b.z);
+    if(gap<d){target=q;d=gap;}
+   }
    if(t>=b.check){
     // Requeue a stranded attacker without awarding a kill or ending the wave.
     const stuck=b.origin&&Math.hypot(b.x-b.origin[0],b.z-b.origin[1])<.35;
@@ -660,7 +682,7 @@ const Blackout=(()=>{
     }
    }
    const speed=Math.min(4.75,1.35+s.wave*.14+(b.fast?1.2:0))*(slow?.22:s.effects.frost>0?.32:t<b.chill?.42:1);
-   const touch=driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):d<.91;
+   const touch=target.id?false:driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):d<.91;
    const contact=touch&&clearShot(x,z,b.x,b.z,1.1,1.1);
    if(b.strike){
     if(t<b.strike)continue;
@@ -679,7 +701,10 @@ const Blackout=(()=>{
     continue;
    }
    const stride=b.stride;
-   pursue(b,dt,speed);
+   if(target.id&&d<.86&&walkLine(b.x,b.z,target.x,target.z)){
+    b.reach=t+.18;continue;
+   }
+   pursue(b,dt,speed,target);
    if(d<9&&t>=(s.nextScuff||0)&&Math.floor(stride/.94)!==Math.floor(b.stride/.94)){
     s.nextScuff=t+.17;
     const [v,pan,oc]=spatial(b);
@@ -687,6 +712,9 @@ const Blackout=(()=>{
     if(b.heavy)tone(108,47,.16,.12*v,'sine',0,pan);
    }
   }
+  finishStep(dt,s);
+ }
+ function finishStep(dt,s){
   if(t-s.lastDamage>5&&hp<100&&t>=(s.heal||0)){hp++;s.heal=t+.09;}
   if(!reload&&s.bar.every(k=>!k||(!mag[k]&&!stock[k]))){
    const k=s.bar[0];stock[k]=arms[k].mag;selectSlot(0);beginReload();notice('Emergency magazine');
@@ -788,6 +816,7 @@ const Blackout=(()=>{
   }
   for(const q of s.powers)MapMarks.draw(g,'boost',X(q.x),Z(q.z),wide?13:23,boosts[q.key].color);
   MapMarks.draw(g,'crate',X(s.box.x),Z(s.box.z),wide?17:30,colors.crate);
+  Crew.map(g,X,Z);
   const last=remaining(s)<=3;
   for(const q of s.live){
    if(q.dead)continue;

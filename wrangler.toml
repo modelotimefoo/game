@@ -16,3 +16,11 @@ class_name = "Career"
 [[migrations]]
 tag = "careers-v1"
 new_sqlite_classes = ["Career"]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "rooms-v1"
+new_sqlite_classes = ["Room"]

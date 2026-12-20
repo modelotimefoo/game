@@ -18,11 +18,13 @@ const Rides=(()=>{
   }
  }
  function scatter(){
+  let seed=parseInt(Crew.code,16);
+  const random=Crew.code?()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296):Math.random;
   const pool=['compact','coupe','sedan','luxury','pickup','icecream'];
   for(const Z of [-292,-244,-170,-100,-40,-12,12,40]){
    for(const lane of [-35,0,35]){
-    const X=lane+Math.random()*12-6,id=pool[Math.floor(Math.random()*pool.length)];
-    const p={x:X,z:Z+(Math.random()<.5?1.67:-1.67),yaw:Math.PI/2,id};
+    const X=lane+random()*12-6,id=pool[Math.floor(random()*pool.length)];
+    const p={x:X,z:Z+(random()<.5?1.67:-1.67),yaw:Math.PI/2,id};
     if(vehicleClear(X,p.z,p.yaw,vehicles[id])&&Math.hypot(X-x,p.z-z)>4)parked.push(p);
    }
   }
