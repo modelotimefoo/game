@@ -58,24 +58,51 @@ const StreetJobs=(()=>{
   const b=biz(),chain=now()<b.streakUntil?b.escapeChain||0:0;
   return rewards[id]+25*Math.min(4,chain);
  }
+ // Store only the crossing ID so reloads retain the agreed handoff.
+ const crossings=[
+  ['West Docks',-18,-40],['North Arcade',18,-40],
+  ['Foundry West',-52,-12],['Book Row',-18,-12],
+  ['Union Square',18,-12],['Mercer East',52,-12],
+  ['Southline',-52,12],['Hardware Row',-18,12],
+  ['East Broad',18,12],['Motor Row',52,12],
+  ['Briar Quay',-18,40],['Festival Green',18,40]
+ ].map(([name,x,z],i)=>({id:'rush-'+i,name,x,z,rush:true,road:z}));
+ function target(){
+  const id=biz().getaway?.rush;
+  return id?crossings.find(p=>p.id===id):null;
+ }
+ function handoff(id){
+  const door=Briar.door(Briar.byId[id]);
+  const options=crossings.filter(p=>{
+   const d=Math.abs(door.x-p.x)+Math.abs(door.z-p.z);
+   return d>=40&&d<=68;
+  });
+  return options[(biz().escapes||0)%options.length];
+ }
  function offer(id,back){
   if(!present(id)||remaining(id)||biz().getaway)return null;
   const site=Briar.byId[id],value=price(id);
-  return ['Rob store · '+dollars(value),()=>localPanel('Take '+dollars(value)+'?',
-   'Leave the marked area in 60 seconds. Heat +12 · Reputation −3',
-   [['Back',back,'back'],['Rob store',()=>start(id,value),'danger']],site.name),'danger'];
+  return ['Rob store · '+dollars(value),()=>{
+   const drop=!biz().businessMissions?.active&&handoff(id);
+   localPanel('Take '+dollars(value)+'?',
+    'Clear the red zone in 60s. Heat +12 · Reputation −3'+
+    (drop?'<br>Rush to '+drop.name+' in 40s for double. Stay in the ring for 1.5s. Heat +20 · Reputation −3':''),
+    [['Back',back,'back'],['Rob store',()=>start(id,value),'danger'],
+     drop&&['Rush handoff · '+dollars(value*2),()=>start(id,value,drop),'danger']],site.name);
+  },'danger'];
  }
- function start(id,value){
+ function start(id,value,drop){
   const b=biz(),site=Briar.byId[id];
-  if(!present(id)||!rewards[id]||remaining(id)||b.getaway)return;
+  if(!present(id)||!rewards[id]||remaining(id)||b.getaway||drop&&b.businessMissions?.active)return;
   b.drawers??={};b.drawers[id]=now()+240000;
   if(id==='mart'){Object.assign(clerkState(),{cooldown:b.drawers[id],register:0,threatened:false});b.martBag=0;}
   b.getaway={id,amount:value,expires:now()+60000,chain:1+(value-rewards[id])/25};
-  if(districtPin===id)districtPin=null;
+  if(drop)Object.assign(b.getaway,{rush:drop.id,amount:value*2,expires:now()+40000});
+  else if(districtPin===id)districtPin=null;
   const L=living();L.streetUntil=cityMinute(L)+30;
-  L.frontRep=Math.max(0,L.frontRep-3);heat(12);
-  Patrol.report(2);StreetLife.scatter(site.x,site.z);
-  tactile('cash');play();notice('Get clear of '+site.name+' to keep '+dollars(value));
+  L.frontRep=Math.max(0,L.frontRep-3);heat(drop?20:12);
+  Patrol.report(drop?3:2);StreetLife.scatter(site.x,site.z);
+  tactile('cash');play();notice(drop?'Rush handoff · '+drop.name:'Get clear of '+site.name+' to keep '+dollars(value));
  }
  function betray(id,amount){
   const b=biz();
@@ -84,22 +111,48 @@ const StreetJobs=(()=>{
   heat(12);Patrol.report(2);leaveDistrictInterior();
   notice('Double-cross · Clear the red zone for '+dollars(amount));
  }
+ let holding=null,elapsed=0,lastTick=0;
+ function hold(q,p){
+  if(!p||districtInterior||ofloor||County.air||Math.hypot(x-p.x,z-p.z)>2.6||driving&&Math.abs(driveSpeed)>.45){
+   holding=null;elapsed=0;return false;
+  }
+  if(holding!==q){holding=q;elapsed=0;tactile('gear');}
+  else elapsed+=clamp(t-lastTick,0,.1);
+  lastTick=t;
+  return elapsed>=1.5;
+ }
+ function marker(){
+  const p=target();if(!p)return;
+  const progress=holding===biz().getaway?elapsed/1.5:0;
+  for(let i=0;i<36;i++){
+   const a=Math.PI*i/18;
+   box(p.x+2.6*Math.sin(a),.09,p.z-2.6*Math.cos(a),.28,.065,.28,i<36*progress?'#ffda83':'#77f6e7',6);
+  }
+  const h=3.1+.16*Math.sin(4*t);
+  for(let i=-3;i<=3;i++){
+   const y=h+Math.abs(i)*.14;
+   box(p.x+i*.17,y,p.z,.18,.18,.18,'#ffda83',6);
+   if(i)box(p.x,y,p.z+i*.17,.18,.18,.18,'#ffda83',6);
+  }
+ }
  function tick(){
   if(!hub||survival)return;
   const b=biz(),q=b.getaway;
   if(!q)return;
+  // Keep the payout and pursuit cues clear of the recurring office call.
+  lastRing=t;
   const site=Briar.byId[q.id];
   if(!site||!(rewards[q.id]||q.vault&&site.kind==='row')||now()>=q.expires||raid){
    b.getaway=null;b.escapeChain=0;save();notice('Getaway failed · Cash lost');return;
   }
-  if(!districtInterior&&!ofloor&&!cityDefenseArea(x,z)&&Math.hypot(x-site.x,z-site.z)>=22){
+  if(q.rush?hold(q,target()):!districtInterior&&!ofloor&&!cityDefenseArea(x,z)&&Math.hypot(x-site.x,z-site.z)>=22){
    b.getaway=null;b.escapes=(b.escapes||0)+1;
    if(q.vault){cash(q.amount,site.name+' vault');notice('Vault secured · +'+dollars(q.amount));return;}
    if(q.betrayal){
     cash(q.amount,site.name+' · Double-cross');notice('Bonus secured · +'+dollars(q.amount));return;
    }
    b.escapeChain=q.chain;b.streakUntil=now()+120000;
-   cash(q.amount,site.name+' getaway');notice('Escaped · +'+dollars(q.amount)+' · Next store +'+dollars(Math.min(4,q.chain)*25)+' for 2 min');
+   cash(q.amount,site.name+(q.rush?' rush handoff':' getaway'));notice((q.rush?'Delivered':'Escaped')+' · +'+dollars(q.amount)+' · Next store +'+dollars(Math.min(4,q.chain)*25)+' for 2 min');
   }
  }
  function prompt(){
@@ -107,12 +160,17 @@ const StreetJobs=(()=>{
   const q=biz().getaway,site=q&&Briar.byId[q.id];
   if(!site)return '';
   const left=Math.max(0,Math.ceil((q.expires-now())/1000));
+  if(q.rush){
+   const p=target(),near=p&&Math.hypot(x-p.x,z-p.z)<=2.6;
+   const cue=districtInterior?'Leave the store':!near?'Reach the mint ring':driving&&Math.abs(driveSpeed)>.45?'Space · Brake':'Stay inside · '+Math.max(0,1.5-(holding===q?elapsed:0)).toFixed(1)+'s';
+   return 'RUSH '+dollars(q.amount)+' / '+cue+' · '+left+'s';
+  }
   const dist=Math.max(0,Math.ceil(22-Math.hypot(x-site.x,z-site.z)));
   return (q.vault?'VAULT':q.betrayal?'DOUBLE-CROSS':'★'.repeat(q.chain))+'  '+dollars(q.amount)+'  /  '+(districtInterior?'Leave the store':dist?'Clear the red zone · '+dist+' m':'Return to the street')+' · '+left+'s';
  }
  function zone(ctx,X,Z){
   const q=biz().getaway,site=q&&Briar.byId[q.id];
-  if(!site)return;
+  if(!site||q.rush)return;
   ctx.save();ctx.fillStyle='#e768472b';ctx.strokeStyle='#ff805f';ctx.lineWidth=1.8;
   ctx.beginPath();ctx.arc(X(site.x),Z(site.z),X(22)-X(0),0,Math.PI*2);
   ctx.fill();ctx.stroke();ctx.restore();
@@ -122,7 +180,7 @@ const StreetJobs=(()=>{
   if(!seconds&&price(id)>rewards[id])return ' · Streak +'+dollars(price(id)-rewards[id]);
   return seconds?' · Register resets in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
  }
- return {vaultTag,safeAim,safeMenu,offer,tick,prompt,zone,label,betray};
+ return {target,marker,vaultTag,safeAim,safeMenu,offer,tick,prompt,zone,label,betray};
 })();
 function shopCounter(kind){
  Tour.counter(kind);

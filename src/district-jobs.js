@@ -119,6 +119,7 @@ function routeCounter(d){
 
 let districtPin=null;
 function destination(){
+ const rush=StreetJobs.target();if(rush)return rush;
  const job=biz().businessMissions?.active;
  if(job?.crew)return Scores.target(job);
  if(job?.vanRoute)return vanTarget(job);
@@ -137,6 +138,11 @@ function directionLabel(){
  const target=destination();
  if(!target)return '';
  const job=biz().businessMissions?.active;
+ if(target.rush){
+  if(districtInterior)return 'Turn around · E at the exit';
+  if(ofloor)return 'Take the lift down';
+  return 'Handoff · '+target.name+' · '+Math.ceil(trailLength(districtTrail(target))||Math.hypot(x-target.x,z-target.z))+' m';
+ }
  if(job?.crew)target.name=(job.phase+1)+"/3 · "+target.name+Scores.status(job);
  if(job?.vanRoute)return vanDirections(job);
  if(ofloor)return 'Use the lift to reach the ground floor';
@@ -151,6 +157,11 @@ function directionLabel(){
  return (leadFor(job)?job.name+' / ':'')+target.name+' · '+instruction;
 }
 function districtDirectory(group=""){
+ const rush=StreetJobs.target();
+ if(rush){
+  panel('BRIAR / RUSH','Handoff at '+rush.name,'<div class="district-guide">'+cityMap()+'<div><p>'+StreetJobs.prompt()+'</p><p>Follow the mint route. Hold the ring for 1.5 seconds on foot or brake inside it. The clock keeps running.</p></div></div>',[['Return to game',()=>play()]]);
+  $('modal').dataset.screen='directory';return;
+ }
  const job=businessMissionState().active;
  const groups={
   'North County':Object.values(County.sites),
@@ -300,7 +311,7 @@ function markDestination(ctx,X,Z){
   const bearing=Math.atan2(u-x,z-v)-yaw;
   const deg=Math.round(Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI);
   const here=m<(driving?3:1.6);
-  const cue=here?(driving?(d.vanStop?'Trade':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
+  const cue=here&&d.rush?'Handoff':here?(driving?(d.vanStop?'Trade':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
   const text=cue+' · '+Math.ceil(m)+' m';
   if(guide.textContent!==text)guide.textContent=text;
   const angle=(here?0:deg)+'deg';
@@ -310,7 +321,7 @@ function markDestination(ctx,X,Z){
  ctx.beginPath();ctx.moveTo(X(x),Z(z));
  for(const [a,b] of path)ctx.lineTo(X(a),Z(b));
  ctx.lineWidth=2;ctx.strokeStyle='#77f6e7';ctx.stroke();
- if(driving&&path.length&&!d.vanStop){
+ if(driving&&path.length&&!d.vanStop&&!d.rush){
   const [u,v]=path.at(-1);
   ctx.beginPath();ctx.moveTo(X(u),Z(v));ctx.lineTo(X(d.x),Z(d.z));
   ctx.setLineDash([2,2]);ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);

@@ -52,6 +52,7 @@ function vanDirections(job){
  return (job.stop+1)+'/'+vanRoutes[job.i].length+' · '+d.name+' · '+hint;
 }
 function vanMarker(){
+ if(biz().getaway?.rush)return StreetJobs.marker();
  const job=biz().businessMissions?.active;
  if(!job?.vanRoute)return;
  const p=vanTarget(job);
