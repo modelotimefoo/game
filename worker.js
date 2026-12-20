@@ -79,6 +79,31 @@ export class Career extends DurableObject{
 // Ephemeral friend rooms. Only the first player can publish a horde or start a crew run.
 export class Room extends DurableObject{
  peers=new Map();
+ states=new Map();
+ // Measure continuous rescue time here so clients cannot award themselves revives.
+ rescue(id,p,aid,now){
+  const prev=this.states.get(id),other=this.states.get(aid);
+  const state={p,at:now};
+  this.states.set(id,state);
+  if(other&&other.p[5]===0&&other.p[6]&&now-other.at<1200&&p[5]>0&&p[6]&&!p[3]&&
+     Math.hypot(p[0]-other.p[0],p[1]-other.p[1])<2.55){
+   state.aid=aid;
+   state.start=prev?.aid===aid&&now-prev.at<650?prev.start:now;
+   const elapsed=now-state.start;
+   if(elapsed>=2000){
+    other.p[5]=60;
+    this.broadcast({rescued:aid,by:id});
+    state.aid=0;
+   }else{
+    const progress={helping:aid,by:id,progress:Math.floor(elapsed/20)};
+    this.send(id,progress);this.send(aid,progress);
+   }
+  }
+  const allDown=this.states.size===this.peers.size&&[...this.states.values()].every(q=>q.p[5]===0||now-q.at>8000);
+  if(!allDown)this.wipeAt=0;
+  else if(!this.wipeAt)this.wipeAt=now+1000;
+  else if(now>=this.wipeAt){this.wipeAt=Infinity;this.broadcast({wipe:true});}
+ }
  send(id,data){
   const socket=this.peers.get(id);
   if(socket?.readyState===1)socket.send(JSON.stringify(data));
@@ -88,7 +113,9 @@ export class Room extends DurableObject{
  }
  leave(id){
   if(!this.peers.delete(id))return;
+  this.states.delete(id);
   if(id===1){
+   this.states.clear();this.wipeAt=0;
    for(const ws of this.peers.values())ws.close(1000,'Host left');
    this.peers.clear();
   }else this.broadcast({left:id});
@@ -111,6 +138,7 @@ export class Room extends DurableObject{
     let frame;try{frame=JSON.parse(event.data);}catch{return;}
     const p=frame?.p;
     if(!Array.isArray(p)||p.length!==8||!p.every(Number.isFinite)||Math.abs(p[0])>61||Math.abs(p[1])>321)return;
+    if(this.mode==='night')this.rescue(id,p,frame.aid,now);
     const packet={id,p};
     if(id===1&&this.mode==='night'&&Array.isArray(frame.world)&&frame.world.length>=3&&frame.world.length<=31&&
        frame.world.every((row,i)=>Array.isArray(row)&&row.length===(i===0?6:i<3?10:11)&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;

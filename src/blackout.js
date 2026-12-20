@@ -110,8 +110,8 @@ const Blackout=(()=>{
  }
  function flow(s){
   s.repath=t+.24;
-  const root=nearest(x,z,false);
-  const allies=Crew.host?Crew.team().map(q=>nearest(q.x,q.z,false)).filter(k=>k>=0):[];
+  const allies=Crew.host?Crew.team().filter(q=>q.health>0).map(q=>nearest(q.x,q.z,false)).filter(k=>k>=0):[];
+  const root=s.down&&allies.length?allies.shift():nearest(x,z,false);
   const group=allies.join(',');
   if(root<0||s.root===root&&s.group===group)return;
   s.group=group;
@@ -164,9 +164,11 @@ const Blackout=(()=>{
   // Narrow streets can put the normal spawn ring beyond 32 m of walking.
   // Extend the search along reachable routes after a failed attempt.
   const options=[],wide=s.spawnRetry;
+  const center=s.down?Crew.team().find(q=>q.health>0):{x,z};
+  if(!center)return;
   for(let i=0;i<s.count;i++){
    const k=queue[i];if(steps[k]>(wide?124:64))break;
-   const [a,b]=point(k),d=Math.hypot(a-x,b-z);
+   const [a,b]=point(k),d=Math.hypot(a-center.x,b-center.z);
    if(d<(wide?10:13)||d>(wide?30:22)||s.live.some(q=>Math.hypot(a-q.x,b-q.z)<1.3))continue;
    options.push([a,b]);
   }
@@ -222,7 +224,7 @@ const Blackout=(()=>{
   for(let i=s.powers.length-1;i>=0;i--){
    const q=s.powers[i];
    if(q.until<=t){s.powers.splice(i,1);continue;}
-   if(!driving&&dist(q)<1.28&&walkLine(x,z,q.x,q.z)){
+   if(!s.down&&!driving&&dist(q)<1.28&&walkLine(x,z,q.x,q.z)){
     s.powers.splice(i,1);collect(s,q);
    }
   }
@@ -371,7 +373,9 @@ const Blackout=(()=>{
   notice(quote.label);tactile('metal');animateAction('pickup',.42);
  }
  function nearby(){
-  if(driving)return null;
+  if(driving||survival.down)return null;
+  const friend=Crew.rescueTarget();
+  if(friend)return {kind:'rescue',label:'Hold to revive P'+friend.id+' · 2s'};
   const s=survival;
   const q=[...s.sites,...s.drops].filter(o=>(o.kind!=='drop'||o.until>t)&&dist(o)<2.25&&walkLine(x,z,o.x,o.z)).sort((a,b)=>dist(a)-dist(b))[0];
   if(!q)return null;
@@ -439,21 +443,32 @@ const Blackout=(()=>{
  }
  function hurt(amount,source){
   const s=survival;
-  if(t<s.immune)return;
+  if(s.down||t<s.immune)return;
   const shield=Math.min(armor,amount);
   CombatHUD.incoming(source,shield===amount);
   armor-=shield;Motion.armorBreak(shield);hp=Math.max(0,hp-amount+shield);s.lastDamage=t;flash=.65;tactile('impact');
   if(hp)return;
-  if(!s.revive)return end(true);
+  if(!s.revive){
+   if(!Crew.code||!Crew.team().length)return end(true);
+   s.down=true;s.swing=null;s.root=-1;driveSpeed=walking=reload=0;trigger=scoped=false;keys.clear();
+   notice('Down · A teammate can revive you');return;
+  }
   hp=100;s.revive=false;s.immune=t+4;
   for(const b of s.live)if(dist(b)<7)b.stun=Math.max(b.stun||0,t+3);
   notice('Revived · 4 seconds of protection');tone(220,880,.55,.08,'sine');
+ }
+ function recover(full=false){
+  const s=survival;if(!s?.down)return;
+  s.down=false;s.root=-1;s.help=null;s.immune=t+4;hp=full?100:60;
+  trigger=scoped=false;keys.clear();
+  notice('Back up · 4 seconds of protection');tone(220,880,.45,.07,'sine');
  }
  function burning(a,b){
   return fires.some(([u,v,h])=>(a-u)**2+(b-v)**2<(.52*h)**2&&walkLine(a,b,u,v));
  }
  function use(){
   const q=nearby(),s=survival;if(!q)return;
+  if(q.kind==='rescue')return;
   if(q.kind==='supply')return supplies(q);
   if(q.kind==='build')return build(q);
   const quote=refill(q);
@@ -475,7 +490,7 @@ const Blackout=(()=>{
  // or putting a wall between the player and the attacker can spoil a swing.
  function shove(){
   const s=survival;
-  if(!s?.city||driving||mode!=='play'||t<s.readyAt||s.swing)return;
+  if(!s?.city||s.down||driving||mode!=='play'||t<s.readyAt||s.swing)return;
   scoped=trigger=false;reload=0;
   s.swing={start:t,connected:false};s.readyAt=t+.88;
   if(avatarMode===2)avatarMode=0;
@@ -583,7 +598,7 @@ const Blackout=(()=>{
    for(const q of s.sites)if(q.kind==='build'&&q.until>t-dt)q.until+=dt;
   }
   contact(s);
-  if(t>=s.repath||parents[idx(x,z)]<0||steps[idx(x,z)]>9)flow(s);
+  if(t>=s.repath||!s.down&&(parents[idx(x,z)]<0||steps[idx(x,z)]>9))flow(s);
   s.hot=!driving&&burning(x,z);
   if(s.hot&&t>=(s.burnAt||0)){
    s.burnAt=t+.5;hurt(8);
@@ -603,7 +618,7 @@ const Blackout=(()=>{
     if(b.dead)continue;
     b.x+=(b.tx-b.x)*Math.min(1,dt*16);b.z+=(b.tz-b.z)*Math.min(1,dt*16);
     const close=driving?carBody(x,z,yaw,vehicles[Rides.current()])(b.x,b.z,.39,.39):dist(b)<1;
-    if(!Crew.live||!close||!clearShot(x,z,b.x,b.z,1.1,1.1)){b.strike=0;continue;}
+    if(s.down||!Crew.live||!close||!clearShot(x,z,b.x,b.z,1.1,1.1)){b.strike=0;continue;}
     if(b.strike&&t>=b.strike){
      b.strike=0;if(t-s.lastDamage>.42)hurt(b.heavy?38:Math.min(30,16+s.wave),b);
      if(!survival)return;
@@ -629,10 +644,10 @@ const Blackout=(()=>{
    notice('Round '+s.wave+(s.wave%5===0?' · Heavy wave':''));Motion.sting(false,s.wave%5===0);
   }
   if(!s.spawnLeft&&!s.live.length&&!Number.isFinite(s.next)){
-   s.next=t+12;s.points+=200;s.kits++;hp=100;Motion.sting(true);notice('Round clear · +200 pts · +1 kit');
+   recover(true);s.next=t+12;s.points+=200;s.kits++;hp=100;Motion.sting(true);notice('Round clear · +200 pts · +1 kit');
   }
   if(s.spawnLeft&&t>=s.spawnAt&&s.live.length<28)spawn(s);
-  const players=Crew.host?Crew.team():[];
+  const players=Crew.host?Crew.team().filter(q=>q.health>0):[];
   for(const b of s.live){
    if(b.dead)continue;
    pushBack(s,b);
@@ -644,7 +659,8 @@ const Blackout=(()=>{
    if(t>=(s.voiceAt||0)&&t>=(b.voiceAt||0)&&dist(b)<13){
     Motion.growl(b);s.voiceAt=t+.72;b.voiceAt=t+3+Math.random()*2;
    }
-   let d=dist(b),target={x,z};
+   if(s.down&&!players.length)continue;
+   let d=s.down?Infinity:dist(b),target={x,z};
    for(const q of players){
     const gap=Math.hypot(q.x-b.x,q.z-b.z);
     if(gap<d){target=q;d=gap;}
@@ -715,7 +731,7 @@ const Blackout=(()=>{
   finishStep(dt,s);
  }
  function finishStep(dt,s){
-  if(t-s.lastDamage>5&&hp<100&&t>=(s.heal||0)){hp++;s.heal=t+.09;}
+  if(!s.down&&t-s.lastDamage>5&&hp<100&&t>=(s.heal||0)){hp++;s.heal=t+.09;}
   if(!reload&&s.bar.every(k=>!k||(!mag[k]&&!stock[k]))){
    const k=s.bar[0];stock[k]=arms[k].mag;selectSlot(0);beginReload();notice('Emergency magazine');
   }
@@ -794,6 +810,7 @@ const Blackout=(()=>{
    });
    g.fillStyle='#ffa287';g.fillText('●  Infected',270,327);
    g.fillStyle='#edf7fc';g.fillText('▲  You',270,350);
+   if(Crew.code){g.fillStyle='#ff9680';g.fillText('+  Teammate down',270,370);}
    g.fillStyle='#a6e4ec';g.fillText('BOX MOVES AFTER',270,385);
    g.fillStyle='#fff';g.font='bold 19px system-ui';g.fillText((3-(s.rolls||0)%3)+' more roll'+((s.rolls||0)%3===2?'':'s'),270,412);
    g.font='bold 14px system-ui';g.fillStyle='#ffbf97';g.fillText('M   Close map',270,467);
@@ -940,5 +957,5 @@ const Blackout=(()=>{
    }
   }
  }
- return {bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
+ return {recover,bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
 })();

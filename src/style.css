@@ -279,3 +279,4 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 #roomBadge{position:fixed;top:12%;left:50%;transform:translateX(-50%);padding:6px 10px;background:#0c2028ed;color:#aaf4e0;border:1px solid #73bfaf88;border-radius:6px;font:600 12px system-ui;z-index:5;cursor:pointer;white-space:nowrap}
 .touch #roomBadge{font-size:10px;top:calc(var(--t) + 47px)}
 @media(orientation:portrait){.touch #roomBadge{top:24%}}
+#roomBadge::after{content:"";position:absolute;bottom:0;left:0;width:var(--rescue,0%);height:3px;background:#70ffce;transition:width .1s linear}
