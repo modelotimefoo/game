@@ -81,10 +81,19 @@ const runs=[
  {name:'Crew cargo',pay:420,stops:[[18,12],[18,-100]]},
  {name:'Split shipment',pay:680,stops:[[[18,-170],[-18,-170]],[33,-292]]},
  {name:'Mill raid',pay:850,stops:[[-33,-244],[[-18,-100],[18,-100]],[-36,40]]},
- {name:'Quay heist',pay:560,stops:[[[-18,12],[18,-12]],[35,40]]}
+ {name:'Quay heist',pay:560,stops:[[[-18,12],[18,-12]],[35,40]]},
+ {name:'Glass Lift',pay:1100,heist:true,stops:[[[-9,-17],[-18,-12]],[33,-292]]}
 ];
 export class Room extends DurableObject{
- run=0;leg=0;seq=0;
+ run=0;leg=0;seq=0;leader=1;lastActive=0;
+ elect(id){
+  this.leader=id;this.lastActive=Date.now();
+  this.broadcast({leader:id});
+  if(this.mode==='city'){
+   this.holdAt=0;this.breach=-1;this.seq++;this.states.clear();
+   for(const peer of this.peers.keys())this.route(peer);
+  }
+ }
  cars=new Map();
  seats=new Map();
  releaseSeats(driver){
@@ -122,22 +131,43 @@ export class Room extends DurableObject{
  }
  stop(id){
   const point=runs[this.run].stops[this.leg];
-  return Array.isArray(point[0])?point[id===1?0:1]:point;
+  return Array.isArray(point[0])?point[id===this.leader?0:1]:point;
  }
  route(id,paid=0){
   const {name,pay,stops}=runs[this.run],point=stops[this.leg];
-  const label=this.leg===stops.length-1?'Drop':Array.isArray(point[0])?(id===1?'P1 cache':'Crew cache'):'Pickup';
-  this.send(id,{route:{seq:this.seq,point:this.stop(id),label,name,pay,leg:this.leg,paid}});
+  const task=runs[this.run].heist&&!this.leg?(id===this.leader?'loot':'wheel'):'';
+  const label=task==='loot'?'Briar Jewelers':task==='wheel'?'Getaway car':this.leg===stops.length-1?'Drop':Array.isArray(point[0])?(id===this.leader?'Lead cache':'Crew cache'):'Pickup';
+  this.send(id,{route:{seq:this.seq,point:this.stop(id),task,label,name,pay,leg:this.leg,paid}});
  }
- city(id,p,now){
-  this.states.set(id,{p,at:now});
+ holdAt=0;
+ breach=-1;
+ ready=false;
+ lift(now){
+  let ready=true,driver=false,work=false;
+  for(const peer of this.peers.keys()){
+   const s=this.states.get(peer),[a,b]=this.stop(peer),lead=peer===this.leader;
+   if(!s||now-s.at>1200||!s.p[6]||Math.hypot(s.p[0]-a,s.p[1]-b)>=(lead?1.9:5)){ready=false;break;}
+   if(lead){ready=!s.p[3]&&!this.seats.has(peer);work=s.work;}
+   else if(this.cars.has(peer)&&Math.abs(this.cars.get(peer).speed)<.5)driver=true;
+  }
+  ready=ready&&driver;
+  this.holdAt=ready&&work?(this.holdAt||now):0;
+  const breach=this.holdAt?Math.min(100,Math.floor((now-this.holdAt)/30)):0;
+  if(this.breach!==breach||this.ready!==ready)this.broadcast({breach,ready});
+  this.breach=breach;this.ready=ready;
+  return breach===100;
+ }
+ city(id,p,now,frame){
+  if(now-this.states.get(id)?.at>1200)this.holdAt=0;
+  this.states.set(id,{p,at:now,work:frame.work===true});
   if(this.peers.size<2)return;
   const route=runs[this.run],drop=this.leg===route.stops.length-1;
+  if(route.heist&&!drop&&!this.lift(now))return;
   for(const peer of this.peers.keys()){
    const s=this.states.get(peer),[a,b]=this.stop(peer);
    if(!s||now-s.at>1200||!s.p[6]||drop&&s.p[7]||Math.hypot(s.p[0]-a,s.p[1]-b)>=5)return;
   }
-  this.seq++;this.states.clear();
+  this.holdAt=0;this.breach=-1;this.seq++;this.states.clear();
   if(drop){this.leg=0;this.run=(this.run+1)%runs.length;}else this.leg++;
   for(const peer of this.peers.keys())this.route(peer,drop?route.pay:0);
  }
@@ -176,12 +206,16 @@ export class Room extends DurableObject{
  }
  leave(id){
   if(!this.peers.delete(id))return;
-  this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
-  if(id===1){
+  this.holdAt=0;this.breach=-1;this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
+  if(!this.peers.size){
    this.cars.clear();this.seats.clear();this.states.clear();this.wipeAt=0;this.run=this.leg=this.seq=0;
-   for(const ws of this.peers.values())ws.close(1000,'Host left');
-   this.peers.clear();
-  }else this.broadcast({left:id});
+   return;
+  }
+  this.broadcast({left:id});
+  if(id===this.leader){
+   const ids=[...this.peers.keys()];
+   this.elect(ids.find(i=>this.states.get(i)?.p[6])||ids[0]);
+  }
  }
  fetch(req){
   const pair=new WebSocketPair(),ws=pair[1],want=new URL(req.url).searchParams.get('mode');
@@ -190,24 +224,31 @@ export class Room extends DurableObject{
    this.peers.size||!['city','night'].includes(want)?'Choose another room':'';
   if(reject)ws.close(4000,reject);
   else{
-   if(!this.peers.size)this.mode=want;
+   if(!this.peers.size){this.mode=want;this.leader=1;this.lastActive=Date.now();}
    const id=[1,2,3,4].find(n=>!this.peers.has(n));
-   this.peers.set(id,ws);
-   this.send(id,{welcome:id,mode:this.mode});
+   this.breach=-1;this.holdAt=0;this.peers.set(id,ws);
+   this.send(id,{welcome:id,mode:this.mode,leader:this.leader});
    if(this.mode==='city')this.route(id);
-   let last=0,ticket=0,stopAt=0;
+   let last=0,ticket=0,stopAt=0,pingAt=0;
    ws.addEventListener('message',event=>{
-    if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(id===1?20000:2500))return;
+    if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(id===this.leader?20000:2500))return;
     const now=Date.now();if(now-last<30)return;last=now;
     let frame;try{frame=JSON.parse(event.data);}catch{return;}
     const p=frame?.p;
     if(!Array.isArray(p)||p.length!==8||!p.every(Number.isFinite)||Math.abs(p[0])>61||Math.abs(p[1])>321)return;
-    if(this.mode==='night')this.rescue(id,p,frame.aid,now);
+    if(this.mode==='night'){
+     if(p[6]&&id===this.leader)this.lastActive=now;
+     else if(p[6]&&id!==this.leader&&now-this.lastActive>4500)this.elect(id);
+     this.rescue(id,p,frame.aid,now);
+    }
     const packet={id,p};
+    if(p[6]&&now>=pingAt&&['meet','help','danger','ride'].includes(frame.signal)){
+     packet.signal=frame.signal;pingAt=now+1800;
+    }
     if(typeof frame.held==='string'&&/^[a-z0-9_]{1,24}$/.test(frame.held))packet.held=frame.held;
     if(Array.isArray(frame.look)&&frame.look.length===9&&frame.look.every(i=>Number.isInteger(i)&&i>=0&&i<64))packet.look=frame.look;
-    if(id===1&&this.mode==='night'&&Array.isArray(frame.world)&&frame.world.length>=3&&frame.world.length<=31&&
-       frame.world.every((row,i)=>Array.isArray(row)&&row.length===(i===0?6:i<3?10:11)&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;
+    if(id===this.leader&&this.mode==='night'&&Array.isArray(frame.world)&&frame.world.length>=3&&frame.world.length<=31&&
+       frame.world.every((row,i)=>Array.isArray(row)&&row.length===(i===0?7:i<3?10:11)&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;
     if(this.mode==='city'){
      // A fresh boarding request may arrive before a separate exit frame.
      if(Number.isInteger(frame.board)&&frame.board>ticket){ticket=frame.board;this.seats.delete(id);}
@@ -215,12 +256,12 @@ export class Room extends DurableObject{
      if(packet.ride&&frame.stop&&now>stopAt){
       stopAt=now+3000;this.send(packet.ride,{stop:id});
      }
-     this.city(id,p,now);
+     this.city(id,p,now,frame);
     }
     this.broadcast(packet,id);
-    if(id!==1&&this.mode==='night'&&Array.isArray(frame.actions)){
+    if(id!==this.leader&&this.mode==='night'&&Array.isArray(frame.actions)){
      const actions=frame.actions.slice(0,30).filter(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite));
-     if(actions.length)this.send(1,{from:id,actions});
+     if(actions.length)this.send(this.leader,{from:id,actions});
     }
    });
    const close=()=>{if(this.peers.get(id)===ws)this.leave(id);};

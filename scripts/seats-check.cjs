@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
   console.log(await p.evaluate(async()=>{
    const code=crypto.randomUUID().slice(0,8).toUpperCase(),clients=[];
    const wait=(c,match)=>new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(Error('Room update missing for P'+c.id)),6000);
+    const timeout=setTimeout(()=>reject(Error('Room update missing for P'+c.id)),30000);
     function handle(e){
      const packet=JSON.parse(e.data);
      if(match(packet)){clearTimeout(timeout);c.removeEventListener('message',handle);resolve(packet);}

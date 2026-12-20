@@ -64,6 +64,10 @@ const Blackout=(()=>{
   s.drops.push({kind:'drop',key:'mp5',x:0,z:-282,until:Infinity});
   play();notice('Briar After Dark · E to pick up · M for map');hud();
  }
+ function roll(s){
+  s.rolls=(s.rolls||0)+1;
+  if(s.rolls%3===0)moveBox(s);
+ }
  function moveBox(s,first=false){
   const options=s.boxes.filter(([a,b],i)=>(first?i<5:Math.hypot(a-s.box.x,b-s.box.z)>5)&&parents[idx(a,b)]>=0&&!Rides.hit(a,b,.8));
   if(!options.length)return;
@@ -481,8 +485,7 @@ const Blackout=(()=>{
    q.glow=t+1;
    for(const [i,n] of [294,440,587,880].entries())tone(n,n*1.01,.22,.053,'sine',i*.078,i%2?.32:-.32);
    equip(pick(pool.length?pool:Object.keys(arms)));
-   s.rolls=(s.rolls||0)+1;
-   if(s.rolls%3===0)moveBox(s);
+   if(Crew.guest)Crew.boxRoll();else roll(s);
   }else equip(q.key,q);
   animateAction('pickup',.55,{weapon:selected()});
  }
@@ -957,5 +960,5 @@ const Blackout=(()=>{
    }
   }
  }
- return {recover,bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
+ return {roll,recover,bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
 })();
