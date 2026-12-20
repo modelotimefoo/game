@@ -540,7 +540,16 @@ const CityRender=(()=>{
    labelCanvas=document.createElement('canvas');labelCanvas.width=labelCanvas.height=2048;
    const ranges=[];
    function batch(cx,cz,radius,fn){
-    const first=V.length/10;fn();ranges.push({cx,cz,radius,first,count:V.length/10-first});
+    const first=V.length/10;fn();
+    if(V.length===first*10)return;
+    // Include overhangs and foliage outside the nominal parcel.
+    let l=Infinity,b=Infinity,n=Infinity,r=-Infinity,h=-Infinity,s=-Infinity;
+    for(let i=first*10;i<V.length;i+=10){
+     l=Math.min(l,V[i]);r=Math.max(r,V[i]);
+     b=Math.min(b,V[i+1]);h=Math.max(h,V[i+1]);
+     n=Math.min(n,V[i+2]);s=Math.max(s,V[i+2]);
+    }
+    ranges.push({x:(l+r)/2,y:(b+h)/2,z:(n+s)/2,w:(r-l)/2+.2,h:(h-b)/2+.2,d:(s-n)/2+.2,first,count:V.length/10-first});
    }
    buildBriar(batch);
    state.vertices=V.length/10;
@@ -581,9 +590,9 @@ const CityRender=(()=>{
   gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,gpu.maps[6]);gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(sh.loc('loaded'),state.ready?1:0);gl.uniform1f(sh.loc('shadeReady'),state.shadows?1:0);
   useMesh(scene.mesh);
+  const visible=viewBounds(eye,r,u,f,sx,sy);
   for(const b of scene.ranges){
-   const dx=b.cx-eye[0],dz=b.cz-eye[2],along=dx*f[0]+dz*f[2],across=dx*r[0]+dz*r[2];
-   if(b.radius<80&&(along < -b.radius-9||Math.abs(across)>Math.max(0,along)/sx+b.radius*2.3+12))continue;
+   if(!visible(b.x,b.y,b.z,b.w,b.h,b.d))continue;
    gl.drawArrays(gl.TRIANGLES,b.first,b.count);
   }
   contacts(uniforms);

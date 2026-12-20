@@ -160,16 +160,26 @@ function mapRects(rect){
   }else rect(p.x,p.z,p.w,p.d,mapColor(p));
  }
 }
+let miniBase;
 function districtMiniMap(){
  const county=z<-47||destination()?.z<-48;
  const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:124),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-145,-34):0))*S;
  const title=county?'NORTH COUNTY':'BRIAR DISTRICT';
  if(c.previousElementSibling.textContent!==title)c.previousElementSibling.textContent=title;
- ctx.fillStyle='#0c2025';ctx.fillRect(0,0,c.width,c.height);
- const draw=(a,b,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);};
- if(county)countyRects(draw);
- mapRects(draw);
- for(const p of [...Briar.sites,...Object.values(County.sites)])MapMarks.draw(ctx,p.id,X(p.x),Z(p.z),county?7:8);
+ // The district backdrop is fixed. Keep route, police and traffic live.
+ const key=county?null:c.width+'|'+Number(renovated('wing'))+'|'+Object.keys(cityState().lots).filter(id=>cityState().lots[id]).join(',');
+ if(key&&miniBase?.key===key)ctx.drawImage(miniBase.canvas,0,0);
+ else{
+  const canvas=county?c:miniBase?.canvas||document.createElement('canvas');
+  if(!county){canvas.width=c.width;canvas.height=c.height;miniBase={key,canvas};}
+  const base=canvas.getContext('2d');
+  base.fillStyle='#0c2025';base.fillRect(0,0,c.width,c.height);
+  const draw=(a,b,w,h,fill)=>{base.fillStyle=fill;base.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);};
+  if(county)countyRects(draw);
+  mapRects(draw);
+  for(const p of [...Briar.sites,...Object.values(County.sites)])MapMarks.draw(base,p.id,X(p.x),Z(p.z),county?7:8);
+  if(!county)ctx.drawImage(canvas,0,0);
+ }
  for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),p.crew?12:8,p.crew?'#ffda7d':'#87baff');
  StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);
  if(County.air){

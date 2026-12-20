@@ -24,15 +24,18 @@ function vehicleView(){
   if(blocked(x-n*fx,z-n*fz,.18))break;
   distance=n;
  }
- const lift=distance<2.2?5.4:3.85;
+ distance=cameraBoom(keys.has('KeyB')?'reverse':'chase',distance);
+ const close=clamp((4-distance)/3,0,1);
+ const lift=3.85+1.55*close*close*(3-2*close);
  const tilt=Math.atan2(lift-.85,distance+2.5);
  const c=Math.cos(tilt),s=Math.sin(tilt);
  return {eye:[x-distance*fx,lift,z-distance*fz],r:[-fz,0,fx],u:[fx*s,c,fz*s],f:[fx*c,-s,fz*c]};
 }
 // Expand the four supplied indexed meshes once. Only the position, normals
 // and brake lamps change at draw time, independently of the source OBJ axes.
-const fleetCache=new Map();
-function streetCar(id,X,Z,yaw,braking,display=false){
+const fleetCache=new Map(),fleetBuffers=new Map();
+let fleetView=null;
+function fleetGeometry(id){
  if(!fleetCache.has(id)){
   const raw=Uint8Array.from(atob(fleetData[id]),c=>c.charCodeAt(0));
   const data=new DataView(raw.buffer),word=i=>data.getInt16(i*2,true);
@@ -47,7 +50,26 @@ function streetCar(id,X,Z,yaw,braking,display=false){
   }
   fleetCache.set(id,new Float32Array(V));V=saved;
  }
- const buf=fleetCache.get(id),s=Math.sin(yaw),c=Math.cos(yaw);
+ return fleetCache.get(id);
+}
+// Only the world pass submits cars directly. Keep the CPU path for baked displays.
+function renderCar(id,X,Z,angle,braking){
+ if(!fleetView(X,.85,Z,3,1.2,3))return;
+ let mesh=fleetBuffers.get(id);
+ if(!mesh){
+  const data=fleetGeometry(id);
+  mesh={buffer:gl.createBuffer(),count:data.length/10};
+  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  fleetBuffers.set(id,mesh);
+ }
+ bind(mesh.buffer);
+ gl.uniform4f(un.fleetPose,X,Z,Math.cos(angle),Math.sin(angle));
+ gl.uniform1f(un.fleetMode,braking?2:1);
+ gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+}
+function streetCar(id,X,Z,yaw,braking,display=false){
+ const buf=fleetGeometry(id),s=Math.sin(yaw),c=Math.cos(yaw);
  for(let i=0;i<buf.length;i+=10){
   const m=buf[i+9],tail=m===47,stop=tail&&braking;
   V.push(X+c*buf[i]-s*buf[i+2],buf[i+1]-(display?.014:.049),Z+s*buf[i]+c*buf[i+2],
@@ -57,7 +79,7 @@ function streetCar(id,X,Z,yaw,braking,display=false){
 
 }
 function movingVehicle(id=Rides.current(),x0=x,z0=z,angle=yaw,braking=Handling.braking()){
- if(fleetData[id])return streetCar(id,x0,z0,angle,braking);
+ if(fleetData[id])return (fleetView?renderCar:streetCar)(id,x0,z0,angle,braking);
  const q=vehicles[id],start=V.length;
  const van=q.kind==='van',bike=q.kind==='bike',truck=q.kind==='truck';
  const w=van?1.64:1.48,d=van?3.1:truck?2.85:2.55;
