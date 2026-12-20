@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
     check(b,label+' missing '+$('buttons').innerText);b.click();return b;
    }
    const payouts=[];
-   for(const [name,hot,fail] of [['Red Harvest',false],['Cold Freight',true],['Afterimage',true],['Red Harvest',true,'timeout'],['Cold Freight',true,'citation']]){
+   for(const [name,hot,fail] of [['Night Shift',true],['False Manifest',false],['Red Harvest',false],['Cold Freight',true],['Afterimage',true],['Red Harvest',true,'timeout'],['Cold Freight',true,'citation']]){
     const bank=profile.bank;
     districtDirectory();click('Crew scores');click('North County jobs');click(name);
     const state=businessMissionState(),q=state.active;

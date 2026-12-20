@@ -116,19 +116,19 @@ const StreetLife=(()=>{
  // Search a half-metre walking grid only when returning around a corner.
  function route(n,a,b,detour=false){
   if(!detour&&walkLine(n.x,n.z,a,b))return [[a,b]];
-  const W=241,at=(X,Z)=>Math.round(X*2+120)+W*Math.round(Z*2+448);
+  const W=241,at=(X,Z)=>Math.round(X*2+120)+W*Math.round(Z*2+640);
   const start=at(n.x,n.z),goal=at(a,b),q=[start],prev=new Map([[start,-1]]);
   for(let i=0;i<q.length&&i<12000;i++){
    const p=q[i];
    if(p===goal){
     const path=[[a,b]];
-    for(let j=p;j!==start;j=prev.get(j))path.push([j%W/2-60,Math.floor(j/W)/2-224]);
+    for(let j=p;j!==start;j=prev.get(j))path.push([j%W/2-60,Math.floor(j/W)/2-320]);
     return path.reverse();
    }
    for(const j of [p+1,p-1,p+W,p-W]){
     if(prev.has(j))continue;
-    const X=j%W/2-60,Z=Math.floor(j/W)/2-224;
-    if(Math.abs(X)>58||Z>46||Z< -221||blocked(X,Z,.26)||cityDefenseArea(X,Z))continue;
+    const X=j%W/2-60,Z=Math.floor(j/W)/2-320;
+    if(Math.abs(X)>58||Z>46||Z< -317||blocked(X,Z,.26)||cityDefenseArea(X,Z))continue;
     if(detour&&j!==goal&&(trafficAt(X,Z,.48)||Math.hypot(x-X,z-Z)<.72||
       streetNPCs.some(o=>!o.dead&&o!==n&&Math.hypot(o.x-X,o.z-Z)<.67)))continue;
     prev.set(j,p);q.push(j);

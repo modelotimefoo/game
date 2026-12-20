@@ -107,7 +107,7 @@ function buildCounty(batch,flat){
  }
  // Overlapping skirts lie beyond the county fence, outside playable land.
  function ridge(dx,dz,start,span){
-  const origin=dx?61:225,seed=dx*17+dz*43;
+  const origin=dx?61:321,seed=dx*17+dz*43;
   const rows=[[0,-1],[6,3],[14,8],[22,15],[33,22],[50,13],[64,25],[82,33],[111,-1]];
   const normals=new Map();
   let prev;
@@ -141,7 +141,7 @@ function buildCounty(batch,flat){
   }
  }
  function pine(a,b,h){
-  if(Math.abs(a)<60&&b>-224)boundary(a,b,.5,.5);
+  if(Math.abs(a)<60&&b>-320)boundary(a,b,.5,.5);
   atlasLathe(a,b,[[0,.22],[h*.76,.12]],'#725133',34,7);
   canopy(a,h*.59,b,h*.68,h*.98,a+b,.98+.14*Math.sin(a*7+b),true);
  }
@@ -159,13 +159,13 @@ function buildCounty(batch,flat){
   }
   for(const s of [-1,1]){
    box(s*60.2,.45,-136,.4,.98,176,'#756447',34,true);
-   for(let j=0;j<29;j++)pine(s*(62+3*Math.sin(j*7)),-54-j*6,6+3*Math.sin(j*4));
-   ridge(s,0,-240,198);
+   for(let j=0;j<45;j++)pine(s*(62+3*Math.sin(j*7)),-54-j*6,6+3*Math.sin(j*4));
+   ridge(s,0,-336,294);
   }
   ridge(0,-1,-109,218);
-  box(0,.49,-224.2,120,1,.4,'#756447',34,true);
+  box(0,.49,-320.2,120,1,.4,'#756447',34,true);
   for(let i=-6;i<=6;i++){
-   pine(i*10,-227,8+Math.sin(i)*3);
+   pine(i*10,-323,8+Math.sin(i)*3);
   }
   for(const a of [-18,18]){
    box(a+4.9,1.5,-55,.15,3,.15,dark,46,true);
@@ -213,6 +213,7 @@ function buildCounty(batch,flat){
   box(a,1.09,front+.85,3.34,.14,1.05,cream);
   box(a,1.34,front+.85,.62,.4,.12,'#83e6bc',44);
  }
+ buildIronwood(batch,flat,line,pine,shed);
  batch(-35,-112,26,()=>{
   flat(-35,-108,7,9,-.04,'#bfa77b',31);
   shed(-35,-114,10,10,5,red,'ORCHARD VALE');
@@ -247,5 +248,103 @@ function buildCounty(batch,flat){
   boundary(25,-201,3,3);
   box(40,3,-161,.16,6,.16,dark,46,true);
   for(let j=0;j<6;j++)box(40-j*.48,5.84-j*.12,-161,.49,.94-j*.095,.96-j*.095,j%2?cream:'#dc6429',40);
+ });
+}
+
+// Ironwood freight district. Keep each yard in its own visibility batch.
+function buildIronwood(batch,flat,line,pine,shed){
+ const steel='#32444a',rust='#a75231',paint='#e5b558',wood='#9a673a',white='#eff1dc';
+ function light(a,b){
+  box(a,2.8,b,.14,5.6,.14,steel,46,true);
+  box(a,5.6,b,.25,.18,1.8,steel,46);
+  box(a,5.48,b,.21,.09,1.76,'#ffde94',44);
+  box(a,.34,b,.4,.72,.4,paint,46);
+ }
+ function crate(a,b,hue){
+  box(a,1.2,b,6,2.5,2.6,hue,46,true);
+  for(const s of [-1,1]){
+   for(let j=-2.8;j<3;j+=.36)box(a+j,1.2,b+s*1.31,.08,2.36,.06,hue,46);
+   for(const y of [.1,2.34])box(a,y,b+s*1.33,6,.1,.11,steel,46);
+   for(const side of [-1,1])box(a+s*3.03,1.2,b+side*.51,.07,2.29,.09,white,46);
+  }
+  box(a-1.85,1.6,b+1.36,1.3,.45,.04,white,40);
+ }
+ batch(0,-272,80,()=>{
+  flat(0,-272,120,96,-.085,'#68744d',36);
+  for(const side of [-1,1]){
+   box(side*60.2,.45,-272,.4,.98,96,wood,34,true);
+   for(const [a,b,len] of [[18,-272,96],[48,-268,40.9]]){
+    flat(a*side,b,7.1,len,-.05,'#767a7c',30);
+    for(let j=b-len/2+3;j<b+len/2-1;j+=5){
+     if(Math.min(Math.abs(j+244),Math.abs(j+292))<5)continue;
+     line(a*side,j,.14,2.6,paint);
+     for(const s of [-1,1])line(a*side+s*3.28,j,.1,4.8);
+    }
+   }
+   for(let j=0;j<10;j++)pine(side*(55+j%3),-235-j*8,5+(j*7)%4);
+   for(const a of [6,30,42])pine(a*side,-316,6+a%5);
+   const a=side*18+5;
+   box(a,1.6,-231,.18,3.2,.18,steel,46,true);
+   box(a,2.8,-231,5.4,1.26,.18,steel,46);
+   BriarArt.siteFrame(a,-230.88,0).sign('IRONWOOD',0,2.8,0,5.3,1.2,white,'#874424');
+  }
+  for(const b of [-244,-292]){
+   for(const [a,w] of [[-40.775,38.45],[0,28.9],[40.775,38.45]])flat(a,b,w,7.1,-.05,'#737779',30);
+   for(let a=-56;a<58;a+=5)if(Math.min(Math.abs(Math.abs(a)-18),Math.abs(Math.abs(a)-48))>5)line(a,b,2.5,.14,paint);
+   for(const a of [-43,-13,13,43])light(a,b+4.8);
+  }
+ });
+ batch(-33,-267,34,()=>{
+  flat(-33,-268,21,40,-.065,'#918571',31);
+  shed(-33,-258,16,12,6.3,'#92452f','IRONWOOD MILL');
+  for(const a of [-41,-37]){
+   atlasLathe(a,-267,[[0,1.18],[1,1.18],[1,.88],[13,.69],[13.6,.76]],rust,33,12);
+   boundary(a,-267,2.36,2.36);
+   for(let y=6;y<13;y+=3)atlasLathe(a,-267,[[y,.94],[y+.72,.91]],white,35,12);
+  }
+  for(const a of [-38,-28])for(const b of [-275,-282]){
+   for(let i=0;i<5;i++)box(a,.18+i*.38,b,7-i*.24,.36,3.6,i%2?wood:'#c18c54',34);
+   for(const k of [-2,2])box(a+k,.9,b,.12,1.94,3.64,steel,46);
+   boundary(a,b,7,3.65);
+  }
+ });
+ batch(0,-275,30,()=>{
+  flat(0,-268,27,40,-.06,'#85857c',31);
+  for(const a of [-11,11]){
+   box(a,3.25,-279,.28,6.6,16,'#54636a',46,true);
+   for(let j=0;j<5;j++)box(a*.97,4,-285+j*3, .12,1.8,2.45,'#97afb3',42);
+  }
+  for(const b of [-287,-271]){
+   for(const a of [-7.25,7.25])box(a,3.24,b,7.5,6.6,.26,steel,46,true);
+   box(0,5.75,b,7,1.56,.26,steel,46);
+   box(0,5.48,b,6,.35,.34,paint,46);
+  }
+  box(0,6.66,-279,23,.35,17,'#52636a',37);
+  for(const b of [-285,-279,-273]){
+   box(0,6.28,b,22,.36,.29,steel,46);
+   box(0,6.05,b,6,.12,.25,white,44);
+  }
+  for(const s of [-1,1])line(s*3,-279,.12,17,paint);
+  crate(-7,-282,'#904731');crate(7,-276,'#356e72');
+  box(1.25,.54,-279,1.6,1.2,1.6,wood,34,true);
+  for(const a of [-8,8])crate(a,-256,'#356e72');
+  for(const a of [-11,11])light(a,-269);
+ });
+ batch(33,-280,38,()=>{
+  flat(33,-268,21,40,-.062,'#858478',31);
+  for(let i=0;i<4;i++)for(const s of [-1,1])crate(33+s*5,-254-i*8,[rust,steel,'#39767b',paint][(i+s+1)%4]);
+  for(const b of [-260,-276]){
+   for(const a of [24,42]){
+    box(a,4.4,b,.7,8.9,.8,paint,46,true);
+    box(a,.8,b,1,1.65,1,steel,46);
+   }
+   box(33,9,b,20,1.1,1.1,paint,46);
+   box(33,8.25,b,3,.6,1.5,steel,46);
+   for(const a of [32,34])box(a,6.8,b,.07,2.4,.07,steel,46);
+   box(33,5.54,b,3.6,.32,.53,paint,46);
+  }
+  flat(33,-305,21,17,-.065,'#82817b',31);
+  shed(33,-306,18,12,6,'#306774','FREIGHT DEPOT');
+  for(const a of [-37,-28,-8,8])for(let j=0;j<3;j++)pine(a+j*1.9,-302-j*3,5+j);
  });
 }

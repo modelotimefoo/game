@@ -30,7 +30,7 @@ const assert=require('node:assert/strict');
     }
     if(hp===100||b.dead)failures.push([id,b.x,b.z,s.count]);
    }
-   const rooms=[...doors,['barn',-35,-114,1,5],['hangar',32,-186,1,7]];
+   const rooms=[...doors,['barn',-35,-114,1,5],['hangar',32,-186,1,7],['mill',-33,-258,1,6],['depot',33,-306,1,6],['hall',0,-279,1,8]];
    for(const [id,a,b,f,h] of rooms)chase(id,a+2.35,b+f*(h+1.25),a,b);
    chase('county gate',18,-39,18,-62);
    chase('city return',-18,-61,-18,-38);

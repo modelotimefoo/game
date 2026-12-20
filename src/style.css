@@ -262,3 +262,10 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 #hotbar i[data-state="reload"]::after{color:#ffce7b}
 #hotbar i[data-state="empty"]::after{color:#ff8b7c}
 @media(max-width:540px){#hotbar i[data-ammo]{font-size:8px}}
+
+#patrolCard{--signal:#82baff;border-color:var(--signal);color:var(--signal);background:#0b1926ef;padding:8px 13px 10px;font-variant-numeric:tabular-nums}
+#patrolCard[data-phase=search]{--signal:#ffcf78}
+#patrolCard[data-phase=hidden]{--signal:#7df5cc}
+#patrolCard[data-phase=caught]{--signal:#ff8e77}
+#patrolCard::after{content:"";position:absolute;bottom:0;left:0;height:3px;background:var(--signal);width:var(--left);transition:width .1s linear}
+@media(max-width:740px),(max-height:510px){#patrolCard{top:29%;font-size:11px;max-width:52vw;padding:5px 8px 7px}}

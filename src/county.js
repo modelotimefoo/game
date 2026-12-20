@@ -3,7 +3,9 @@
 const County=(()=>{
  const sites={
   farm:{id:'farm',name:'Orchard Vale Farm',x:-35,z:-107,road:-100},
-  field:{id:'field',name:'Northwind Airfield',x:32,z:-177,road:-170}
+  field:{id:'field',name:'Northwind Airfield',x:32,z:-177,road:-170},
+  mill:{id:'mill',name:'Ironwood Mill',x:-33,z:-250,road:-244},
+  depot:{id:'depot',name:'Freight Depot',x:33,z:-298,road:-292}
  };
  const crops=[
   {name:'Emberbells',cost:30,seconds:60,value:95,color:'#ff4438'},
@@ -139,7 +141,7 @@ const County=(()=>{
   }
   if(!q.final&&q.h<7)return;
   const nx=x+Math.sin(yaw)*driveSpeed*dt,nz=z-Math.cos(yaw)*driveSpeed*dt;
-  x=clamp(nx,-57,57);z=clamp(nz,-218,-51);
+  x=clamp(nx,-57,57);z=clamp(nz,-314,-51);
  }
  function inZone(){return air&&air.h>=7&&Math.hypot(x+35,z+107)<16;}
  function drop(){
@@ -185,25 +187,33 @@ const County=(()=>{
    if(offer)offer[1]();
    return;
   }
-  if(districtPin===id)districtPin=null;return id==='farm'?farm():hangar();}
+  if(districtPin===id)districtPin=null;
+  if(id==='mill'||id==='depot'){
+   const action=Scores.countyAction(id);
+   if(action)return localPanel(sites[id].name,'Ironwood · North County',[action,leaveLocal],'FREIGHT OFFICE');
+   return notice('Finish your active route first');
+  }
+  return id==='farm'?farm():hangar();}
  return {sites,update,aim,open,delivery,drop,flight,view,instruction,fleet,crops,get air(){return air;},land(){air.returning=true;},reset(){air=null;}};
 })();
 
 function countyRects(draw){
- draw(0,-136,120,176,'#304e38');
+ draw(0,-184,120,272,'#304e38');
  for(const [a,b,w,d] of [[-40,-74,32,34],[0,-74,22,38],[-39,-144,30,32],[0,-136,22,52],[38,-79,25,25],[0,-197,22,36],[-40,-195,30,33]]){
   draw(a,b,w,d,'#687643');
   for(let j=-w/2+1;j<w/2;j+=4)draw(a+j,b,1.6,d,'#526338');
  }
- for(const s of [-1,1])draw(18*s,-136,7.1,176,'#697878');
- for(const b of [-100,-170])draw(0,b,120,7.1,'#697878');
+ for(const s of [-1,1])draw(18*s,-184,7.1,272,'#697878');
+ for(const s of [-1,1])draw(48*s,-268,7.1,48,'#697878');
+ for(const [a,b,w,d,col] of [[-33,-258,16,12,'#bc673c'],[33,-306,18,12,'#66aab2'],[0,-279,22,16,'#60727a'],[33,-265,14,24,'#806b52'],[-33,-279,16,13,'#98714b']])draw(a,b,w,d,col);
+ for(const b of [-100,-170,-244,-292])draw(0,b,120,7.1,'#697878');
  draw(49,-164,12,106,'#414e53');
  for(let b=-210;b<-110;b+=8)draw(49,b,1,4,'#ddd8bd');
  draw(32,-154,16,16,'#647780');
  draw(-35,-114,12,11,'#df8659');draw(32,-186,18,14,'#72b9c7');
 }
 function countyMap(){
- let svg='<svg class="city-map county-map" viewBox="-114 -229 228 282" role="group" aria-label="North County and Briar"><rect x="-114" y="-229" width="228" height="282" fill="#102628"/>';
+ let svg='<svg class="city-map county-map" viewBox="-114 -325 228 378" role="group" aria-label="North County and Briar"><rect x="-114" y="-325" width="228" height="378" fill="#102628"/>';
  const rect=(a,b,w,d,fill)=>{svg+='<rect x="'+(a-w/2)+'" y="'+(b-d/2)+'" width="'+w+'" height="'+d+'" fill="'+fill+'"/>';};
  countyRects(rect);mapRects(rect);
  for(const p of Object.values(County.sites)){
@@ -211,7 +221,8 @@ function countyMap(){
   svg+=MapMarks.svg(p,p.x,p.z,10);
   svg+='<rect x="'+(a-39)+'" y="'+(b-7)+'" width="78" height="14" rx="3" fill="#12262b"/><text x="'+a+'" y="'+(b+2)+'" font-size="6" text-anchor="middle" fill="#f9ede2">'+p.name+'</text><rect data-site="'+p.id+'" aria-label="Route to '+p.name+'" x="'+(a-40)+'" y="'+(b-8)+'" width="80" height="20"/>';
  }
- const path=districtTrail(destination());
+ const target=destination(),path=districtTrail(target);
+ if(target)svg+='<circle cx="'+target.x+'" cy="'+target.z+'" r="3" fill="#7afde9" stroke="#12262b" pointer-events="none"/>';
  if(path.length)svg+='<polyline points="'+path.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#7afde9" stroke-width="2" pointer-events="none"/>';
- return svg+'<text x="-107" y="-210" fill="#eff4df" font-size="7">N ↑</text><text x="-108" y="4" fill="#eff4df" font-size="7">BRIAR</text><circle pointer-events="none" cx="'+x+'" cy="'+z+'" r="3" fill="#ffca6b"/></svg>';
+ return svg+'<text x="-107" y="-310" fill="#eff4df" font-size="7">N ↑</text><text x="-108" y="4" fill="#eff4df" font-size="7">BRIAR</text><circle pointer-events="none" cx="'+x+'" cy="'+z+'" r="3" fill="#ffca6b"/></svg>';
 }

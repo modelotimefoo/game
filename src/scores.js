@@ -10,11 +10,15 @@ const Scores=(()=>{
   ['The House Cut','print','books','tower',1150,'Pick up the stolen crown','Lift the certificate','Rig the private auction'],
   ['Red Harvest','field','barn','field',365,'Take the forged manifest','Steal the orchid shipment','Load the getaway plane'],
   ['Cold Freight','farm','hangar','farm',410,'Collect the stolen keys','Lift the sealed flight case','Fence the missing cargo'],
-  ['Afterimage','farm','gallery','field',590,'Pick up the replica','Switch the paintings','Sell the original at Northwind']
+  ['Afterimage','farm','gallery','field',590,'Pick up the replica','Switch the paintings','Sell the original at Northwind'],
+  ['Night Shift','mill','freight','depot',540,'Steal the mill access badge','Lift the sealed payroll case','Fence the payroll at the depot'],
+  ['False Manifest','depot','millVault','field',680,'Take the forged waybill','Steal the mill ledger','Sell the records at Northwind']
  ];
  const cargo={
   barn:{id:'barn',name:'Orchard Vale barn',x:-32.75,z:-114,road:-100},
-  hangar:{id:'hangar',name:'Northwind hangar',x:38.25,z:-186,road:-170}
+  hangar:{id:'hangar',name:'Northwind hangar',x:38.25,z:-186,road:-170},
+  freight:{id:'freight',name:'Sorting hall',x:-.5,z:-279,road:-292},
+  millVault:{id:'millVault',name:'Mill floor',x:-33,z:-258,road:-244}
  };
  const north=p=>!!County.sites[p[1]];
  const owned=p=>north(p)||cityState().lots[p[1]]&&cityState().lots[p[3]];

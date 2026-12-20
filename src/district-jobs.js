@@ -178,7 +178,7 @@ function districtDirectory(group=""){
  const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,...recent.map(id=>lookup[id])];
  function detail(p){
   const owned=cityState().lots[p.id];
-  const status=p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':'';
+  const status=p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':p.id==='mill'||p.id==='depot'?'Ironwood jobs':'';
   const tag=p.kind==='row'?StreetJobs.vaultTag(p.id):status|| (owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':''));
   return '<small>'+(tag?tag+' · ':'')+Math.ceil(Math.hypot(x-p.x,z-p.z))+' m</small>';
  }
@@ -250,18 +250,18 @@ function districtTrail(target){
   target={...target,x:front.x,z};
  }
  const clearance=driving?2.82:.31;
- const w=481,h=1089,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+224)*4);
- const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-224];
+ const w=481,h=1473,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
+ const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-320];
  if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
    const left=Math.max(0,Math.ceil((o.l+60-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+60+clearance)*4));
    if(left>right)continue;
-   for(let j=Math.max(0,Math.ceil((o.f+224-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+224+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
+   for(let j=Math.max(0,Math.ceil((o.f+320-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   if(clearance>1)for(const [a,b,u,v] of pavements){
    const left=Math.max(0,Math.ceil((a-u+60-clearance)*4)),right=Math.min(w-1,Math.floor((a+u+60+clearance)*4));
-   for(let j=Math.max(0,Math.ceil((b-v+224-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+224+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
+   for(let j=Math.max(0,Math.ceil((b-v+320-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   let tail=0;
   for(let r=0;r<=5&&!tail;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){

@@ -11,7 +11,7 @@ const Rides=(()=>{
   if(!site||survival||active||parked.some(p=>Math.hypot(p.x-site.x,p.z-site.road)<12))return;
   const id='compact',angle=site.x<0?Math.PI/2:-Math.PI/2;
   for(const shift of [5,-5,9,-9,0]){
-   const a=site.x+shift,b=site.road-1.98;
+   const a=site.x+shift,b=site.road+(site.id==='mill'?1.98:-1.98);
    if(!vehicleClear(a,b,angle,vehicles[id])||trafficAt(a,b,2.2)||Math.hypot(x-a,z-b)<3)continue;
    parked.push({x:a,z:b,yaw:angle,id,crew:true});
    return;
@@ -19,7 +19,7 @@ const Rides=(()=>{
  }
  function scatter(){
   const pool=['compact','coupe','sedan','luxury','pickup','icecream'];
-  for(const Z of [-170,-100,-40,-12,12,40]){
+  for(const Z of [-292,-244,-170,-100,-40,-12,12,40]){
    for(const lane of [-35,0,35]){
     const X=lane+Math.random()*12-6,id=pool[Math.floor(Math.random()*pool.length)];
     const p={x:X,z:Z+(Math.random()<.5?1.67:-1.67),yaw:Math.PI/2,id};
@@ -124,7 +124,7 @@ const Rides=(()=>{
  function saleMap(d){
   const reward=active.theft.clean?'Includes a $90 bonus. Avoid hard crashes and citations.':'Base offer · Clean bonus lost';
   panel('STOLEN VEHICLE',d.name,
-   '<div class="district-guide">'+cityMap()+'<div><section class="route-card"><small>'+vehicles[active.id].name+'</small><h3>'+dollars(quote())+' offer</h3><p>'+reward+'</p></section><p>Lose the police. Stop in the mint ring and press E to sell.</p><p>Park with G to keep the deal on this car during your session.</p></div></div>',
+   '<div class="district-guide">'+(z< -48?countyMap():cityMap())+'<div><section class="route-card"><small>'+vehicles[active.id].name+'</small><h3>'+dollars(quote())+' offer</h3><p>'+reward+'</p></section><p>Lose the police. Stop in the mint ring and press E to sell.</p><p>Park with G to keep the deal on this car during your session.</p></div></div>',
    [['Keep driving',()=>play()],['Cancel route',()=>{if(buyer()===d)delete active.theft.drop;play();}]]);
   $('modal').dataset.screen='directory';
  }

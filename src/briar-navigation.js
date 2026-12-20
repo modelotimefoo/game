@@ -18,7 +18,7 @@ function carBody(a,b,angle,q){
 }
 function vehicleClear(a,b,angle,q){
  const intersects=carBody(a,b,angle,q);
- if(Math.abs(a)>57.8||b>45.8||b< -221)return false;
+ if(Math.abs(a)>57.8||b>45.8||b< -317)return false;
  // Subtract all pavement rectangles, including corners at junctions.
  for(const o of pavements)if(intersects(...o))return false;
  return !sol.some(o=>intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
@@ -29,23 +29,29 @@ const pavements=(()=>{
   return [(a+b)/2,(b-a)/2];
  });
  const city=bands(Briar.east,60).flatMap(([x,w])=>bands(Briar.south,48).map(([z,d])=>[x,z,w,d]));
- const rows=[[-224,-173.55],[-166.45,-103.55],[-96.45,-48]];
- return city.concat(bands([-18,18],60).flatMap(([a,w])=>rows.map(([l,r])=>[a,(l+r)/2,w,(r-l)/2])));
+ const rows=[[-320,-295.55],[-240.45,-173.55],[-166.45,-103.55],[-96.45,-48]];
+ const mill=bands([-48,-18,18,48],60).map(([a,w])=>[a,-268,w,20.45]);
+ return city.concat(mill,bands([-18,18],60).flatMap(([a,w])=>rows.map(([l,r])=>[a,(l+r)/2,w,(r-l)/2])));
 })();
 
 // Rotate the western circuit by half a turn for the east side, preserving lane handedness.
 const lane={l:Briar.east[0]+1.75,r:Briar.east[1]-1.75,f:Briar.south[0]+1.75,k:Briar.south[2]-1.75,radius:3.15};
-const lapLength=2*(lane.r-lane.l+lane.k-lane.f-4*lane.radius)+2*Math.PI*lane.radius;
+const millLane={l:-46.25,r:46.25,f:-290.25,k:-245.75,radius:3.15};
+const circuitLength=q=>2*(q.r-q.l+q.k-q.f-4*q.radius)+2*Math.PI*q.radius;
+const lapLength=circuitLength(lane),millLap=circuitLength(millLane);
 const districtCars=['compact','coupe','sedan','luxury','pickup','icecream','coupe'].map((id,i)=>({id,at:i*lapLength/7,speed:0}));
 for(const [i,id] of ['coupe','sedan','compact','luxury','sedan'].entries())
  districtCars.push({id,at:(i+.45)*lapLength/5,speed:0,east:true});
+for(const [i,id] of ['pickup','sedan','compact','pickup'].entries())
+ districtCars.push({id,at:(i+.4)*millLap/4,speed:0,mill:true});
 function trafficPoint(car,offset=0){
+ if(car.mill)return lanePoint(car.at+offset,millLane,millLap);
  const p=lanePoint(car.at+offset);
  return car.east?{x:-p.x,z:-p.z,yaw:p.yaw+Math.PI}:p;
 }
-function lanePoint(distance){
- const {l,r,f,k,radius:R}=lane;
- let t=(distance%lapLength+lapLength)%lapLength;
+function lanePoint(distance,circuit=lane,length=lapLength){
+ const {l,r,f,k,radius:R}=circuit;
+ let t=(distance%length+length)%length;
  for(const [a,b,angle,len] of [[l+R,f,Math.PI/2,r-l-2*R],[r,f+R,Math.PI,k-f-2*R],[r-R,k,Math.PI*1.5,r-l-2*R],[l,k-R,Math.PI*2,k-f-2*R]]){
   const X=Math.sin(angle),Z=-Math.cos(angle);
   if(t<=len)return {x:a+t*X,z:b+t*Z,yaw:angle};
@@ -61,18 +67,21 @@ function lanePoint(distance){
 function returnTraffic(car){
  if(!(t>=car.returnAt))return;
  car.returnAt=t+2;
+ const length=car.mill?millLap:lapLength;
  for(let i=0;i<16;i++){
-  const offset=i*lapLength/16,p=trafficPoint(car,offset);
+  const offset=i*length/16,p=trafficPoint(car,offset);
   if(Math.hypot(p.x-x,p.z-z)<44||trafficAt(p.x,p.z,3.3)||
      !vehicleClear(p.x,p.z,p.yaw,vehicles[car.id])||
      [...streetNPCs,...Patrol.units].some(n=>!n.dead&&Math.hypot(n.x-p.x,n.z-p.z)<4))continue;
-  car.at=(car.at+offset)%lapLength;car.speed=0;car.taken=false;delete car.returnAt;
+  car.at=(car.at+offset)%length;car.speed=0;car.taken=false;delete car.returnAt;
   break;
  }
 }
 function trafficStep(dt){
  for(const car of districtCars){
+  if(car.mill?z> -155:z< -135)continue;
   if(car.taken){returnTraffic(car);continue;}
+  const length=car.mill?millLap:lapLength;
   const p=trafficPoint(car),near=trafficPoint(car,3.8);
   const obstructed=point=>{
    const q=vehicles[car.id],{x:a,z:b,yaw:angle}=point;
@@ -81,9 +90,9 @@ function trafficStep(dt){
     Rides.parked.some(o=>carsOverlap(a,b,angle,q,o));
   };
   const wait=obstructed(near)||
-   districtCars.some(q=>!q.taken&&q!==car&&q.east===car.east&&(q.at-car.at+lapLength)%lapLength<7.1);
+   districtCars.some(q=>!q.taken&&q!==car&&q.east===car.east&&q.mill===car.mill&&(q.at-car.at+length)%length<7.1);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
-  const at=(car.at+car.speed*dt)%lapLength,next=trafficPoint(car,car.speed*dt);
+  const at=(car.at+car.speed*dt)%length,next=trafficPoint(car,car.speed*dt);
   const swept=carBody(next.x,next.z,next.yaw,vehicles[car.id]);
   const conflict=n=>!n.dead&&(Math.hypot(next.x-n.x,next.z-n.z)<2.99||swept(n.x,n.z,.35,.35));
   if(!obstructed(next)&&!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n)))car.at=at;
@@ -148,11 +157,15 @@ function resetStreetNPCs(){
   for(const x of [l+1.21,r-1.21])add([[x,f+2.4],[x,k-2.4]]);
  }
  for(const z of [-44.61,44.69])add([[-54,z],[54,z]]);
+ for(const [a,b,u,v] of [[-41,-249,-25,-249],[-33,-272,-33,-285],[33,-253,33,-284],[25,-297,41,-297],[-9,-265,9,-265],[12,-272,12,-285]]){
+  add([[a,b],[u,v]]);
+ }
 }
 function cityLifeTick(dt){
  if(!hub||raid||survival||districtInterior||ofloor)return;
  trafficStep(dt);
  for(const n of streetNPCs){
+  if(!n.mood&&Math.abs(n.z-z)>135)continue;
   if(StreetLife.react(n,dt))continue;
   if(n.pause>0){n.pause-=dt;continue;}
   const q=n.route[n.i],dx=q[0]-n.x,dz=q[1]-n.z,d=Math.hypot(dx,dz);
@@ -182,8 +195,8 @@ function mapRects(rect){
 let miniBase;
 function districtMiniMap(){
  const county=z<-47||destination()?.z<-48;
- const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:124),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-145,-34):0))*S;
- const title=county?'NORTH COUNTY':'BRIAR DISTRICT';
+ const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:124),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-240,-34):0))*S;
+ const title=z< -224?'IRONWOOD':county?'NORTH COUNTY':'BRIAR DISTRICT';
  if(c.previousElementSibling.textContent!==title)c.previousElementSibling.textContent=title;
  // The district backdrop is fixed. Keep route, police and traffic live.
  const key=county?null:c.width+'|'+Number(renovated('wing'))+'|'+Object.keys(cityState().lots).filter(id=>cityState().lots[id]).join(',');
@@ -263,6 +276,8 @@ const MapMarks=(()=>{
   hardware:'M2 13L10 5M6 3L9 1L15 7L12 10Z',
   laundry:'M2 1H14V15H2ZM2 5H14M11 10A3 3 0 1 1 5 10A3 3 0 1 1 11 10',
   tower:'M6 11V4L14 2V10M6 11Q1 10 2 14Q6 15 6 11M14 10Q9 9 10 13Q14 14 14 10',
+  mill:'M2 14V6L7 3V7L12 3V7H14V14ZM5 10H6M9 10H10',
+  depot:'M2 14V5L8 2L14 5V14M4 14V7H12V14M4 10H12',
   farm:'M1 7L4 3L8 1L12 3L15 7M3 6V14H13V6M6 14V9H10V14M8 2V5',
   field:'M8 1V14M1 9L8 5L15 9M5 15L8 13L11 15',
   car:'M2 12V8L4 4H12L14 8V12H2M3 8H13M4 12V14M12 12V14',

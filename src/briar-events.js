@@ -1,13 +1,25 @@
 'use strict';
 const Patrol=(()=>{
- let footAt=0,radioAt=0;
+ let footAt=0,radioAt=0,still=0,windowTime=1;
+ const radius=()=>10+2*level;
+ const outside=()=>lead&&Math.hypot(x-lead.x,z-lead.z)>radius();
+ const hiding=()=>still>=1;
+ function searchFor(seconds){still=0;search=windowTime=seconds;}
+ function fade(dt,inside){
+  const quiet=driving?Math.abs(driveSpeed)<.25&&!keys.has('KeyH'):stanceY<1.15&&!walking;
+  still=!inside&&outside()&&quiet?still+dt:0;
+  search-=dt*(hiding()?2:1);
+  if(search<=0){
+   clear();notice('Patrol stood down');tone(450,670,.15,.035,'sine');
+  }
+ }
  let units=[],level=0,delay=0,contact=0,search=0,lead=null,serial=0,seen=false;
- function clear(){resetCar();footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
+ function clear(){resetCar();still=footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
  function report(severity){
   if(!hub||raid||survival)return;
   if(!level)delay=1.75-.3*severity;
   level=Math.min(3,Math.max(severity,level+1));
-  lead={x,z};search=11+level*3;seen=false;
+  lead={x,z};searchFor(11+level*3);seen=false;
  }
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  // A cruiser follows the last stretch of road the patrol actually saw.
@@ -95,16 +107,16 @@ const Patrol=(()=>{
   const candidates=[];
   for(let i=0;i<24;i++){
    const angle=yaw+Math.PI+i*2.4,r=11+i%5;
-   const X=x+r*Math.sin(angle),Z=z-r*Math.cos(angle);
-   if(Math.abs(X)>58||Z>46||Z< -220||cityDefenseArea(X,Z)||blocked(X,Z,.35)||trafficAt(X,Z,.46)||
+   const X=lead.x+r*Math.sin(angle),Z=lead.z-r*Math.cos(angle);
+   if(Math.hypot(X-x,Z-z)<9||Math.abs(X)>58||Z>46||Z< -316||cityDefenseArea(X,Z)||blocked(X,Z,.35)||trafficAt(X,Z,.46)||
     units.some(n=>Math.hypot(n.x-X,n.z-Z)<3)||streetNPCs.some(n=>!n.dead&&Math.hypot(n.x-X,n.z-Z)<.86))continue;
-   const open=walkLine(X,Z,x,z);if(z< -48&&!open)continue;
+   const open=walkLine(X,Z,lead.x,lead.z);if(lead.z< -48&&!open)continue;
    candidates.push({x:X,z:Z,rank:(open?2:0)+Math.cos(angle-yaw)*4+i*.03});
   }
   const p=candidates.sort((a,b)=>a.rank-b.rank)[0];
   if(!p)return;
   if(t>=radioAt){Motion.dispatch(p);radioAt=t+3;}
-  units.push({...p,id:serial++,angle:Math.atan2(x-p.x,p.z-z),speed:0,stride:0,plan:0,stun:0,check:0});
+  units.push({...p,id:serial++,angle:Math.atan2(lead.x-p.x,p.z-lead.z),speed:0,stride:0,plan:0,stun:0,check:0});
  }
  function hurt(n,lethal=true){
   if(!units.includes(n))return;
@@ -121,7 +133,7 @@ const Patrol=(()=>{
   const inside=districtInterior||ofloor||cityDefenseArea(x,z)||nearMart()||kioskHere();
   if(inside||County.air){
    contact=0;seen=false;
-   if((search-=dt)<=0){clear();notice('Patrol stood down');}
+   fade(dt,true);
    return;
   }
   delay-=dt;
@@ -129,8 +141,8 @@ const Patrol=(()=>{
   const pursuit=driving&&level>=2&&Math.abs(driveSpeed)>3;
   if(delay<=0&&!pursuit&&(!dispatched||seen)&&units.length<level){spawn();delay=1.18;}
   seen=tail(dt)||units.some(n=>t>=n.stun&&Math.hypot(n.x-x,n.z-z)<24&&walkLine(n.x,n.z,x,z));
-  if(seen){lead={x,z};search=9+level*2;}
-  else if((search-=dt)<=0){clear();notice('Patrol stood down');return;}
+  if(seen){lead={x,z};searchFor(9+level*2);}
+  else{fade(dt,false);if(!level)return;}
   let near=!!car&&driving&&Math.abs(driveSpeed)<1.5&&distance(car,{x,z})<7.6&&t-car.lastSeen<.12;
   for(const n of units){
    if(t<n.stun)continue;
@@ -142,7 +154,7 @@ const Patrol=(()=>{
     n.speed=0;n.angle=n.reaching?Math.atan2(x-n.x,n.z-z):n.angle+dt*1.32;continue;
    }
    n.plan-=dt;
-   if(pursuit&&d>3&&direct){
+   if(seen&&pursuit&&d>3&&direct){
     const side=(n.x-x)*Math.cos(yaw)+(n.z-z)*Math.sin(yaw)<0?-1:1;
     n.path=[[x+side*3.25*Math.cos(yaw),z+side*3.25*Math.sin(yaw)]];
     n.plan=0;
@@ -150,7 +162,7 @@ const Patrol=(()=>{
    else if(!n.path||n.plan<=0){n.path=StreetLife.route(n,lead.x,lead.z);n.plan=.84;}
    while(n.path.length>1&&Math.hypot(n.x-n.path[0][0],n.z-n.path[0][1])<.25)n.path.shift();
    const [a,b]=n.path[0],heading=Math.atan2(a-n.x,n.z-b);
-   const pace=!seen&&distance(n,lead)<4?1.85:Math.min(5.65,3.68+level*.39+Math.min(.78,d*.045));
+   const pace=!seen&&distance(n,lead)<4?1.85:Math.min(5.65,3.68+level*.39+Math.min(.78,distance(n,lead)*.045));
    n.speed=Math.min(pace,n.speed+dt*8.4);
    let moved=false;
    for(const turn of [0,.6,-.6,1.23,-1.23,1.62,-1.62]){
@@ -193,6 +205,13 @@ const Patrol=(()=>{
   }
  }
  function map(g,X,Z){
+  if(level&&!seen&&lead){
+   const a=X(lead.x),b=Z(lead.z);
+   g.save();g.beginPath();g.arc(a,b,Math.abs(X(radius())-X(0)),0,Math.PI*2);
+   g.fillStyle='#f7ae3f2e';g.fill();g.strokeStyle='#ffcb70';g.lineWidth=1.5;
+   g.setLineDash([4,3]);g.stroke();g.restore();
+   g.fillStyle='#ffd687';g.fillRect(a-2,b-2,4,4);
+  }
   if(car)MapMarks.draw(g,'car',X(car.x),Z(car.z),13,Math.sin(t*10)>0?'#72bcff':'#ff625e');
   for(const n of units){
    g.fillStyle=Math.sin(t*10)>0?'#79bdff':'#ff7875';g.beginPath();g.arc(X(n.x),Z(n.z),4,0,Math.PI*2);g.fill();
@@ -200,10 +219,24 @@ const Patrol=(()=>{
  }
  function label(){
   if(!level||!hub||raid||survival)return '';
-  return 'PATROL  '+('★'.repeat(level))+'  /  '+(contact?'Citation in '+Math.ceil(2-contact)+'s':
-   seen?(car?'Cruiser · '+Math.round(distance(car,{x,z}))+' m':'Pursuit'):!units.length&&!dispatched?'Responding':'Searching · '+Math.ceil(search)+'s');
+  const stars='★'.repeat(level)+'  /  ';
+  if(contact)return stars+'Citation in '+(2-contact).toFixed(1)+'s';
+  if(seen)return stars+(car?'Cruiser · '+Math.round(distance(car,{x,z}))+' m':'Pursuit');
+  if(hiding())return stars+'Lying low · 2× · '+Math.ceil(search/2)+'s';
+  const hint=outside()?(driving?'Stop to hide':'Crouch & stop'):'Leave amber circle';
+  return stars+(!units.length&&!dispatched?'Responding':'Searching')+' · '+Math.ceil(search)+'s'+(districtInterior||ofloor||County.air?'':' · '+hint);
  }
- return {carHit,get wanted(){return level>0;},get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return units;}};
+ function display(p){
+  const text=mode==='play'?label():'';
+  if(p.textContent!==text)p.textContent=text;
+  p.hidden=!text;
+  if(!text)return;
+  const phase=contact?'caught':seen?'chase':hiding()?'hidden':'search';
+  if(p.dataset.phase!==phase)p.dataset.phase=phase;
+  const fill=Math.round(100*(contact?contact/2:seen?1:search/windowTime))+'%';
+  if(p.style.getPropertyValue('--left')!==fill)p.style.setProperty('--left',fill);
+ }
+ return {display,carHit,get wanted(){return level>0;},get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return units;}};
 })();
 const Tour=(()=>{
  let step=-1,origin,oldPin,view;
@@ -221,7 +254,7 @@ const Tour=(()=>{
  }
  function update(){
   const el=$('tourCard'),p=$('patrolCard');
-  p.textContent=mode==='play'?Patrol.label():'';p.hidden=!p.textContent;
+  Patrol.display(p);
   el.hidden=true;
   if(step<0)return;
   if(!hub||!session||raid||survival){end();return;}

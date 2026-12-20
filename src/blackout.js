@@ -1,9 +1,9 @@
 'use strict';
 const Blackout=(()=>{
- const W=241,H=545,N=W*H,mask=new Uint8Array(N),parents=new Int32Array(N),queue=new Int32Array(N);
- const idx=(a,b)=>Math.round(a*2+120)+Math.round(b*2+448)*W;
- const point=i=>[i%W/2-60,Math.floor(i/W)/2-224];
- const inside=(a,b)=>Math.abs(a)<58&&b> -221&&b<46;
+ const W=241,H=737,N=W*H,mask=new Uint8Array(N),parents=new Int32Array(N),queue=new Int32Array(N);
+ const idx=(a,b)=>Math.round(a*2+120)+Math.round(b*2+640)*W;
+ const point=i=>[i%W/2-60,Math.floor(i/W)/2-320];
+ const inside=(a,b)=>Math.abs(a)<58&&b> -317&&b<46;
  const dist=o=>Math.hypot(o.x-x,o.z-z);
  const pick=list=>list[Math.floor(Math.random()*list.length)];
  const colors={boost:"#ffe784",supply:'#daafff',crate:'#78faff',wall:'#ff9e66',build:'#ffdf83',drop:'#91fca7',car:'#79acff'};
@@ -29,19 +29,19 @@ const Blackout=(()=>{
   mask.fill(0);
   for(const o of sol){
    const l=Math.max(0,Math.ceil((o.l-.32)*2+120)),r=Math.min(W-1,Math.floor((o.r+.32)*2+120));
-   for(let row=Math.max(0,Math.ceil((o.f-.32)*2+448));row<=Math.min(H-1,(o.k+.32)*2+448);row++)if(l<=r)mask.fill(1,row*W+l,row*W+r+1);
+   for(let row=Math.max(0,Math.ceil((o.f-.32)*2+640));row<=Math.min(H-1,(o.k+.32)*2+640);row++)if(l<=r)mask.fill(1,row*W+l,row*W+r+1);
   }
   for(const q of Rides.parked)markCar(q);
   flow(s);
   function add(kind,a,b,more={}){
    let best=Infinity,q;
    for(let i=0;i<s.count;i++){
-    const j=queue[i],X=j%W/2-60,Z=Math.floor(j/W)/2-224,d=(X-a)**2+(Z-b)**2;
+    const j=queue[i],X=j%W/2-60,Z=Math.floor(j/W)/2-320,d=(X-a)**2+(Z-b)**2;
     if(d<best&&!Rides.hit(X,Z,.51)){best=d;q={kind,x:X,z:Z,...more};}
    }
    s.sites.push(q);return q;
   }
-  s.boxes=[[18,12],[-18,12],[18,-12],[-52,-40],[52,40],[-35,-113],[32,-184],[18,-100],[-18,-170],[0,-170]];
+  s.boxes=[[18,12],[-18,12],[18,-12],[-52,-40],[52,40],[-35,-113],[32,-184],[18,-100],[-18,-170],[0,-170],[-33,-244],[33,-292],[0,-275]];
   s.box=add('crate',18,12,{price:500});
   for(const [id,key,price] of [['print','mp5',550],['tower','ak',900],['gallery','awp',1100],['motors','m4',950],['barber','usp',350],['studio','rocket',1800]]){
    const p=Briar.byId[id],front=p.z+p.face*p.d/2;
@@ -50,10 +50,10 @@ const Blackout=(()=>{
   for(const [a,b] of [[0,7.5],[0,-8],[-14,12],[14,-12],[-18,-32],[18,32],[-42,12],[44,-12],[-18,26],[18,-26]]){
    add('build',a,b,{hp:0,until:0});
   }
-  for(const [a,b,key,price] of [[-35,-118.6,'frost',750],[32,-192.6,'arc',1200],[39.8,-5.2,'nova',1050]]){
+  for(const [a,b,key,price] of [[-35,-118.6,'frost',750],[32,-192.6,'arc',1200],[39.8,-5.2,'nova',1050],[-33,-252,'m4',950],[33,-300,'ak',900]]){
    add('wall',a,b+.8,{key,price,face:1,wall:b});
   }
-  for(const [a,b] of [[-18,-62],[18,-62],[-35,-105],[32,-175],[-18,-135],[18,-135],[49,-195]])add('build',a,b,{hp:0,until:0});
+  for(const [a,b] of [[-18,-62],[18,-62],[-35,-105],[32,-175],[-18,-135],[18,-135],[49,-195],[-18,-244],[18,-292],[0,-268]])add('build',a,b,{hp:0,until:0});
   for(const q of Briar.cabinets)add('supply',q.x,q.z+q.face*.95,{id:q.id});
   moveBox(s,true);
   s.drops.push({kind:'drop',x:3,z:12,key:'usp',until:Infinity});
@@ -61,6 +61,7 @@ const Blackout=(()=>{
    const p=Briar.byId[id];
    s.drops.push({kind:'drop',x:p.x,z:p.z,key,until:Infinity});
   }
+  s.drops.push({kind:'drop',key:'mp5',x:0,z:-282,until:Infinity});
   play();notice('Briar After Dark · E to pick up · M for map');hud();
  }
  function moveBox(s,first=false){
@@ -118,7 +119,7 @@ const Blackout=(()=>{
    const k=queue[i];
    for(let l=0;l<4;l++){
     const j=k+offsets[l];
-    if(parents[j]!==-1||mask[j]||j%W<4||j%W>236||j<6*W||j>=541*W)continue;
+    if(parents[j]!==-1||mask[j]||j%W<4||j%W>236||j<6*W||j>=(H-4)*W)continue;
     parents[j]=k;steps[j]=steps[k]+1;queue[count++]=j;
    }
   }
@@ -749,7 +750,7 @@ const Blackout=(()=>{
  }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
-  const scale=wide?c.height/282:c.width/124,center=wide?-88:clamp(z,-164,0);
+  const scale=wide?c.height/378:c.width/124,center=wide?-136:clamp(z,-260,0);
   const X=v=>(wide?125:c.width/2)+v*scale,Z=v=>c.height/2+(v-center)*scale;
   c.previousElementSibling.textContent=wide?'BRIAR + NORTH COUNTY':z< -48?'NORTH COUNTY':'BRIAR / BLACKOUT';
   g.fillStyle='#08141b';g.fillRect(0,0,c.width,c.height);
@@ -768,7 +769,7 @@ const Blackout=(()=>{
    g.fillStyle='#a6e4ec';g.fillText('BOX MOVES AFTER',270,385);
    g.fillStyle='#fff';g.font='bold 19px system-ui';g.fillText((3-(s.rolls||0)%3)+' more roll'+((s.rolls||0)%3===2?'':'s'),270,412);
    g.font='bold 14px system-ui';g.fillStyle='#ffbf97';g.fillText('M   Close map',270,467);
-   for(const [label,a,b] of [['AIRFIELD',0,-201],['ORCHARD VALE',0,-123],['BRIAR',0,-51]]){
+   for(const [label,a,b] of [['IRONWOOD',0,-311],['AIRFIELD',0,-201],['ORCHARD VALE',0,-123],['BRIAR',0,-51]]){
     g.fillStyle='#071518e8';g.fillRect(X(a)-62,Z(b)-13,124,21);
     g.fillStyle='#fff';g.textAlign='center';g.fillText(label,X(a),Z(b)+3);
    }
@@ -820,7 +821,7 @@ const Blackout=(()=>{
   [22.6,-8.18,1.16],[-22,-16.1,1.35],[-48.05,-21,1.48],[48.06,24,1.29],
   [-4,-15.95,1.23],[22.3,-35.75,1.8],[-31,36,1.45],[12.5,-57,1.66],
   [-23,-73,1.36],[-30,-106,1.8],[22.05,-101,1.25],[-13,-146,1.3],
-  [27,-175,2.12],[45,-184,1.42],[13,-207,1.54],[-30,-166,1.48]
+  [27,-175,2.12],[45,-184,1.42],[13,-207,1.54],[-30,-166,1.48],[-28,-271,1.6],[24,-265,2.2],[12,-303,1.4]
  ];
  function ruins(){
   for(const [a,b,h] of fires){
