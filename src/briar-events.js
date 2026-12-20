@@ -1,20 +1,22 @@
 'use strict';
 const Patrol=(()=>{
- let footAt=0,radioAt=0,still=0,windowTime=1;
+ let escapeTime=0,footAt=0,radioAt=0,still=0,windowTime=1;
  const radius=()=>10+2*level;
  const outside=()=>lead&&Math.hypot(x-lead.x,z-lead.z)>radius();
  const hiding=()=>still>=1;
- function searchFor(seconds){still=0;search=windowTime=seconds;}
+ function searchFor(seconds){escapeTime=still=0;search=windowTime=seconds;}
  function fade(dt,inside){
   const quiet=driving?Math.abs(driveSpeed)<.25&&!keys.has('KeyH'):stanceY<1.15&&!walking;
   still=!inside&&outside()&&quiet?still+dt:0;
-  search-=dt*(hiding()?2:1);
+  // Reward a sustained getaway after breaking sight, without requiring a stop.
+  escapeTime=!inside&&outside()&&driving&&driveSpeed>=6?escapeTime+dt:0;
+  search-=dt*(hiding()?2:escapeTime>=1.25?1.5:1);
   if(search<=0){
    clear();notice('Patrol stood down');tone(450,670,.15,.035,'sine');
   }
  }
  let units=[],level=0,delay=0,contact=0,search=0,lead=null,serial=0,seen=false;
- function clear(){resetCar();still=footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
+ function clear(){resetCar();escapeTime=still=footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
  function report(severity){
   if(!hub||raid||survival)return;
   if(!level)delay=1.75-.3*severity;
@@ -223,7 +225,8 @@ const Patrol=(()=>{
   if(contact)return stars+'Citation in '+(2-contact).toFixed(1)+'s';
   if(seen)return stars+(car?'Cruiser · '+Math.round(distance(car,{x,z}))+' m':'Pursuit');
   if(hiding())return stars+'Lying low · 2× · '+Math.ceil(search/2)+'s';
-  const hint=outside()?(driving?'Stop to hide':'Crouch & stop'):'Leave amber circle';
+  if(escapeTime>=1.25)return stars+'Searching · Pulling away 1.5× · '+Math.ceil(search/1.5)+'s';
+  const hint=outside()?(driving?'Keep speed or hide':'Crouch & stop'):'Leave amber circle';
   return stars+(!units.length&&!dispatched?'Responding':'Searching')+' · '+Math.ceil(search)+'s'+(districtInterior||ofloor||County.air?'':' · '+hint);
  }
  function display(p){
@@ -264,7 +267,7 @@ const Tour=(()=>{
   if(step===2&&doorOpen)step++;
   if(step===3&&z>5.95)step++;
   if(step>=4)step=districtPin==='mart'?5:4;
-  el.hidden=false;el.textContent='BRIAR TOUR  '+(step+1)+'/6  ·  '+cards[step]+'   [T] End';
+  el.hidden=false;el.textContent='BRIAR TOUR  '+(step+1)+'/6  ·  '+(TouchPad.enabled?TouchPad.tour[step]:cards[step]+'   [T] End');
  }
  return {start,end,counter,update};
 })();

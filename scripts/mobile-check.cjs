@@ -1,0 +1,51 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+ try{
+  const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+  const errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message);});
+  await p.addInitScript(()=>{window.requestAnimationFrame=f=>window.draw=f;});
+  await p.goto(process.env.GAME_URL||'http://localhost:8080/');
+  await p.waitForFunction(()=>Residents.state.ready&&CityRender.state.ready,null,{polling:100});
+  await p.locator('[data-career]').waitFor();
+  await p.getByText('Open office',{exact:true}).tap();
+  const update=()=>p.evaluate(()=>{hud();drawBar();TouchPad.update();TouchPad.hints();});
+  await update();
+  assert.ok(await p.evaluate(()=>TouchPad.enabled&&drag&&!document.pointerLockElement));
+  p.setDefaultTimeout(7000);const tap=code=>p.locator('[data-code="'+code+'"]').tap();
+  const cdp=await p.context().newCDPSession(p);
+  const point=async(code,id)=>{
+   const {x,y,width,height}=await p.locator('[data-code="'+code+'"]').boundingBox();
+   return {x:x+width/2,y:y+height/2,id};
+  };
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints});
+  const stick=await point('stick',1),look={x:420,y:170,id:2};
+  await touch('Start',stick,look);
+  await touch('Move',{...stick,y:stick.y-50},{...look,x:500});
+  assert.ok(await p.evaluate(()=>{const before=z;step(.04);return yaw>.1&&TouchPad.sprint&&z<before;}),'move and aim');
+  await touch('End');
+  await p.locator('#hotbar span').nth(1).tap();
+  assert.equal(await p.evaluate(()=>slot),1);
+  await p.locator('#hotbar span').first().tap();
+  await tap('KeyB');await tap('pause');
+  assert.ok(await p.evaluate(()=>mode!=='play'&&!keys.size&&!TouchPad.side&&!TouchPad.forward));
+  await p.getByText('Resume office',{exact:true}).tap();
+  await p.evaluate(()=>{doorOpen=true;officeBuild();const pos=trafficPoint(districtCars[0]);x=pos.x;z=pos.z-1.65;});
+  await update();await tap('KeyG');await update();await tap('KeyR');await update();
+  assert.equal(await p.evaluate(()=>Rides.buyer()?.name),'Gate 1/2');
+  const gas=await point('KeyW',2),wheel=await point('stick',1);
+  await touch('Start',wheel,gas);await touch('Move',{...wheel,x:wheel.x+23},gas);
+  assert.ok(await p.evaluate(()=>{step(.04);return TouchPad.side>.2&&driveSpeed>0;}),'steer and accelerate');
+  await touch('Cancel');
+  assert.ok(await p.evaluate(()=>!TouchPad.side&&!keys.has('KeyW')));
+  await p.setViewportSize({width:390,height:844});
+  await p.waitForTimeout(200);await update();
+  await tap('KeyG');await update();
+  assert.ok(await p.evaluate(()=>!driving));
+  await p.evaluate(()=>{main();Blackout.start();});await update();await tap('KeyM');
+  assert.ok(await p.evaluate(()=>$('districtMapHud').classList.contains('expanded')));
+  assert.deepEqual(errors,[]);
+  console.log('Touch move, aim, slots, pause, steering, County Run, rotation, Blackout passed');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

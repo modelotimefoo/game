@@ -54,6 +54,8 @@ const assert=require('node:assert/strict');
    x=18;z=-62;yaw=0;vehicleState().active="coupe";driveSpeed=12.5;Patrol.report(2);
    for(let i=0;i<215;i++){z-=.5;update();}
    check(Patrol.label().includes('Searching'),'escape '+Patrol.label());
+   for(let i=0;i<45;i++){z-=.5;update();}
+   check(Patrol.label().includes('Pulling away'),'moving escape '+Patrol.label());
    driveSpeed=0;
    for(let i=0;i<360;i++)update();
    check(!Patrol.label()&&profile.bank===money-90,'escape failed');

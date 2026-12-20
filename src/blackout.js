@@ -8,7 +8,7 @@ const Blackout=(()=>{
  const pick=list=>list[Math.floor(Math.random()*list.length)];
  const colors={boost:"#ffe784",supply:'#daafff',crate:'#78faff',wall:'#ff9e66',build:'#ffdf83',drop:'#91fca7',car:'#79acff'};
  const glyph={boost:"◆",supply:'⬡',crate:'?',wall:'W',build:'+',drop:'↓',car:'▰'};
- function best(){try{return +localStorage.getItem('briar-blackout-best')||0;}catch{return 0;}}
+ function best(){if(Careers.signedIn)return (survival?.career||profile).blackoutBest||0;try{return +localStorage.getItem('briar-blackout-best')||0;}catch{return 0;}}
  function help(){
   panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · H to shove · E to interact · G to drive · M for the map</p>'+legend()+'<p>Hit infected head-on at speed. Heavy infected can stop your car. Drive north to Orchard Vale and Northwind Airfield. The cyan beam marks the mystery box. It moves every three rolls. Gold markers are defense sites. Earn a free build each round. Traps pause between waves. Purple shields mark indoor supplies. Walk over glowing power-ups for ammo, armor, double points or slower infected. Avoid fires.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
  }
@@ -73,9 +73,9 @@ const Blackout=(()=>{
  function end(over){
   const s=survival;if(!s?.city)return;
   const previous=best();
-  try{localStorage.setItem('briar-blackout-best',Math.max(previous,s.wave));}catch{}
+  if(Careers.signedIn)s.career.blackoutBest=Math.max(previous,s.wave);else try{localStorage.setItem('briar-blackout-best',Math.max(previous,s.wave));}catch{}
   $('roundCue').hidden=true;
-  survival=null;s.restore();lastHud="";profile=s.career;driving=false;driveSpeed=0;session=false;
+  survival=null;s.restore();lastHud="";profile=s.career;if(Careers.signedIn)save();driving=false;driveSpeed=0;session=false;
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
   if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>'+s.collected+' power-ups · '+s.bonus+' bonus points</p><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);

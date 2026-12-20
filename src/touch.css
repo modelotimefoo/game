@@ -1,0 +1,49 @@
+.touch{--l:max(10px,env(safe-area-inset-left));--r:max(10px,env(safe-area-inset-right));--b:max(7px,env(safe-area-inset-bottom));--t:max(6px,env(safe-area-inset-top));--btn:clamp(44px,7vmax,58px);overscroll-behavior:none}
+.touch #cv,.touch #hotbar,#touchPad{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.touch #modal{padding:var(--t) var(--r) var(--b) var(--l);z-index:10}
+.touch #modal article{max-height:calc(100dvh - var(--t) - var(--b));overflow:auto;overscroll-behavior:contain;box-sizing:border-box}
+.touch #modal button,.touch #modal select{min-height:44px;touch-action:manipulation}
+.touch #modal input,.touch #modal select{font-size:16px}
+#touchPad{position:fixed;inset:0;pointer-events:none;z-index:6}
+#touchPad>div{position:absolute;display:flex;gap:6px}
+#touchPad button,#touchPad [data-code=stick]{pointer-events:auto;touch-action:none;background:#071920ad;border:1px solid #d9f5f580;color:white;box-shadow:0 2px 8px #0003,inset 0 0 0 3px #ffffff0a;border-radius:50%;font:650 11px system-ui;text-shadow:0 1px 2px #000;letter-spacing:0;padding:0;margin:0;width:var(--btn);height:var(--btn)}
+#touchPad button[hidden],#touchPad [data-code=KeyT],.touch #keys,.touch #hotbar i:not([data-ammo]),.touch #hud>small,.touch #stance:not(.dashboard),.touch #districtMapHud:not(.expanded)>b{display:none}
+.touch:has(#tourCard:not([hidden])) #touchPad [data-code=KeyT]{display:block}
+#touchPad .padTop{left:var(--l);top:var(--t)}
+#touchPad .padTop button{border-radius:12px;height:44px;width:50px}
+#touchPad .padLeft{left:var(--l);bottom:calc(var(--b) + 137px)}
+#touchPad .padRight{display:grid;right:var(--r);bottom:calc(var(--b) + 10px);grid-template-columns:repeat(3,var(--btn));align-items:end}
+#touchPad .padRight button:nth-child(4){grid-column:2}
+#touchPad .padRight button:last-child{grid-column:3;grid-row:2;background:#185955d9;border-color:#9dfcec}
+#touchPad button.held{background:#39a997ee;border-color:white;transform:scale(.96)}
+#touchPad [data-code=stick]{bottom:calc(var(--b) + 9px);left:calc(var(--l) + 12px);width:112px;height:112px;align-items:center;justify-content:center;background:radial-gradient(#67b7bc35,#0a1d25a3)}
+#touchPad [data-code=stick] i{display:block;width:46px;height:46px;border-radius:50%;background:#cef7f3a1;border:1px solid #fff}
+#touchPad.wheel [data-code=stick]{height:64px;border-radius:36px;bottom:calc(var(--b) + 24px)}
+.touch #hud{padding:calc(var(--t) + 49px) var(--r) 0 var(--l)}
+.touch #hud :is(#zone,#goal,#stat,#status){max-width:52vw!important;font:600 11px/1.25 system-ui;margin:1px 0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.touch #vitals{top:var(--t);right:var(--r)}
+.touch #districtMapHud:not(.expanded){right:var(--r);top:calc(var(--t) + 50px);width:100px;padding:3px}
+.touch #districtMapHud:not(.expanded) canvas{width:90px;height:90px;margin:0 auto}
+.touch #districtMapHud #routeCue[style]{font-size:10px;padding:1px}
+.touch #hotbar{pointer-events:auto;bottom:var(--b);width:min(285px,calc(100vw - 378px))}
+.touch #hotbar span{min-height:44px;box-sizing:border-box}
+.touch #hotbar b{font-size:9px}
+.touch #stance.dashboard{left:50%;transform:translateX(-50%);bottom:var(--b)}
+.touch #hint,.touch #feed,.touch #tourCard,.touch #patrolCard,.touch #streetStatus{position:absolute;left:50%;transform:translateX(-50%);font:600 11px/1.25 system-ui;white-space:normal;width:max-content;max-width:42vw;text-align:center;padding:4px 6px}
+.touch #hint{top:57%}
+.touch #feed{top:auto;bottom:calc(var(--b) + 55px)}
+.touch #tourCard,.touch #patrolCard,.touch #streetStatus{top:var(--t)}
+@media(orientation:portrait),(max-width:610px){
+ .touch{--btn:46px}
+ .touch #hotbar{width:min(94vw,325px);bottom:var(--b)}
+ #touchPad [data-code=stick]{bottom:calc(var(--b) + 64px);left:var(--l)}
+ #touchPad .padLeft{bottom:calc(var(--b) + 188px)}
+ #touchPad .padRight{bottom:calc(var(--b) + 66px)}
+ .touch #hint,.touch #feed,.touch #tourCard,.touch #patrolCard,.touch #streetStatus{max-width:88vw}
+ .touch #hint{top:55%}
+ .touch #feed{bottom:calc(var(--b) + 246px)}
+ .touch #tourCard,.touch #patrolCard,.touch #streetStatus{top:30%}
+ .touch #vitals{transform:scale(.9);transform-origin:top right}
+ #touchPad .padTop{max-width:162px;flex-wrap:wrap}
+ .touch #hud:has(#tourCard:not([hidden])) #zone{margin-top:48px}
+}

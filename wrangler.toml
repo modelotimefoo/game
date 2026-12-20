@@ -1,3 +1,4 @@
+main = "worker.js"
 name = "game"
 compatibility_date = "2026-12-01"
 
@@ -7,3 +8,11 @@ watch_dir = ["src", "textures", "index.html"]
 
 [assets]
 directory = "./dist"
+
+[[durable_objects.bindings]]
+name = "CAREERS"
+class_name = "Career"
+
+[[migrations]]
+tag = "careers-v1"
+new_sqlite_classes = ["Career"]

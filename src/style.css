@@ -269,3 +269,8 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 #patrolCard[data-phase=caught]{--signal:#ff8e77}
 #patrolCard::after{content:"";position:absolute;bottom:0;left:0;height:3px;background:var(--signal);width:var(--left);transition:width .1s linear}
 @media(max-width:740px),(max-height:510px){#patrolCard{top:29%;font-size:11px;max-width:52vw;padding:5px 8px 7px}}
+#careerForm{display:grid;gap:12px;max-width:420px;margin:10px auto}
+#careerForm label{display:grid;gap:6px;color:#b7d1cc;font-size:13px;text-align:left}
+#careerForm input{width:100%;box-sizing:border-box;background:#09181f;color:white;font:16px system-ui;padding:12px;border:1px solid #476468;border-radius:6px}
+#careerForm button{background:#98edcc;color:#081d21;min-height:46px;font-weight:700;border:0;border-radius:6px}
+#cloudState{color:#ffcf87;font-weight:600}
