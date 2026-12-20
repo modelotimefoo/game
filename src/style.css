@@ -255,3 +255,10 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 #roundIcon{color:var(--cue);font:700 14px/1 system-ui;text-align:center;min-width:21px}
 #roundCue.hunt #roundIcon{font-size:19px}
 @media(max-width:650px){#roundCue{max-width:calc(100% - 140px);font-size:10px;padding:5px 7px;gap:4px}}
+
+/* Blackout weapon slots share the key row with live ammunition counts. */
+#hotbar i[data-ammo]{display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}
+#hotbar i[data-ammo]::after{content:attr(data-ammo);color:#c1efde;font-weight:700;letter-spacing:-.04em}
+#hotbar i[data-state="reload"]::after{color:#ffce7b}
+#hotbar i[data-state="empty"]::after{color:#ff8b7c}
+@media(max-width:540px){#hotbar i[data-ammo]{font-size:8px}}

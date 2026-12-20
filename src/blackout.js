@@ -14,7 +14,7 @@ const Blackout=(()=>{
  }
  function legend(){return '<div class="survive-key">'+Object.entries({crate:'Mystery box',wall:'Wall buy',drop:'Pickup',build:'Build',car:'Car',supply:'Supply',boost:'Power-up'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
  function pauseMenu(err){
-  panel('BLACKOUT / PAUSED','Round '+survival.wave,legend()+'<p>E to interact · G to drive · R to reload · H to shove · M to expand map</p><p>Hold N between rounds to shorten the break. The last three infected pulse on the map.</p><p>'+survival.total+' cleared · '+survival.points+' points</p>',[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]]);
+  panel('BLACKOUT / PAUSED','Round '+survival.wave,legend()+'<p>E to interact · G to drive · R to reload · H to shove · M to expand map</p><p>Wall racks refill owned weapons for up to 150 points. Duplicate pickups add ammo without switching weapons.</p><p>Hold N between rounds to shorten the break. The last three infected pulse on the map.</p><p>'+survival.total+' cleared · '+survival.points+' points</p>',[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]]);
  }
  function start(){
   if(survival)return;
@@ -74,7 +74,7 @@ const Blackout=(()=>{
   const previous=best();
   try{localStorage.setItem('briar-blackout-best',Math.max(previous,s.wave));}catch{}
   $('roundCue').hidden=true;
-  survival=null;s.restore();profile=s.career;driving=false;driveSpeed=0;session=false;
+  survival=null;s.restore();lastHud="";profile=s.career;driving=false;driveSpeed=0;session=false;
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
   if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>'+s.collected+' power-ups · '+s.bonus+' bonus points</p><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);
@@ -332,21 +332,47 @@ const Blackout=(()=>{
    }
    s.drops.push(swap);
   }
-  const [loaded,reserve]=drop?.ammo||[arms[id].mag,arms[id].pack];
-  const owned=s.bar[i]===id;
   s.bar[i]=id;
-  mag[id]=owned?Math.max(mag[id],loaded):loaded;
-  stock[id]=owned?Math.max(stock[id],reserve):reserve;
+  [mag[id],stock[id]]=drop?.ammo||[arms[id].mag,arms[id].pack];
   selectSlot(i);
   notice(arms[id].name+' · Slot '+(i+1));tactile('metal');
+ }
+ // Use the same quote for the prompt and the transaction. A swapped
+ // weapon only contributes the rounds that were left when it was dropped.
+ function refill(q){
+  const id=q.key;
+  if(!['wall','drop'].includes(q.kind)||!survival.bar.includes(id))return null;
+  const gun=arms[id],capacity=gun.mag+gun.pack;
+  const available=q.ammo?q.ammo[0]+q.ammo[1]:capacity;
+  const rounds=Math.min(available,Math.max(0,capacity-mag[id]-stock[id]));
+  const price=q.kind==='wall'?Math.ceil(150*rounds/capacity):0;
+  const label=rounds?gun.name+' · +'+rounds+' ammo · '+(price?price+' pts':'Free'):
+   gun.name+(available?' · Ammo full':' · Empty');
+  return {rounds,price,label};
+ }
+ function restock(q,quote){
+  const s=survival,id=q.key;
+  if(!quote.rounds){
+   if(q.kind==='wall'&&held()!==id)selectSlot(s.bar.indexOf(id));
+   return notice(quote.label);
+  }
+  if(s.points<quote.price)return notice('Need '+(quote.price-s.points)+' more points');
+  s.points-=quote.price;
+  const loaded=Math.min(arms[id].mag-mag[id],quote.rounds);
+  mag[id]+=loaded;stock[id]+=quote.rounds-loaded;
+  if(loaded&&reloadId===id)reload=0;
+  if(q.kind==='drop')s.drops.splice(s.drops.indexOf(q),1);
+  else if(held()!==id)selectSlot(s.bar.indexOf(id));
+  notice(quote.label);tactile('metal');animateAction('pickup',.42);
  }
  function nearby(){
   if(driving)return null;
   const s=survival;
-  const q=[...s.sites,...s.drops].filter(o=>dist(o)<2.25&&walkLine(x,z,o.x,o.z)).sort((a,b)=>dist(a)-dist(b))[0];
+  const q=[...s.sites,...s.drops].filter(o=>(o.kind!=='drop'||o.until>t)&&dist(o)<2.25&&walkLine(x,z,o.x,o.z)).sort((a,b)=>dist(a)-dist(b))[0];
   if(!q)return null;
-  q.label=q.kind==='supply'?'Supply station · '+s.points+' pts':q.kind==='drop'?'Pick up '+arms[q.key].name:q.kind==='wall'?arms[q.key].name+' · '+q.price+' pts':
-   q.kind==='crate'?'Mystery box · 500 pts':q.hp?'Barricade · '+q.hp+'/6'+(q.hp<6?' · Repair':''):q.until>t?'Pulse trap · '+Math.ceil(q.until-t)+'s'+(Number.isFinite(s.next)?' paused':''):'Build defense';
+  const quote=refill(q);
+  q.label=quote?quote.label:q.kind==='supply'?'Supply station · '+s.points+' pts':q.kind==='drop'?'Pick up '+arms[q.key].name:q.kind==='wall'?arms[q.key].name+' · '+q.price+' pts':
+   q.kind==='crate'?'Mystery box · 500 pts'+((s.rolls||0)%3===2?' · Moves after roll':''):q.hp?'Barricade · '+q.hp+'/6'+(q.hp<6?' · Repair':''):q.until>t?'Pulse trap · '+Math.ceil(q.until-t)+'s'+(Number.isFinite(s.next)?' paused':''):'Build defense';
   if(q.kind==='drop'&&Number.isFinite(q.until))q.label+=' · '+Math.ceil(q.until-t)+'s';
   if(!s.bar.includes(null)&&['crate','drop','wall'].includes(q.kind)&&!s.bar.includes(q.key))q.label+=' · Swap '+arms[s.bar[slot]].name;
   return q;
@@ -425,6 +451,8 @@ const Blackout=(()=>{
   const q=nearby(),s=survival;if(!q)return;
   if(q.kind==='supply')return supplies(q);
   if(q.kind==='build')return build(q);
+  const quote=refill(q);
+  if(quote)return restock(q,quote);
   if(s.points<(q.price||0))return notice('Need '+(q.price-s.points)+' more points');
   s.points-=q.price||0;
   if(q.kind==='drop')s.drops.splice(s.drops.indexOf(q),1);
@@ -697,6 +725,19 @@ const Blackout=(()=>{
    label.textContent=(target.heavy?'Heavy':count===1?'Last infected':'Nearest infected')+' · '+Math.ceil(d)+' m';
   }
  }
+ function ammoBar(s){
+  if(driving)return;
+  const slots=$('hotbar').children;
+  for(let i=0;i<s.bar.length;i++){
+   const id=s.bar[i],key=slots[i]?.firstElementChild;
+   if(!id||!key)continue;
+   const ammo=mag[id]+' / '+stock[id];
+   if(key.dataset.ammo===ammo)continue;
+   key.dataset.ammo=ammo;
+   key.dataset.state=mag[id]?'ready':stock[id]?'reload':'empty';
+   key.title=arms[id].name+' · '+mag[id]+' loaded · '+stock[id]+' reserve';
+  }
+ }
  function hud(){
   const s=survival,id=selected();ensureAmmo(id);
   $('zone').textContent='BLACKOUT   /   '+(s.wave?'ROUND '+s.wave+'   ·   ':'')+s.points+' PTS';
@@ -704,7 +745,7 @@ const Blackout=(()=>{
   roundCue(s,count);
   $('goal').textContent=(Number.isFinite(s.next)?(s.wave?'Round clear':'Prepare'):(count+' remaining'))+' · '+s.total+' cleared · '+s.kits+(s.kits===1?' kit':' kits');
   $('stat').textContent='';
-  $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();
+  $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();ammoBar(s);
  }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
