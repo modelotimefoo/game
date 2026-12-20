@@ -40,10 +40,35 @@ const assert=require('node:assert/strict');
    return [o.index,o.skin,o.hair,o.hands[0],o.accessory[0],o.finish];
   }),[1,'#704833','#b98a57','gloves','watch','usp']);
   assert.equal(await b.evaluate(()=>Crew.team()[0].outfit.index),0);
-  for(const p of [a,b])await p.evaluate(()=>{x=18;z=12;Crew.mesh();});
+  const garage=await b.evaluate(()=>JSON.stringify(vehicleState()));
+  await a.evaluate(()=>{x=18;z=-65;vehicleState().active='sedan';yaw=0;driveToggle();});
+  await b.evaluate(()=>{x=20;z=-65;TouchPad.update();});
+  await wait(b,()=>Crew.rideHint().includes('Ride with'));
+  await b.locator('[data-code=KeyG]').tap();
+  await wait(b,()=>Crew.passenger==='sedan');
+  await a.evaluate(()=>{for(let i=0;i<45;i++)driveStep(.04,1,0);});
+  await wait(b,()=>driveSpeed>1&&z< -67);
+  await b.keyboard.press('g');
+  assert.ok(await b.evaluate(()=>{
+   const start=[x,z,yaw];driveStep(.04,-1,1);TouchPad.update();Crew.mesh();
+   return driving&&Crew.passenger&&start.every((v,i)=>v===[x,z,yaw][i])&&!Rides.eligible();
+  }));
+  await wait(a,()=>$('feed').textContent.includes('requested a stop'));
+  await a.evaluate(()=>{driveSpeed=0;});
+  await wait(b,()=>driveSpeed===0);
+  await b.locator('[data-code=KeyG]').tap();
+  await wait(b,()=>!driving&&playerClear(x,z));
+  assert.equal(await b.evaluate(()=>JSON.stringify(vehicleState())),garage);
+  await b.keyboard.press('g');await wait(b,()=>Crew.passenger);
+  await a.evaluate(()=>{x=18;z=12;});
+  await wait(b,()=>Math.abs(z-12)<1);
   for(const p of [a,b])await wait(p,()=>Patrol.wanted);
-  for(const p of [a,b])await p.evaluate(()=>{x=18;z=-100;Patrol.clear();});
+  await a.evaluate(()=>{z=-100;Patrol.clear();});
+  await b.evaluate(()=>Patrol.clear());
   for(const p of [a,b])await wait(p,()=>profile.bank===1220);
+  await a.keyboard.press('g');
+  await wait(b,()=>!driving&&!Crew.passenger&&playerClear(x,z));
+  console.log('Shared payout, passenger steering lock and safe exits passed');
   async function leg(pointA,pointB,seq){
    for(const [p,point] of [[a,pointA],[b,pointB]]){
     assert.deepEqual(await p.evaluate(()=>{
@@ -66,7 +91,11 @@ const assert=require('node:assert/strict');
   await leg([35,40],[35,40],9);
   for(const p of [a,b])assert.equal(await p.evaluate(()=>profile.bank),3310);
   console.log('Saved appearance and all four city runs passed');
-  await b.evaluate(()=>main());await wait(a,()=>Crew.team().length===0);
+  await b.evaluate(()=>{x=18;z=-65;vehicleState().active='compact';yaw=0;driveToggle();});
+  await a.evaluate(()=>{x=20;z=-65;});
+  await wait(a,()=>Crew.rideHint().includes('Ride with'));
+  await a.keyboard.press('g');await wait(a,()=>Crew.passenger==='compact');
+  await b.evaluate(()=>main());await wait(a,()=>Crew.team().length===0&&!driving&&playerClear(x,z));
   await a.evaluate(()=>main());
   await join('Host Blackout');
   await wait(a,()=>Crew.team()[0]?.outfit?.finish==='glock');
@@ -92,14 +121,15 @@ const assert=require('node:assert/strict');
   await wait(b,()=>Blackout.nearby()?.kind==='rescue');
   await b.keyboard.down('e');
   await wait(a,()=>survival.help?.progress>15);
-  await b.evaluate(()=>{x=1;z=12;});
-  await wait(a,()=>Crew.team()[0]?.x<2);
+  await b.evaluate(()=>{x=18;z=12;});
+  await wait(a,()=>Crew.team()[0]?.x>17);
   await a.evaluate(()=>{
    const s=survival;
-   const zombie={x:7,z:13,fx:0,fz:1,stride:0,phase:1,h:55,cool:0,stun:0,check:t+10};
+   // Use the open east lane, clear of randomized parked cars near the spawn.
+   const zombie={x:11,z:12,fx:0,fz:1,stride:0,phase:1,h:55,cool:0,stun:0,check:t+10};
    s.live=[zombie];s.spawnAt=t+10;
    for(let i=0;i<12;i++){t+=.04;step(.04);}
-   if(zombie.x>=6.8)throw Error('failed to track remaining teammate');
+   if(zombie.x<=11.2)throw Error('failed to track remaining teammate');
    s.live=[];
   });
   await b.waitForTimeout(2300);

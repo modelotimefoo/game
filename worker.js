@@ -85,6 +85,41 @@ const runs=[
 ];
 export class Room extends DurableObject{
  run=0;leg=0;seq=0;
+ cars=new Map();
+ seats=new Map();
+ releaseSeats(driver){
+  this.cars.delete(driver);
+  for(const [rider,id] of this.seats)if(driver===id){
+   this.seats.delete(rider);this.send(rider,{seat:0});
+  }
+ }
+ // Vehicle indices follow the city fleet. A bike has no passenger seat.
+ rides(id,frame,packet,now){
+  const p=packet.p,driver=frame.ride;
+  if(!driver)this.seats.delete(id);
+  if(p[3]>=2&&p[3]<=7&&Number.isInteger(p[3])&&!driver){
+   if(this.cars.get(id)?.car!==p[3])this.releaseSeats(id);
+   packet.speed=Number.isFinite(frame.speed)?Math.max(-30,Math.min(30,frame.speed)):0;
+   this.cars.set(id,{car:p[3],p,speed:packet.speed,at:now});
+  }else this.releaseSeats(id);
+  if(!driver)return;
+  const car=this.cars.get(driver);
+  if(!car||now-car.at>4000){
+   this.seats.delete(id);this.send(id,{seat:0});return;
+  }
+
+  if(this.seats.get(id)!==driver){
+   const count=[...this.seats.values()].filter(q=>q===driver).length;
+   const capacity=[3,6].includes(car.car)?3:1;
+   if(count>=capacity||!car.p[6]||!p[6]||Math.abs(car.speed)>.6||
+      Math.hypot(car.p[0]-p[0],car.p[1]-p[1])>4){
+    this.send(id,{seat:0,full:count>=capacity});return;
+   }
+   this.seats.set(id,driver);this.send(id,{seat:driver});
+  }
+  packet.ride=driver;
+  p[0]=car.p[0];p[1]=car.p[1];p[3]=0;
+ }
  stop(id){
   const point=runs[this.run].stops[this.leg];
   return Array.isArray(point[0])?point[id===1?0:1]:point;
@@ -141,9 +176,9 @@ export class Room extends DurableObject{
  }
  leave(id){
   if(!this.peers.delete(id))return;
-  this.states.delete(id);
+  this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
   if(id===1){
-   this.states.clear();this.wipeAt=0;this.run=this.leg=this.seq=0;
+   this.cars.clear();this.seats.clear();this.states.clear();this.wipeAt=0;this.run=this.leg=this.seq=0;
    for(const ws of this.peers.values())ws.close(1000,'Host left');
    this.peers.clear();
   }else this.broadcast({left:id});
@@ -160,7 +195,7 @@ export class Room extends DurableObject{
    this.peers.set(id,ws);
    this.send(id,{welcome:id,mode:this.mode});
    if(this.mode==='city')this.route(id);
-   let last=0;
+   let last=0,ticket=0,stopAt=0;
    ws.addEventListener('message',event=>{
     if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(id===1?20000:2500))return;
     const now=Date.now();if(now-last<30)return;last=now;
@@ -173,7 +208,15 @@ export class Room extends DurableObject{
     if(Array.isArray(frame.look)&&frame.look.length===9&&frame.look.every(i=>Number.isInteger(i)&&i>=0&&i<64))packet.look=frame.look;
     if(id===1&&this.mode==='night'&&Array.isArray(frame.world)&&frame.world.length>=3&&frame.world.length<=31&&
        frame.world.every((row,i)=>Array.isArray(row)&&row.length===(i===0?6:i<3?10:11)&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;
-    if(this.mode==='city')this.city(id,p,now);
+    if(this.mode==='city'){
+     // A fresh boarding request may arrive before a separate exit frame.
+     if(Number.isInteger(frame.board)&&frame.board>ticket){ticket=frame.board;this.seats.delete(id);}
+     this.rides(id,frame,packet,now);
+     if(packet.ride&&frame.stop&&now>stopAt){
+      stopAt=now+3000;this.send(packet.ride,{stop:id});
+     }
+     this.city(id,p,now);
+    }
     this.broadcast(packet,id);
     if(id!==1&&this.mode==='night'&&Array.isArray(frame.actions)){
      const actions=frame.actions.slice(0,30).filter(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite));

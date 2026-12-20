@@ -1,7 +1,7 @@
 'use strict';
 const Rides=(()=>{
  let active=null,parked=[];
- const current=()=>active?.id||vehicleState().active;
+ const current=()=>Crew.passenger||active?.id||vehicleState().active;
  function reset(){
   Handling.reset();active=null;parked=[];
   for(const q of districtCars){q.taken=false;delete q.returnAt;}
@@ -120,6 +120,7 @@ const Rides=(()=>{
   return rates[active.id]+(deal.clean?90:0)+(run?320+(t<(deal.deadline??Infinity)?180:0):0);
  }
  function saleCue(){
+  if(Crew.passenger)return Crew.rideHint();
   if(!eligible())return '';
   const deal=active.theft,d=buyer();
   if(!d)return '[E] Local · '+dollars(quote())+(canRun(deal)?'   [R] County run · up to '+dollars(quote(true)):'');
@@ -192,9 +193,10 @@ const Rides=(()=>{
  }
  function draw(){Handling.draw();for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
  function hint(){
+  const ride=Crew.rideHint();if(ride)return ride;
   const q=near();return q?'[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name:'';
  }
- return {buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active;}};
+ return {buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
 })();
 
 // Road handling uses metres and seconds. Steering turns the chassis before

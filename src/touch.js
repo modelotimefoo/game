@@ -81,7 +81,11 @@ const TouchPad=(()=>{
   if(!api.enabled)return;
   if(mode!=='play'){if(layout)reset();return;}
   const run=driving&&Rides.eligible()&&!Rides.buyer(),wave=survival?.city&&Number.isFinite(survival.next);
-  const next=[driving,!!County.air,!!survival,!!raid,hub,!!carry,run,wave].join('/');
+  const next=[Crew.passenger||driving,!!County.air,!!survival,!!raid,hub,!!carry,run,wave].join('/');
+  if(Crew.passenger&&layout===next){
+   const button=pad.querySelector('[data-code=KeyG]'),text=Math.abs(driveSpeed)>.6?'Stop?':'Exit';
+   if(button.textContent!==text)button.textContent=text;
+  }
   if(layout===next)return;
   // Preserve held pedals and steering as the delivery or wave state changes.
   if(layout&&layout.split('/').slice(0,6).join('/')===next.split('/').slice(0,6).join('/')){
@@ -99,7 +103,11 @@ const TouchPad=(()=>{
   pad.querySelector('[data-code=KeyJ]').hidden=pad.querySelector('[data-code=KeyX]').hidden=true;
   const hide=(k,v)=>{pad.querySelector('[data-code="'+k+'"]').hidden=v;};
   hide('KeyG',!driving&&(!hub||!!raid||!!survival&&!survival.city));
-  if(County.air)hide('KeyH',true);
+  if(County.air||Crew.passenger)hide('KeyH',true);
+  if(Crew.passenger){
+   pad.querySelector('.padRight').style.display='none';
+   pad.querySelector('[data-code=stick]').style.display='none';
+  }
   extras(run,wave);
  }
  function extras(run,wave){
@@ -118,7 +126,7 @@ const TouchPad=(()=>{
   const text=goal.textContent.replace('E interact · V place décor · X move décor','Tap Use to interact').replace('M district map · E interact','Map · Use').replace('V place · Q/R rotate 22.5° · X pick up','Place · Rotate · Pack').replace('Hold B to look back · Space to brake · G to park','Steer left · Hold Gas · Exit to park').replace('E interact','Tap Use').replace('E · Drop','Tap Drop').replace('G to land','Exit to land');
   if(text!==goal.textContent)goal.textContent=text;
   const el=$('hint'),s=el.textContent;
-  if(s.includes('[')||s.includes('Space'))el.textContent=s.replaceAll('[E]','Use ·').replaceAll('[G]','Ride ·').replaceAll('[R]','Run ·').replace('Space · Brake','Brake');
+  if(s.includes('[')||s.includes('Space'))el.textContent=s.replaceAll('[E]','Use ·').replaceAll('[G]',Crew.passenger?'':'Ride ·').replaceAll('[R]','Run ·').replace('Space · Brake','Brake');
  }
  return api;
 })();

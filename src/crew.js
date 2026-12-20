@@ -5,6 +5,74 @@ const Crew=(()=>{
  let socket=null,me=0,room='',night=false,serial=0,job=null,packetAt=0,actions=[],lastWorld=0;
  const badge=document.createElement('button');
  badge.id='roomBadge';badge.hidden=true;document.body.append(badge);
+ let rider=null,request=0,ticket=0;
+ function nearbyDriver(){
+  if(!me||night||driving||!visible()||cityDefenseArea(x,z))return;
+  let best,distance=3.7;
+  for(const q of team()){
+   const d=Math.hypot(q.a-x,q.b-z);
+   if(q.car>1&&fleet[q.car-1]&&d<distance&&walkLine(x,z,q.a,q.b)){
+    distance=d;best=q;
+   }
+  }
+  return best;
+ }
+ function rideHint(){
+  if(rider)return Math.abs(driveSpeed)>.6?'[G] Request a stop':'[G] Exit P'+rider.id+'’s car';
+  const q=nearbyDriver();
+  if(!q)return '';
+  return Math.abs(q.speed)>.6?'Wait for P'+q.id+' to stop':'[G] Ride with P'+q.id;
+ }
+ function toggleRide(){
+  if(rider){
+   if(Math.abs(driveSpeed)>.6){
+    rider.stop=true;notice('Stop requested · Exit once the car stops');
+   }
+   else dismount(false);
+   return true;
+  }
+  if(request)return true;
+  const q=nearbyDriver();if(!q)return false;
+  if(Math.abs(q.speed)>.6)notice('Wait for P'+q.id+' to stop');
+  else{request=q.id;ticket++;packetAt=0;}
+  return true;
+ }
+ function seat(msg){
+  if(!msg.seat){
+   if(rider)dismount(true);
+   else if(request)notice(msg.full?'Car full':'Ride unavailable');
+   request=0;return;
+  }
+  const q=peers.get(request);
+  if(request===msg.seat&&q?.car>1&&visible()&&!driving){
+   rider={id:q.id,car:fleet[q.car-1],origin:[x,z]};
+   driving=true;driveSpeed=driveWheel=walking=0;trigger=scoped=false;Handling.park();
+   follow();land();tactile('engine');notice('Riding with P'+q.id);
+  }
+  request=0;
+ }
+ function dismount(force){
+  if(!rider)return;
+  const [w,,l]=fleetSize[rider.car],c=Math.cos(yaw),s=Math.sin(yaw);
+  let exit;
+  for(const extra of [.75,1.4,2.3,3.5]){
+   for(const [side,back] of [[w/2+extra,0],[-w/2-extra,0],[0,l/2+extra],[0,-l/2-extra]]){
+    const a=x+c*side-s*back,b=z+s*side+c*back;
+    if(playerClear(a,b)&&walkLine(x,z,a,b)){exit=[a,b];break;}
+   }
+   if(exit)break;
+  }
+  if(!exit&&!force){notice('No safe exit · Ask the driver to move');return;}
+  [x,z]=exit||rider.origin;rider=null;driving=false;driveSpeed=driveWheel=walking=0;
+  Handling.park();land();height=STAND_EYE;packetAt=0;notice('Left the car');
+ }
+ function follow(){
+  const q=peers.get(rider.id);
+  if(!q||fleet[q.car-1]!==rider.car||performance.now()-q.at>4000){
+   dismount(true);return;
+  }
+  x=q.x;z=q.z;yaw=q.yaw;driveSpeed=q.active?q.speed:0;walking=Math.abs(driveSpeed);
+ }
  function invite(){
   const link=location.origin+location.pathname+'#room='+room;
   navigator.clipboard?.writeText(link).then(()=>notice('Invite link copied')).catch(()=>notice('Room '+room));
@@ -18,12 +86,13 @@ const Crew=(()=>{
   $('joinCode').value=match[1].toUpperCase();
  }
  function leave(){
+  request=0;if(rider)dismount(true);
   const old=socket;socket=null;me=0;room='';job=null;actions=[];peers.clear();badge.hidden=true;
   if(old)old.close();
  }
  function menu(message='',code=''){
   panel('FRIENDS / 2–4 PLAYERS','Private room',
-   '<p><b>'+(Careers.signedIn?'Saved character':'Guest character')+'</b> · '+outfit().jacket[1]+' · '+outfit().hat[1]+'</p><p>Share the code to invite friends. City uses your career gear. Follow the gold rings together or split up for separate caches. Blackout keeps your look and starts everyone with a pistol.</p><label>Room code <input id="joinCode" maxlength="8" autocomplete="off" placeholder="8 characters"></label><p id="joinMessage" role="status"></p>',
+   '<p><b>'+(Careers.signedIn?'Saved character':'Guest character')+'</b> · '+outfit().jacket[1]+' · '+outfit().hat[1]+'</p><p>Share the code to invite friends. Press G or tap Ride beside a stopped friend’s car to join them. Follow the gold rings together or split up for separate caches. Blackout keeps your look and starts everyone with a pistol.</p><label>Room code <input id="joinCode" maxlength="8" autocomplete="off" placeholder="8 characters"></label><p id="joinMessage" role="status"></p>',
    [['Join room',()=>connect('join',$('joinCode').value.trim().toUpperCase())],['Host city',()=>connect('city')],['Host Blackout',()=>connect('night')],['Your character',()=>{const saved=$('joinCode').value;characterRoom(()=>menu(message,saved));}],['Back',main]]);
   $('joinCode').value=code;
   $('joinMessage').textContent=message;
@@ -71,12 +140,14 @@ const Crew=(()=>{
     if(survival)survival.help=null;
     return;
    }
+   if(msg.stop){notice('P'+msg.stop+' requested a stop');tone(495,660,.16,.05,'sine');return;}
+   if(msg.seat!==undefined){seat(msg);return;}
    if(msg.left){peers.delete(msg.left);notice('P'+msg.left+' left');return;}
    if(msg.actions){accept(msg);return;}
    const [a,b,angle,car,pose,health,active,hot]=msg.p;
    let q=peers.get(msg.id);
    if(!q){peers.set(msg.id,q={id:msg.id,x:a,z:b,yaw:angle});notice('P'+msg.id+' joined');}
-   Object.assign(q,{a,b,angle,car,pose,health,active,hot,at:performance.now()});
+   Object.assign(q,{a,b,angle,car,pose,health,active,hot,ride:msg.ride||0,speed:msg.speed||0,at:performance.now()});
    if(msg.look&&q.signature!==msg.look.join('/')){
     q.signature=msg.look.join('/');q.outfit=outfit(msg.look);q.outfit.bodyKey=q;
    }
@@ -119,6 +190,10 @@ const Crew=(()=>{
   const [x,z]=job.point;
   return {id:'online-'+job.seq,x,z,road:z,online:true,name:job.name+' · '+job.label+' · '+dollars(job.pay)};
  }
+ function playersAboard(){
+  let count=0;for(const q of peers.values())if(q.ride===me)count++;
+  return count;
+ }
  function cityInfo(){
   if(!peers.size||!job)return 'Invite friends';
   const [a,b]=job.point,d=Math.hypot(x-a,z-b);
@@ -134,17 +209,29 @@ const Crew=(()=>{
    q.x+=(q.a-q.x)*f;q.z+=(q.b-q.z)*f;
    q.yaw+=Math.atan2(Math.sin(q.angle-q.yaw),Math.cos(q.angle-q.yaw))*f;
   }
+  if(rider){
+   if(!driving||!visible())rider=null;
+   else follow();
+  }
   badge.hidden=mode!=='play';
   const active=visible()&&mode==='play';
   const info=night?rescueInfo(now)||(me!==1&&now-lastWorld>2500?'Host paused':'Blackout'):cityInfo();
   const help=survival?.help;
   const progress=night&&help&&now-help.at<400&&(survival.down||keys.has('KeyE'))?help.progress:0;
   if(badge.style.getPropertyValue('--rescue')!==progress+'%')badge.style.setProperty('--rescue',progress+'%');
-  const text=room+' · P'+me+' / '+(peers.size+1)+' · '+info;
+  const aboard=night?0:playersAboard();
+  const seating=rider?' · Riding P'+rider.id:aboard?' · '+aboard+' aboard':'';
+  const text=room+' · P'+me+' / '+(peers.size+1)+seating+' · '+info;
   if(badge.textContent!==text)badge.textContent=text;
   if(now-packetAt<100||socket.bufferedAmount>64000)return;
   packetAt=now;
   const data={held:selected(),look:characterCodes(),p:[+x.toFixed(2),+z.toFixed(2),+yaw.toFixed(3),driving?fleet.indexOf(Rides.current())+1:0,walking>4?2:walking?1:0,hp,+active,+Patrol.wanted]};
+  if(!night){
+   if(rider?.stop){data.stop=true;rider.stop=false;}
+   if(request)data.board=ticket;
+   data.speed=driveSpeed;data.ride=rider?.id||request;
+   if(data.ride)data.p[3]=0;
+  }
   if(night&&active&&keys.has('KeyE')&&!trigger&&!keys.has('KeyF')&&t-survival.lastDamage>.4)data.aid=rescueTarget()?.id;
   if(me===1){
    if(night&&survival?.city&&active)data.world=snapshot(survival);
@@ -232,7 +319,7 @@ const Crew=(()=>{
    for(let i=0;i<36;i++)box(a+5*Math.sin(i*Math.PI/18),.09,b+5*Math.cos(i*Math.PI/18),.45,.05,.45,'#ffd267',6);
   }
   for(const q of team()){
-   if(Math.hypot(x-q.x,z-q.z)>62)continue;
+   if(q.ride||q.id===rider?.id||Math.hypot(x-q.x,z-q.z)>62)continue;
    const car=fleet[q.car-1],color=colors[q.id];
    if(car)movingVehicle(car,q.x,q.z,q.yaw,false);
    else{
@@ -247,5 +334,5 @@ const Crew=(()=>{
    box(q.x,car?2.8:2.18,q.z,.35,.08,.35,color,6);
   }
  }
- return {navigation,rescueTarget,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>1&&night;},get host(){return me===1&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
+ return {rideHint,toggleRide,get passenger(){return rider?.car;},navigation,rescueTarget,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>1&&night;},get host(){return me===1&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
 })();
