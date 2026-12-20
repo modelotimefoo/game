@@ -25,15 +25,52 @@ const assert=require('node:assert/strict');
    await tap(b,'Play with friends');await b.fill('#joinCode',code);await tap(b,'Join room');
    await Promise.all([a,b].map(p=>wait(p,()=>Crew.team().length===1)));
   }
+  await tap(b,'Play with friends');await b.fill('#joinCode','ABC12345');await tap(b,'Your character');
+  for(const [slot,index] of Object.entries({model:1,tone:4,hair:3,hat:1,hands:1,accessory:1}))
+   await b.selectOption('[data-look="'+slot+'"]',String(index));
+  assert.equal(await b.locator('[data-look="jacket"] option').count(),1);
+  await b.evaluate(()=>{frame(performance.now());if(gl.getError())throw Error('preview');});
+  await tap(b,'Done');assert.equal(await b.inputValue('#joinCode'),'ABC12345');
+  await tap(b,'Back');
+  const original=await b.evaluate(()=>JSON.stringify(profile.bar));
   await join('Host city');
+  await wait(a,()=>Crew.team()[0]?.outfit?.hat[0]==='cap');
+  assert.deepEqual(await a.evaluate(()=>{
+   const o=Crew.team()[0].outfit;
+   return [o.index,o.skin,o.hair,o.hands[0],o.accessory[0],o.finish];
+  }),[1,'#704833','#b98a57','gloves','watch','usp']);
+  assert.equal(await b.evaluate(()=>Crew.team()[0].outfit.index),0);
   for(const p of [a,b])await p.evaluate(()=>{x=18;z=12;Crew.mesh();});
   for(const p of [a,b])await wait(p,()=>Patrol.wanted);
   for(const p of [a,b])await p.evaluate(()=>{x=18;z=-100;Patrol.clear();});
   for(const p of [a,b])await wait(p,()=>profile.bank===1220);
-  console.log('City crew run paid both players');
+  async function leg(pointA,pointB,seq){
+   for(const [p,point] of [[a,pointA],[b,pointB]]){
+    assert.deepEqual(await p.evaluate(()=>{
+     const d=destination();if(!d?.online||!districtTrail(d).length)throw Error('No route');
+     return [d.x,d.z];
+    }),point);
+    await p.evaluate(([u,v])=>{x=u;z=v;Patrol.clear();},point);
+   }
+   for(const p of [a,b])await p.waitForFunction(i=>Crew.navigation()?.id==='online-'+i,seq,{polling:100});
+  }
+  await leg([18,-170],[-18,-170],3);
+  for(const p of [a,b])await p.evaluate(()=>{x=33;z=-292;});
+  await b.waitForTimeout(400);
+  assert.equal(await b.evaluate(()=>profile.bank),1220);
+  await leg([33,-292],[33,-292],4);
+  await leg([-33,-244],[-33,-244],5);
+  await leg([-18,-100],[18,-100],6);
+  await leg([-36,40],[-36,40],7);
+  await leg([-18,12],[18,-12],8);
+  await leg([35,40],[35,40],9);
+  for(const p of [a,b])assert.equal(await p.evaluate(()=>profile.bank),3310);
+  console.log('Saved appearance and all four city runs passed');
   await b.evaluate(()=>main());await wait(a,()=>Crew.team().length===0);
   await a.evaluate(()=>main());
   await join('Host Blackout');
+  await wait(a,()=>Crew.team()[0]?.outfit?.finish==='glock');
+  assert.equal(await a.evaluate(()=>Crew.team()[0].outfit.hat[0]),'cap');
   await a.evaluate(()=>{survival.next=t;Blackout.step(.04);});
   await wait(b,()=>survival?.wave===1&&survival.live.length===1);
   await b.evaluate(()=>{
@@ -84,6 +121,7 @@ const assert=require('node:assert/strict');
   await wait(b,()=>!Crew.code);
   assert.ok(await b.evaluate(()=>{Blackout.step(.04);return survival?.city&&!Crew.guest;}));
   await b.evaluate(()=>Blackout.end(false));
+  assert.equal(await b.evaluate(()=>JSON.stringify(profile.bar)),original);
   await join('Host Blackout');
   await Promise.all([fall(a),fall(b)]);
   for(const p of [a,b])await wait(p,()=>!survival&&!Crew.code&&$('title').textContent==='Overrun');

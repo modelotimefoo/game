@@ -24,14 +24,15 @@ const assert=require('node:assert/strict');
    await p.locator('[data-career]',{hasText:username}).waitFor({timeout:16000}).catch(async e=>{console.error(await p.locator('#modal').innerText());throw e});
   }
   const a=await open();
-  await a.evaluate(()=>cash(234,'test'));
+  await a.evaluate(()=>{cash(234,'test');wardrobe().worn.hat='cap';save();});
   await sign(a,true);
   assert.equal(await a.evaluate(()=>profile.bank),1034);
-  await a.evaluate(()=>{Blackout.start();survival.wave=7;Blackout.end(false);cash(100,'test');});
+  await a.evaluate(()=>{wardrobe().character={model:1,tone:3,hair:4};save();Blackout.start();survival.wave=7;Blackout.end(false);cash(100,'test');});
   await a.locator('[data-career]',{hasText:'Saved'}).waitFor();
   const b=await open();await sign(b,false);
   assert.equal(await b.evaluate(()=>profile.bank),1134);
   assert.equal(await b.evaluate(()=>Blackout.best()),7);
+  assert.deepEqual(await b.evaluate(()=>characterCodes()),[1,3,4,0,0,0,1,0,0]);
   await b.evaluate(()=>cash(55,'test'));
   await b.locator('[data-career]',{hasText:'Saved'}).waitFor();
   await a.evaluate(()=>cash(90,'test'));

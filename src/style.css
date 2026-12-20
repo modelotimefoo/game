@@ -280,3 +280,14 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
 .touch #roomBadge{font-size:10px;top:calc(var(--t) + 47px)}
 @media(orientation:portrait){.touch #roomBadge{top:24%}}
 #roomBadge::after{content:"";position:absolute;bottom:0;left:0;width:var(--rescue,0%);height:3px;background:#70ffce;transition:width .1s linear}
+.crewStyle{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));min-width:0}
+.crewStyle label{margin:0;display:grid;gap:4px;font-size:12px;color:#add2c9}
+.crewStyle select{width:100%;min-width:0;margin:0;padding:7px;font-size:14px;color:#f5f5ef;background:#102629;border:1px solid #456261;border-radius:5px}
+#modal:has(.crewStyle) .fitting{position:sticky;top:6px}
+#modal:has(.crewStyle) #buttons{position:sticky;bottom:0;z-index:2;padding:6px 0;background:#101e25}
+#modal:has(.crewStyle) #buttons button{flex:1}
+@media(max-height:510px){
+ #modal:has(.crewStyle) :is(.stationbar,#tag){display:none}
+ #modal:has(.crewStyle) #title{margin:0 0 8px;font-size:20px}
+ #modal:has(.crewStyle) .fitting canvas{max-height:calc(100dvh - 200px)}
+}

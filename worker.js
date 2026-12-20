@@ -76,8 +76,36 @@ export class Career extends DurableObject{
  }
 }
 
-// Ephemeral friend rooms. Only the first player can publish a horde or start a crew run.
+// Each stop is a rendezvous or a pair of simultaneous pickups (host, friends).
+const runs=[
+ {name:'Crew cargo',pay:420,stops:[[18,12],[18,-100]]},
+ {name:'Split shipment',pay:680,stops:[[[18,-170],[-18,-170]],[33,-292]]},
+ {name:'Mill raid',pay:850,stops:[[-33,-244],[[-18,-100],[18,-100]],[-36,40]]},
+ {name:'Quay heist',pay:560,stops:[[[-18,12],[18,-12]],[35,40]]}
+];
 export class Room extends DurableObject{
+ run=0;leg=0;seq=0;
+ stop(id){
+  const point=runs[this.run].stops[this.leg];
+  return Array.isArray(point[0])?point[id===1?0:1]:point;
+ }
+ route(id,paid=0){
+  const {name,pay,stops}=runs[this.run],point=stops[this.leg];
+  const label=this.leg===stops.length-1?'Drop':Array.isArray(point[0])?(id===1?'P1 cache':'Crew cache'):'Pickup';
+  this.send(id,{route:{seq:this.seq,point:this.stop(id),label,name,pay,leg:this.leg,paid}});
+ }
+ city(id,p,now){
+  this.states.set(id,{p,at:now});
+  if(this.peers.size<2)return;
+  const route=runs[this.run],drop=this.leg===route.stops.length-1;
+  for(const peer of this.peers.keys()){
+   const s=this.states.get(peer),[a,b]=this.stop(peer);
+   if(!s||now-s.at>1200||!s.p[6]||drop&&s.p[7]||Math.hypot(s.p[0]-a,s.p[1]-b)>=5)return;
+  }
+  this.seq++;this.states.clear();
+  if(drop){this.leg=0;this.run=(this.run+1)%runs.length;}else this.leg++;
+  for(const peer of this.peers.keys())this.route(peer,drop?route.pay:0);
+ }
  peers=new Map();
  states=new Map();
  // Measure continuous rescue time here so clients cannot award themselves revives.
@@ -115,7 +143,7 @@ export class Room extends DurableObject{
   if(!this.peers.delete(id))return;
   this.states.delete(id);
   if(id===1){
-   this.states.clear();this.wipeAt=0;
+   this.states.clear();this.wipeAt=0;this.run=this.leg=this.seq=0;
    for(const ws of this.peers.values())ws.close(1000,'Host left');
    this.peers.clear();
   }else this.broadcast({left:id});
@@ -131,6 +159,7 @@ export class Room extends DurableObject{
    const id=[1,2,3,4].find(n=>!this.peers.has(n));
    this.peers.set(id,ws);
    this.send(id,{welcome:id,mode:this.mode});
+   if(this.mode==='city')this.route(id);
    let last=0;
    ws.addEventListener('message',event=>{
     if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(id===1?20000:2500))return;
@@ -140,9 +169,11 @@ export class Room extends DurableObject{
     if(!Array.isArray(p)||p.length!==8||!p.every(Number.isFinite)||Math.abs(p[0])>61||Math.abs(p[1])>321)return;
     if(this.mode==='night')this.rescue(id,p,frame.aid,now);
     const packet={id,p};
+    if(typeof frame.held==='string'&&/^[a-z0-9_]{1,24}$/.test(frame.held))packet.held=frame.held;
+    if(Array.isArray(frame.look)&&frame.look.length===9&&frame.look.every(i=>Number.isInteger(i)&&i>=0&&i<64))packet.look=frame.look;
     if(id===1&&this.mode==='night'&&Array.isArray(frame.world)&&frame.world.length>=3&&frame.world.length<=31&&
        frame.world.every((row,i)=>Array.isArray(row)&&row.length===(i===0?6:i<3?10:11)&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;
-    if(id===1&&this.mode==='city'&&[0,1,2].includes(frame.job))packet.job=frame.job;
+    if(this.mode==='city')this.city(id,p,now);
     this.broadcast(packet,id);
     if(id!==1&&this.mode==='night'&&Array.isArray(frame.actions)){
      const actions=frame.actions.slice(0,30).filter(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite));

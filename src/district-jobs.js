@@ -126,7 +126,7 @@ function destination(){
  if(job?.vanRoute)return vanTarget(job);
  const d=stopFor(job)||districtStop(districtPin);
  if(d)return {id:d.id,name:d.name,x:d.x,z:d.z-d.d/2-1.04};
- if(!districtPin)return null;
+ if(!districtPin)return Crew.navigation();
  if(County.sites[districtPin])return County.sites[districtPin];
  const p=Briar.byId[districtPin];
  if(!p)return null;
@@ -139,6 +139,7 @@ function directionLabel(){
  const target=destination();
  if(!target)return '';
  const job=biz().businessMissions?.active;
+ if(target.online)return target.name;
  if(target.buyer)return Rides.directions(target);
  if(target.rush){
   if(districtInterior)return 'Turn around · E at the exit';
@@ -314,7 +315,7 @@ function markDestination(ctx,X,Z){
   const bearing=Math.atan2(u-x,z-v)-yaw;
   const deg=Math.round(Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI);
   const here=m<(driving?3:1.6);
-  const cue=here&&d.gate?'Drive through':here&&d.buyer?'Buyer':here&&d.rush?'Handoff':here?(driving?(d.vanStop?'Trade':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
+  const cue=here&&d.online?'Regroup':here&&d.gate?'Drive through':here&&d.buyer?'Buyer':here&&d.rush?'Handoff':here?(driving?(d.vanStop?'Trade':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
   const text=cue+' · '+Math.ceil(m)+' m';
   if(guide.textContent!==text)guide.textContent=text;
   const angle=(here?0:deg)+'deg';

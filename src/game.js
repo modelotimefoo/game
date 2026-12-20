@@ -823,7 +823,46 @@ const wardrobeCatalog={
 const wardrobeSlots={jacket:'Jackets',pants:'Trousers',shoes:'Footwear',hat:'Headwear',hands:'Gloves',accessory:'Accessories'};
 function wardrobe(){const b=biz();if(!b.wardrobe){const owned={},worn={};for(const [slot,list] of Object.entries(wardrobeCatalog)){owned[slot]=list.filter(q=>!q[3]).map(q=>q[0]);worn[slot]=list[0][0];}for(const [key] of wardrobeCatalog.jacket)if(b.jackets?.[key]||b.jacket===key){if(!owned.jacket.includes(key))owned.jacket.push(key);}if(owned.jacket.includes(b.jacket))worn.jacket=b.jacket;b.wardrobe={owned,worn};}return b.wardrobe;}
 const wardrobeItem=(slot,id)=>wardrobeCatalog[slot].find(q=>q[0]===id)||wardrobeCatalog[slot][0];
-function outfit(){return Object.fromEntries(Object.keys(wardrobeSlots).map(k=>[k,wardrobeItem(k,wardrobe().worn[k])]));}
+// Only catalogue indices cross the room boundary. Account data and inventory stay private.
+const characterLooks={
+ model:[['Classic',0],['Alternate',1]],
+ tone:[['Sand','#d0a181'],['Ivory','#e9bfa0'],['Honey','#b7805d'],['Bronze','#97684f'],['Umber','#704833'],['Espresso','#513229']],
+ hair:[['Chestnut','#332822'],['Black','#201c1b'],['Copper','#87422a'],['Blond','#b98a57'],['Silver','#a9a59d']]
+};
+function characterCodes(){
+ const w=wardrobe();
+ return [...Object.keys(characterLooks).map(k=>w.character?.[k]||0),
+  ...Object.keys(wardrobeSlots).map(k=>Math.max(0,wardrobeCatalog[k].findIndex(row=>row[0]===w.worn[k])))];
+}
+function outfit(codes=characterCodes()){
+ const pick=(k,i)=> (characterLooks[k][codes[i]]||characterLooks[k][0])[1];
+ const o={index:pick('model',0),skin:pick('tone',1),hair:pick('hair',2)};
+ Object.keys(wardrobeSlots).forEach((k,i)=>o[k]=wardrobeCatalog[k][codes[i+3]]||wardrobeCatalog[k][0]);
+ return o;
+}
+function characterRoom(back){
+ const w=wardrobe(),codes=characterCodes();
+ const labels={model:'Model',tone:'Skin tone',hair:'Hair',...wardrobeSlots};
+ const fields=Object.entries(labels).map(([k,label],i)=>{
+  const choices=characterLooks[k]||wardrobeCatalog[k];
+  const options=choices.map((row,j)=>{
+   if(!characterLooks[k]&&!w.owned[k].includes(row[0]))return '';
+   return '<option value="'+j+'" '+(j===codes[i]?'selected':'')+'>'+row[characterLooks[k]?0:1]+'</option>';
+  });
+  return '<label>'+label+'<select data-look="'+k+'">'+options.join('')+'</select></label>';
+ });
+ panel('PLAY WITH FRIENDS','Your character','<div class="wardrobe-layout">'+wardrobePreview()+'<div class="crewStyle">'+fields.join('')+'</div></div><p>Changes save to your '+(Careers.signedIn?'account':'guest career on this device')+'. Buy more clothing at Briar Outfitters.</p>',[['Done',back]]);
+ bindFitting();
+ for(const el of document.querySelectorAll('[data-look]'))el.onchange=()=>{
+  const k=el.dataset.look,n=+el.value;
+  if(characterLooks[k]){w.character??={};w.character[k]=n;}
+  else{
+   const id=wardrobeCatalog[k][n]?.[0];if(!w.owned[k].includes(id))return;
+   w.worn[k]=id;
+  }
+  fitting.dirty=true;save();tactile('fabric');
+ };
+}
 
 function wardrobePanel(shop=false,slot='jacket',msg=''){const w=wardrobe(),o=outfit(),list=wardrobeCatalog[slot].filter(row=>shop||w.owned[slot].includes(row[0]));panel(shop?'BRIAR STREET / OUTFITTERS':'CORSONES CONSULTING / BEDROOM CLOSET',shop?'Briar Outfitters':'Your wardrobe','<div class="wardrobe-layout">'+wardrobePreview()+'<div><p class="dossierNote" id="wardrobeStatus">'+(msg||(shop?'New purchases are worn immediately and kept in your ground-floor closet.':'Starter items and all purchased clothing are stored here.'))+'</p><label>Category <select id="wardrobeSlot">'+Object.entries(wardrobeSlots).map(([k,n])=>'<option value="'+k+'" '+(k===slot?'selected':'')+'>'+n+'</option>').join('')+'</select></label><p>Wearing: <b>'+o[slot][1]+'</b></p>'+(shop?'<p>'+dollars(profile.bank)+' available</p>':'')+'</div></div>',[...list.filter(([id])=>shop?!w.owned[slot].includes(id):w.worn[slot]!==id).map(([id,n,col,price])=>[shop?(w.owned[slot].includes(id)?n+' · Owned':n+' · '+dollars(price)):(w.worn[slot]===id?n+' · Wearing':'Wear '+n),()=>{if(shop){if(w.owned[slot].includes(id))return;if(profile.bank<price){$('wardrobeStatus').textContent='Not enough cash for '+n+'.';return;}w.owned[slot].push(id);w.worn[slot]=id;cash(-price,'Briar Outfitters: '+n);}else{w.worn[slot]=id;save();}tactile('fabric');wardrobePanel(shop,slot,shop?'Purchased and wearing '+n+'. Saved to your closet.':'Now wearing '+n+'.'); }]),[shop?'Leave outfitter':'Close closet',()=>play()]]);$('wardrobeSlot').onchange=e=>wardrobePanel(shop,e.target.value);bindFitting();}
 const suiteStock=[['oak','Bed','Oak double bed',320],['linen','Bed','Linen platform queen',690],['tv','TV','Wall-mounted television',280],['screen','TV','Wide-screen television',570],['dresser','Furniture','Walnut dresser',240],['chair','Furniture','Reading chair and lamp',185],['rug','Furniture','Woven bedroom rug',125],['closet','Furniture','Built-in wardrobe',390],['wall','Finish','Paint and paneling',160]];
