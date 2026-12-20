@@ -33,10 +33,16 @@ const pavements=(()=>{
  return city.concat(bands([-18,18],60).flatMap(([a,w])=>rows.map(([l,r])=>[a,(l+r)/2,w,(r-l)/2])));
 })();
 
-// Clockwise loop in the right-hand lanes around the two western blocks.
+// Rotate the western circuit by half a turn for the east side, preserving lane handedness.
 const lane={l:Briar.east[0]+1.75,r:Briar.east[1]-1.75,f:Briar.south[0]+1.75,k:Briar.south[2]-1.75,radius:3.15};
 const lapLength=2*(lane.r-lane.l+lane.k-lane.f-4*lane.radius)+2*Math.PI*lane.radius;
 const districtCars=['compact','coupe','sedan','luxury','pickup','icecream','coupe'].map((id,i)=>({id,at:i*lapLength/7,speed:0}));
+for(const [i,id] of ['coupe','sedan','compact','luxury','sedan'].entries())
+ districtCars.push({id,at:(i+.45)*lapLength/5,speed:0,east:true});
+function trafficPoint(car,offset=0){
+ const p=lanePoint(car.at+offset);
+ return car.east?{x:-p.x,z:-p.z,yaw:p.yaw+Math.PI}:p;
+}
 function lanePoint(distance){
  const {l,r,f,k,radius:R}=lane;
  let t=(distance%lapLength+lapLength)%lapLength;
@@ -51,10 +57,23 @@ function lanePoint(distance){
   t-=Math.PI*R/2;
  }
 }
+// Refill a sold traffic slot only when a distant stretch of its lane is clear.
+function returnTraffic(car){
+ if(!(t>=car.returnAt))return;
+ car.returnAt=t+2;
+ for(let i=0;i<16;i++){
+  const offset=i*lapLength/16,p=trafficPoint(car,offset);
+  if(Math.hypot(p.x-x,p.z-z)<44||trafficAt(p.x,p.z,3.3)||
+     !vehicleClear(p.x,p.z,p.yaw,vehicles[car.id])||
+     [...streetNPCs,...Patrol.units].some(n=>!n.dead&&Math.hypot(n.x-p.x,n.z-p.z)<4))continue;
+  car.at=(car.at+offset)%lapLength;car.speed=0;car.taken=false;delete car.returnAt;
+  break;
+ }
+}
 function trafficStep(dt){
  for(const car of districtCars){
-  if(car.taken)continue;
-  const p=lanePoint(car.at),near=lanePoint(car.at+3.8);
+  if(car.taken){returnTraffic(car);continue;}
+  const p=trafficPoint(car),near=trafficPoint(car,3.8);
   const obstructed=point=>{
    const q=vehicles[car.id],{x:a,z:b,yaw:angle}=point;
    return (driving&&!County.air?carsOverlap(a,b,angle,q,{x,z,yaw},Rides.current()):Math.hypot(a-x,b-z)<3.05)||
@@ -62,9 +81,9 @@ function trafficStep(dt){
     Rides.parked.some(o=>carsOverlap(a,b,angle,q,o));
   };
   const wait=obstructed(near)||
-   districtCars.some(q=>!q.taken&&q!==car&&(q.at-car.at+lapLength)%lapLength<7.1);
+   districtCars.some(q=>!q.taken&&q!==car&&q.east===car.east&&(q.at-car.at+lapLength)%lapLength<7.1);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
-  const at=(car.at+car.speed*dt)%lapLength,next=lanePoint(at);
+  const at=(car.at+car.speed*dt)%lapLength,next=trafficPoint(car,car.speed*dt);
   const swept=carBody(next.x,next.z,next.yaw,vehicles[car.id]);
   const conflict=n=>!n.dead&&(Math.hypot(next.x-n.x,next.z-n.z)<2.99||swept(n.x,n.z,.35,.35));
   if(!obstructed(next)&&!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n)))car.at=at;
@@ -74,14 +93,14 @@ function trafficStep(dt){
 function trafficMesh(){
  for(const car of districtCars){
   if(car.taken)continue;
-  const p=lanePoint(car.at);
+  const p=trafficPoint(car);
   if(Math.hypot(p.x-x,p.z-z)<62)movingVehicle(car.id,p.x,p.z,p.yaw,car.speed<.4);
  }
 }
 function trafficAt(a,b,r=.24,ignorePatrol=false){
  return (!ignorePatrol&&Patrol.carHit(a,b,r))||Rides.hit(a,b,r)||!survival&&districtCars.some(car=>{
   if(car.taken)return false;
-  const p=lanePoint(car.at);
+  const p=trafficPoint(car);
   return Math.hypot(a-p.x,b-p.z)<r*1.42+2.8&&carBody(p.x,p.z,p.yaw,vehicles[car.id])(a,b,r,r);
  });
 }
@@ -99,7 +118,7 @@ function driveClear(a,b,angle,q){
  const hit=carBody(a,b,angle,q);
  return !streetNPCs.some(n=>!n.dead&&hit(n.x,n.z,.28,.28))&&
   !(Patrol.cruiser&&carsOverlap(a,b,angle,q,Patrol.cruiser,'sedan'))&&
-  !districtCars.some(o=>!o.taken&&carsOverlap(a,b,angle,q,lanePoint(o.at),o.id));
+  !districtCars.some(o=>!o.taken&&carsOverlap(a,b,angle,q,trafficPoint(o),o.id));
 }
 function playerClear(a,b){
  const street=hub&&!ofloor&&!districtInterior&&!cityDefenseArea(a,b);
@@ -209,13 +228,13 @@ function cityMap(){
  }
  if(target){
   const path=districtTrail(target);
-  if(driving&&!target.vanStop&&path.length){
+  if(driving&&!target.vanStop&&!target.buyer&&path.length){
    const [u,v]=path.at(-1);
    svg+='<path d="M'+u+' '+v+' L'+target.x+' '+target.z+'" stroke="#fff" stroke-dasharray=".7 .7" stroke-width=".4"/><circle cx="'+u+'" cy="'+v+'" r="1.2" fill="#fff"/>';
   }
   svg+='<polyline points="'+path.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#7afde9" stroke-width=".62"/><circle cx="'+target.x+'" cy="'+target.z+'" r="1.55" fill="#7afde9"/>';
  }
- if(!biz().businessMissions?.active?.crew&&!biz().businessMissions?.active?.vanRoute&&!leadFor(biz().businessMissions?.active)){
+ if(!target?.buyer&&!biz().businessMissions?.active?.crew&&!biz().businessMissions?.active?.vanRoute&&!leadFor(biz().businessMissions?.active)){
   for(const p of Briar.sites)if(names[p.id]){
    const name=p.name.replaceAll('&','&amp;');
    svg+='<rect data-site="'+p.id+'" aria-label="Route to '+name+'" x="'+(p.x-p.w/2)+'" y="'+(p.z-p.d/2)+'" width="'+p.w+'" height="'+p.d+'" rx=".7"><title>'+name+'</title></rect>';

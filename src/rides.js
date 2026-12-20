@@ -4,7 +4,7 @@ const Rides=(()=>{
  const current=()=>active?.id||vehicleState().active;
  function reset(){
   Handling.reset();active=null;parked=[];
-  for(const q of districtCars)q.taken=false;
+  for(const q of districtCars){q.taken=false;delete q.returnAt;}
  }
  // Park on the shoulder nearest the counter and leave the centre lane clear.
  function stage(site){
@@ -30,13 +30,15 @@ const Rides=(()=>{
  function near(){
   if(!hub||ofloor||raid||districtInterior||driving||survival&&!survival.city)return;
   const list=parked.slice();
-  if(!survival)for(const car of districtCars)if(!car.taken)list.push({...lanePoint(car.at),id:car.id,car});
+  if(!survival)for(const car of districtCars)if(!car.taken)list.push({...trafficPoint(car),id:car.id,car});
   const dist=q=>Math.hypot(q.x-x,q.z-z);
   return list.filter(q=>dist(q)<3.7&&walkLine(x,z,q.x,q.z)).sort((a,b)=>dist(a)-dist(b))[0];
  }
  function hit(X,Z,r){return parked.some(q=>Math.abs(q.x-X)<3+r&&Math.abs(q.z-Z)<3+r&&carBody(q.x,q.z,q.yaw,vehicles[q.id])(X,Z,r,r));}
  function driver(q){
   // Connect the departing driver to the nearest clear pedestrian route.
+  // Retire former drivers off camera so repeat sales don't grow the crowd forever.
+  streetNPCs=streetNPCs.filter(n=>!n.formerDriver||n.mood||Math.hypot(n.x-x,n.z-z)<42);
   const routes=streetNPCs.map(n=>n.route).filter(Boolean);
   for(const side of [1,-1]){
    const a=q.x+side*1.65*Math.cos(q.yaw),b=q.z+side*1.65*Math.sin(q.yaw);
@@ -45,34 +47,105 @@ const Rides=(()=>{
    const best=routes.flat().sort((u,v)=>distance(u)-distance(v)).find(p=>walkLine(a,b,...p));
    if(!best)return;
    const route=routes.find(r=>r.includes(best));
-   streetNPCs.push({x:a,z:b,route,i:1-route.indexOf(best),home:best,fx:1,fz:0,phase:t,speed:1.32,pause:0,person:['Driver']});
+   streetNPCs.push({x:a,z:b,route,i:1-route.indexOf(best),home:best,fx:1,fz:0,phase:t,speed:1.32,pause:0,person:['Driver'],formerDriver:true});
    break;
   }
  }
- function toggle(){
-  if(driving&&active){
+ function leaveVehicle(selling=false){
    const [w,,l]=fleetSize[active.id];
    const exit=[[w/2+.62,0],[-w/2-.62,0],[0,l/2+.6],[0,-l/2-.6]].map(([a,b])=>[x+a*Math.cos(yaw)-b*Math.sin(yaw),z+a*Math.sin(yaw)+b*Math.cos(yaw)])
     .find(([a,b])=>playerClear(a,b)&&(!survival||Blackout.inside(a,b)));
-   if(!exit){notice('Move to a clear exit');return true;}
-   parked.push({id:active.id,x,z,yaw,crew:active.crew});
+   if(!exit){notice('Move to a clear exit');return false;}
+   if(!selling)parked.push({id:active.id,x,z,yaw,crew:active.crew,theft:active.theft});
    active=null;driving=false;driveSpeed=driveWheel=0;[x,z]=exit;land();height=STAND_EYE;
-   if(survival?.city)Blackout.refreshCars();notice('Parked · G to get back in');return true;
-  }
+   if(survival?.city)Blackout.refreshCars();
+   if(!selling)notice('Parked · G to get back in');
+   return true;
+ }
+ function toggle(){
+  if(driving&&active){leaveVehicle();return true;}
   const q=near();
   if(!q){if(survival)notice('Find a car marked in blue');return !!survival;}
   if(q.car){
-   q.car.taken=true;driver(q);Patrol.report(2);StreetLife.scatter(q.x,q.z);heat(9);
+   q.car.taken=true;q.theft={source:q.car,clean:true};driver(q);Patrol.report(2);StreetLife.scatter(q.x,q.z);heat(9);
   }else parked.splice(parked.indexOf(q),1);
   active=q;x=q.x;z=q.z;yaw=q.yaw;pitch=0;driving=true;driveSpeed=driveWheel=0;
   scoped=trigger=false;land();if(survival?.city)Blackout.refreshCars();tactile('engine');
-  notice(vehicles[q.id].name+' · G to park'+(q.car?' · Patrol alerted':''));return true;
+  notice(vehicles[q.id].name+(eligible()&&!buyer()?' · E to find a buyer':' · G to park'));return true;
+ }
+ // A deal belongs to the stolen vehicle, never to the garage or the model ID.
+ const rates={compact:160,sedan:210,pickup:240,icecream:265,coupe:310,luxury:380};
+ const buyers=[
+  ['Dockside Salvage',-36,40],['Northline Parts',35,-40],
+  ['Quay Auto',0,40],['Foundry Exchange',0,-40]
+ ].map(([name,x,z],i)=>({id:'buyer-'+i,buyer:true,name,x,z,road:z}));
+ function eligible(){
+  return !!(active?.theft&&driving&&hub&&!County.air&&!raid&&!survival&&!biz().getaway&&!biz().businessMissions?.active);
+ }
+ function buyer(){return eligible()?active.theft.drop:null;}
+ function loseBonus(){
+  if(!active?.theft?.clean)return;
+  active.theft.clean=false;
+  if(buyer())notice('Clean delivery bonus lost · Base offer stands');
+ }
+ function quote(){return rates[active.id]+(active.theft.clean?90:0);}
+ function saleCue(){
+  if(!eligible())return '';
+  const d=buyer();
+  if(!d)return '[E] Find buyer · '+dollars(quote());
+  if(Math.hypot(x-d.x,z-d.z)>3)return '';
+  if(Patrol.wanted)return 'Lose the police before selling';
+  return Math.abs(driveSpeed)>.45?'Space · Brake inside the ring':'[E] Sell for '+dollars(quote());
+ }
+ function offer(){
+  if(!eligible())return;
+  const deal=active.theft,d=buyer();
+  if(!d){
+   const far=buyers.filter(p=>Math.hypot(p.x-x,p.z-z)>44);
+   deal.drop=far[(biz().carsSold||0)%far.length]||buyers.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)>Math.hypot(b.x-x,b.z-z)?a:b);
+   notice(deal.drop.name+' · '+dollars(quote())+(deal.clean?' including $90 clean bonus':''));
+   tactile('gear');return;
+  }
+  if(Math.hypot(x-d.x,z-d.z)>3)return notice('Follow the mint route to '+d.name);
+  if(Patrol.wanted||Math.abs(driveSpeed)>.45)return;
+  const total=quote(),name=vehicles[active.id].name;
+  // The buyer takes the car. Use the same safe exit check as normal parking.
+  if(!leaveVehicle(true))return;
+  deal.source.returnAt=t+12;
+  Handling.park();biz().carsSold=(biz().carsSold||0)+1;
+  cash(total,'Stolen vehicle · '+name);
+  notice('Sold · +'+dollars(total)+(deal.clean?' · Clean delivery':''));
+  animateAction('pickup',.52,'cash');
+ }
+ function directions(d){
+  const distance=Math.ceil(trailLength(districtTrail(d))||Math.hypot(x-d.x,z-d.z));
+  return d.name+' · '+distance+' m · '+dollars(quote())+(Patrol.wanted?' · Lose police':active.theft.clean?' · Clean':'');
+ }
+ function saleMap(d){
+  const reward=active.theft.clean?'Includes a $90 bonus. Avoid hard crashes and citations.':'Base offer · Clean bonus lost';
+  panel('STOLEN VEHICLE',d.name,
+   '<div class="district-guide">'+cityMap()+'<div><section class="route-card"><small>'+vehicles[active.id].name+'</small><h3>'+dollars(quote())+' offer</h3><p>'+reward+'</p></section><p>Lose the police. Stop in the mint ring and press E to sell.</p><p>Park with G to keep the deal on this car during your session.</p></div></div>',
+   [['Keep driving',()=>play()],['Cancel route',()=>{if(buyer()===d)delete active.theft.drop;play();}]]);
+  $('modal').dataset.screen='directory';
+ }
+ function buyerMarker(d){
+  const col=Patrol.wanted?'#ff976e':'#77f6e7';
+  for(let i=0;i<36;i++){
+   const a=i*Math.PI/18;
+   box(d.x+3*Math.sin(a),.09,d.z+3*Math.cos(a),.31,.06,.31,col,6);
+  }
+  const h=3.4+.14*Math.sin(3*t);
+  for(const side of [-1,1])for(let j=0;j<5;j++){
+   const a=side*j*.16;
+   box(d.x+a,h+Math.abs(a),d.z,.18,.18,.18,col,6);
+   box(d.x,h+Math.abs(a),d.z+a,.18,.18,.18,col,6);
+  }
  }
  function draw(){Handling.draw();for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
  function hint(){
-  const q=near();return q?'[G] '+(q.car?'Carjack ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name:'';
+  const q=near();return q?'[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name:'';
  }
- return {stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active;}};
+ return {buyer,eligible,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active;}};
 })();
 
 // Road handling uses metres and seconds. Steering turns the chassis before
@@ -118,7 +191,7 @@ const Handling=(()=>{
  function reset(){park();tracks.length=impacts.length=0;lastHit=lastSkid=hornAt=-10;}
  function impact(speed,dir,length){
   if(speed<2.4||t-lastHit<.4)return;
-  lastHit=t;
+  lastHit=t;if(speed>=4.5)Rides.loseBonus();
   const gain=Math.min(1,speed/10);
   tone(134,40,.24,.16*gain,'triangle');
   grit(.25,.23*gain,1280);grit(.09,.15*gain,4600,.2,.034);

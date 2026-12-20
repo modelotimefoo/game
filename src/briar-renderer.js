@@ -373,7 +373,7 @@ const CityRender=(()=>{
   for(const n of [...streetNPCs,...Patrol.units])if(!n.dead&&Math.hypot(n.x-x,n.z-z)<26)stamp(n.x,n.z,briarGround(n.x,n.z),.44,.32,0,.55);
   for(const q of districtCars){
    if(q.taken)continue;
-   const p=lanePoint(q.at);
+   const p=trafficPoint(q);
    if(Math.hypot(p.x-x,p.z-z)<45)shadeCar(q.id,p.x,p.z,p.yaw);
   }
   if(!data.length)return;

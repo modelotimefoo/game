@@ -28,7 +28,8 @@ const Radio=(()=>{
   if(live&&!driving&&!districtInterior&&q>nextCar&&!cityDefenseArea(x,z)){
    nextCar=q+.5;
    for(const car of districtCars){
-    const p=lanePoint(car.at);
+    if(car.taken)continue;
+    const p=trafficPoint(car);
     if(car.speed<2||Math.hypot(x-p.x,z-p.z)>7)continue;
     const pan=Math.sin(Math.atan2(p.x-x,z-p.z)-yaw);
     grit(.56,.033,1300,pan);tone(105,61,.64,.028,'triangle',0,pan);nextCar=q+2;break;

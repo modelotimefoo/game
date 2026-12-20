@@ -174,7 +174,7 @@ const Patrol=(()=>{
   contact=near?contact+dt:0;
   if(contact>=2){
    const fine=Math.min(profile.bank,level*45);
-   Scores.forfeit();biz().getaway=null;biz().escapeChain=0;driveSpeed=0;
+   Scores.forfeit();Rides.loseBonus();biz().getaway=null;biz().escapeChain=0;driveSpeed=0;
    const L=living();L.heat=Math.max(0,L.heat-6);
    clear();if(fine)cash(-fine,'District citation');else save();
    notice('Citation · '+dollars(fine)+' fine');
@@ -203,7 +203,7 @@ const Patrol=(()=>{
   return 'PATROL  '+('★'.repeat(level))+'  /  '+(contact?'Citation in '+Math.ceil(2-contact)+'s':
    seen?(car?'Cruiser · '+Math.round(distance(car,{x,z}))+' m':'Pursuit'):!units.length&&!dispatched?'Responding':'Searching · '+Math.ceil(search)+'s');
  }
- return {carHit,get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return units;}};
+ return {carHit,get wanted(){return level>0;},get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return units;}};
 })();
 const Tour=(()=>{
  let step=-1,origin,oldPin,view;

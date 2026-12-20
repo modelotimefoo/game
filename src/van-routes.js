@@ -1,8 +1,8 @@
 'use strict';
 
 const vanStops=[
- {name:'East Broad crossing',x:18,z:13},
- {name:'Motor Row',x:18,z:25},
+ {name:'East Broad crossing',x:17,z:13},
+ {name:'Motor Row',x:17,z:25},
  {name:'Festival Green',x:13,z:40},
  {name:'South Promenade',x:6,z:40},
  {name:'Briar Quay',x:-4,z:40}
@@ -39,7 +39,8 @@ function dispatchVan(job){
  if(!hub||raid||survival||businessMissionState().active!==job||!vehicleState().owned.icecream)return;
  vehicleState().active='icecream';
  districtPin=null;districtInterior=null;ofloor=0;carry=null;
- x=18;z=4;yaw=Math.PI;pitch=0;height=STAND_EYE;land();
+ // Keep southbound vans clear of northbound traffic on the east circuit.
+ x=17;z=4;yaw=Math.PI;pitch=0;height=STAND_EYE;land();
  driveSpeed=driveWheel=0;driving=true;job.travel=0;
  officeBuild();save();play();notice('Drive to the mint ring and brake with Space.');
  fitToast(job.name,'Follow the mint line. Space to brake · E to trade');
@@ -52,6 +53,7 @@ function vanDirections(job){
  return (job.stop+1)+'/'+vanRoutes[job.i].length+' · '+d.name+' · '+hint;
 }
 function vanMarker(){
+ const buyer=Rides.buyer();if(buyer)return Rides.buyerMarker(buyer);
  if(biz().getaway?.rush)return StreetJobs.marker();
  const job=biz().businessMissions?.active;
  if(!job?.vanRoute)return;
