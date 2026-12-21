@@ -12,7 +12,7 @@ const Patrol=(()=>{
   escapeTime=!inside&&outside()&&driving&&driveSpeed>=6?escapeTime+dt:0;
   search-=dt*(hiding()?2:escapeTime>=1.25?1.5:1);
   if(search<=0){
-   clear();notice('Patrol stood down');tone(450,670,.15,.035,'sine');
+   clear();Dispatch.say('clear',1,20000);notice('Patrol stood down');tone(450,670,.15,.035,'sine');
   }
  }
  let units=[],level=0,delay=0,contact=0,search=0,lead=null,serial=0,seen=false;
@@ -58,7 +58,7 @@ const Patrol=(()=>{
    if(d<13)return false;
    if(d>20||!safe(p)||!walkLine(p.x,p.z,x,z)){trail.splice(0,2);return false;}
    car={...trail.shift(),speed:5,lastSeen:t};
-   dispatched=true;Motion.dispatch(car);notice('Patrol car behind · Hold B to look back');
+   dispatched=true;Dispatch.say('police',1,30000);Motion.dispatch(car);notice('Patrol car behind · Hold B to look back');
    return true;
   }
   if(!driving||driveSpeed<-.1)trail=[];

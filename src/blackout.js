@@ -62,7 +62,7 @@ const Blackout=(()=>{
    s.drops.push({kind:'drop',x:p.x,z:p.z,key,until:Infinity});
   }
   s.drops.push({kind:'drop',key:'mp5',x:0,z:-282,until:Infinity});
-  play();notice('Briar After Dark · E to pick up · M for map');hud();
+  play();Dispatch.say('night');notice('Briar After Dark · E to pick up · M for map');hud();
  }
  function roll(s){
   s.rolls=(s.rolls||0)+1;
@@ -72,6 +72,7 @@ const Blackout=(()=>{
   const options=s.boxes.filter(([a,b],i)=>(first?i<5:Math.hypot(a-s.box.x,b-s.box.z)>5)&&parents[idx(a,b)]>=0&&!Rides.hit(a,b,.8));
   if(!options.length)return;
   const [a,b]=pick(options);Object.assign(s.box,{x:a,z:b,glow:t+1.3});
+  if(!first)Dispatch.say('box');
   if(!first)notice(weapon().name+' · Box moved · Follow the cyan beam');
  }
  function end(over){
@@ -424,6 +425,7 @@ const Blackout=(()=>{
   if(!q.hp){
    q.breach=t;
    grit(.25,.11,930);
+   if(dist(q)<34)Dispatch.say('broken',2,18000);
    if(dist(q)<34)notice('Barricade breached · '+Math.ceil(dist(q))+' m');
   }else if(q.hp===2&&dist(q)<20)notice('Barricade weak · 2 boards left');
  }
@@ -455,11 +457,11 @@ const Blackout=(()=>{
   if(!s.revive){
    if(!Crew.code||!Crew.team().length)return end(true);
    s.down=true;s.swing=null;s.root=-1;driveSpeed=walking=reload=0;trigger=scoped=false;keys.clear();
-   notice('Down · A teammate can revive you');return;
+   Dispatch.say('down',4);notice('Down · A teammate can revive you');return;
   }
   hp=100;s.revive=false;s.immune=t+4;
   for(const b of s.live)if(dist(b)<7)b.stun=Math.max(b.stun||0,t+3);
-  notice('Revived · 4 seconds of protection');tone(220,880,.55,.08,'sine');
+  Dispatch.say('up',4);notice('Revived · 4 seconds of protection');tone(220,880,.55,.08,'sine');
  }
  function recover(full=false){
   const s=survival;if(!s?.down)return;
@@ -644,6 +646,7 @@ const Blackout=(()=>{
   if(t>=s.next){
    s.beat=0;s.readyHold=0;keys.delete('KeyN');
    s.wave++;s.spawnLeft=5+s.wave*2;s.spawnAt=t;s.next=Infinity;
+   if(s.wave%5===0)Dispatch.say('heavy',3);
    notice('Round '+s.wave+(s.wave%5===0?' · Heavy wave':''));Motion.sting(false,s.wave%5===0);
   }
   if(!s.spawnLeft&&!s.live.length&&!Number.isFinite(s.next)){

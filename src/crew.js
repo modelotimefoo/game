@@ -86,8 +86,8 @@ const Crew=(()=>{
  function roster(){
   const list=[me,...peers.keys()].sort((a,b)=>a-b).map(id=>{
    const q=peers.get(id),distance=q?Math.ceil(Math.hypot(x-q.a,z-q.b)):0;
-   const status=!q?'You':!q.active?'Away':night&&!q.health?'Down':distance+' m'+(q.stars?' · '+'★'.repeat(q.stars):'');
-   return '<div style="--crew-color:'+colors[id]+'"><b>P'+id+(id===leader?' ★':'')+'</b><span>'+status+'</span></div>';
+   const role=job?.partner?(id===leader?'Vault':'Relay')+' · ':'';const status=!q?'You':!q.active?'Away':night&&!q.health?'Down':distance+' m'+(q.stars?' · '+'★'.repeat(q.stars):'');
+   return '<div style="--crew-color:'+colors[id]+'"><b>P'+id+(id===leader?' ★':'')+'</b><span>'+role+status+'</span></div>';
   }).join('');
   const el=$('crewRoster');
   if(el.dataset.snapshot!==list){el.innerHTML=list;el.dataset.snapshot=list;}
@@ -154,7 +154,7 @@ const Crew=(()=>{
  }
  function menu(message='',code=''){
   panel('FRIENDS / 2–4 PLAYERS','Private room',
-   '<p><b>'+(Careers.signedIn?'Saved character':'Guest character')+'</b> · '+outfit().jacket[1]+' · '+outfit().hat[1]+'</p><p>'+(TouchPad.enabled?'Tap Crew to invite friends or signal your location.':'P regroup · O help · I danger · K pickup')+'</p><p>City has six crew jobs and shared cars. Blackout starts everyone with a pistol.</p><label>Room code <input id="joinCode" maxlength="512" autocapitalize="characters" enterkeyhint="go" spellcheck="false" autocomplete="off" placeholder="Code or invite link"></label><p id="joinMessage" role="status"></p>',
+   '<p><b>'+(Careers.signedIn?'Saved character':'Guest character')+'</b> · '+outfit().jacket[1]+' · '+outfit().hat[1]+'</p><p>'+(TouchPad.enabled?'Tap Crew to invite friends or signal your location.':'P regroup · O help · I danger · K pickup')+'</p><p>City has seven crew jobs and shared cars. Blackout starts everyone with a pistol.</p><label>Room code <input id="joinCode" maxlength="512" autocapitalize="characters" enterkeyhint="go" spellcheck="false" autocomplete="off" placeholder="Code or invite link"></label><p id="joinMessage" role="status"></p>',
    [['Join room',()=>connect('join',$('joinCode').value.trim().toUpperCase())],['Host city',()=>connect('city')],['Host Blackout',()=>connect('night')],['Your character',()=>{const saved=$('joinCode').value;characterRoom(()=>menu(message,saved));}],['Back',main]]);
   $('joinCode').value=code;
   $('joinCode').oninput=e=>{
@@ -166,6 +166,7 @@ const Crew=(()=>{
   $('joinCode').onkeydown=e=>{if(e.key==='Enter')$('buttons').firstChild.click();};
  }
  function connect(kind,code=crypto.randomUUID().slice(0,8).toUpperCase()){
+  startAudio();
   if(!/^[A-F0-9]{8}$/.test(code)){$('joinMessage').textContent='Enter all eight characters.';return;}
   leave();room=code;fleet=Object.keys(vehicles);
   panel('FRIENDS','Connecting…','<p>Room '+code+'</p>',[['Cancel',()=>{leave();menu();}]]);
@@ -211,7 +212,7 @@ const Crew=(()=>{
     notice(leader===me?'You’re hosting · Room code unchanged':'P'+leader+' is hosting');
     return;
    }
-   if(msg.breach!==undefined){if(job?.task){job.progress=msg.breach;job.ready=msg.ready;}return;}
+   if(msg.breach!==undefined){if(job?.task){job.progress=msg.breach;job.ready=msg.ready;job.vault=msg.vault;job.relay=msg.relay;}return;}
    if(msg.route&&!night){advance(msg.route);return;}
    if(msg.wipe){if(survival?.city)Blackout.end(true);return;}
    if(msg.helping){
@@ -283,6 +284,10 @@ const Crew=(()=>{
  function advance(next){
   if(job&&next.seq<=job.seq)return;
   const last=job;job=next;
+  if(next.task&&last?.task!==next.task)Dispatch.say(next.task==='loot'?'jewel':next.task,3,0);
+  else if(next.paid)Dispatch.say('paid',2);
+  else if(next.leg===1&&last?.task)Dispatch.say('escape',3);
+  else if(!last&&!next.leg)Dispatch.say('city');
   if(last&&next.paid){
    cash(next.paid,last.name);notice(last.name+' · +'+dollars(next.paid)+' each · Next up · '+next.name);
   }else if(next.leg===1||!last&&next.leg>0){
@@ -290,12 +295,16 @@ const Crew=(()=>{
   }
  }
  function atCase(){
-  return job?.task==='loot'&&peers.size&&visible()&&!driving&&Math.hypot(x-job.point[0],z-job.point[1])<1.9;
+  return (job?.partner||job?.task==='loot')&&peers.size&&visible()&&!driving&&Math.hypot(x-job.point[0],z-job.point[1])<(job.partner?1.45:1.9);
+ }
+ function caseHint(){
+  if(!job?.partner)return 'Hold to lift jewels · 3s';
+  return job.task==='vault'?'Hold to open vault · 3s':'Hold to cut signal · 3s';
  }
  function navigation(){
   if(!job||!peers.size||night||!visible())return null;
   const [x,z]=job.point;
-  return {id:'online-'+job.seq,x,z,road:job.task==='loot'?-12:z,online:true,name:job.name+' · '+job.label+' · '+dollars(job.pay)};
+  return {id:'online-'+job.seq,x,z,road:job.partner?72:job.task==='loot'?-12:z,online:true,station:!!job.partner,name:job.name+' · '+job.label+' · '+dollars(job.pay)};
  }
  function playersAboard(){
   let count=0;for(const q of peers.values())if(q.ride===me)count++;
@@ -304,6 +313,13 @@ const Crew=(()=>{
  function cityInfo(){
   if(!peers.size||!job)return 'Invite friends';
   const [a,b]=job.point,d=Math.hypot(x-a,z-b);
+  if(job.partner){
+   if(d>=1.45)return job.label+' · '+Math.ceil(d)+' m';
+   if(driving)return 'Exit vehicle';
+   if(job.progress)return 'Bypass · '+job.progress+'%';
+   if(job[job.task])return job.task==='vault'?'Keep holding · Waiting for relay':'Keep holding · Waiting for vault';
+   return 'Hold Use / E · 3s';
+  }
   if(job.task==='loot'&&d<1.9)return driving?'Exit vehicle':!job.ready?'Wait for getaway car':job.progress?'Lifting · '+job.progress+'%':'Hold Use / E · 3s';
   if(job.task==='wheel'&&d<5)return job.progress?'Hold position · '+job.progress+'%':job.ready?'Wait for lead':'Stop a car here';
   if(d>=(job.task==='loot'?1.9:5))return job.label+' '+Math.ceil(d)+' m';
@@ -408,6 +424,11 @@ const Crew=(()=>{
   if(!me)return;
   g.save();
   if(!night&&job&&peers.size){
+   if(job.partner){
+    const [u,v]=job.partner;
+    g.strokeStyle='#68ffe1';g.lineWidth=2;
+    g.strokeRect(X(u)-4,clamp(Z(v),7,g.canvas.height-7)-4,8,8);
+   }
    const [a,b]=job.point;g.strokeStyle='#ffd267';g.lineWidth=2;
    g.beginPath();g.arc(X(a),clamp(Z(b),7,g.canvas.height-7),5,0,7);g.stroke();
   }
@@ -439,7 +460,10 @@ const Crew=(()=>{
   if(!me||!visible())return;
   if(!night&&job&&peers.size){
    const [a,b]=job.point;
-   const r=job.task==='loot'?1.9:5;
+   const r=job.partner?1.45:job.task==='loot'?1.9:5;
+   if(job.partner&&Math.hypot(x-a,z-b)<20){
+    for(let j=0;j<10;j++)box(a-.405+j*.09,1.98,b-.49,.072,.085,.05,j*10<(job.progress||0)?'#68ffe1':'#ffd267',6);
+   }
    for(let i=0;i<36;i++)box(a+r*Math.sin(i*Math.PI/18),.09,b+r*Math.cos(i*Math.PI/18),r*.09,.05,r*.09,i<36*job.progress/100?'#68ffe1':'#ffd267',6);
   }
   for(const {ping} of peers.values())if(ping?.until>performance.now()&&Math.hypot(ping.x-x,ping.z-z)<65){
@@ -463,5 +487,5 @@ const Crew=(()=>{
    box(q.x,car?2.8:2.18,q.z,.35,.08,.35,color,6);
   }
  }
- return {vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,rescueTarget,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
+ return {vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,caseHint,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,rescueTarget,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
 })();

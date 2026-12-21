@@ -85,7 +85,8 @@ const runs=[
  {name:'Mill raid',pay:850,stops:[[-33,-244],[[-18,-100],[18,-100]],[-36,40]]},
  {name:'Quay heist',pay:560,stops:[[[-18,12],[18,-12]],[35,40]]},
  {name:'Glass Lift',pay:1100,heist:true,stops:[[[-9,-17],[-18,-12]],[33,-292]]},
- {name:'Southbank sting',pay:1350,stops:[[[-35,72],[35,72]],[0,-268]]}
+ {name:'Southbank sting',pay:1350,stops:[[[-35,72],[35,72]],[0,-268]]},
+ {name:'Dead Air',pay:1650,dual:true,stops:[[[4.49,50.59],[-30.87,50.09]],[18,-170]]}
 ];
 export class Room extends DurableObject{
  run=0;leg=0;seq=0;leader=1;lastActive=0;
@@ -138,14 +139,28 @@ export class Room extends DurableObject{
  }
  route(id,paid=0){
   const {name,pay,stops}=runs[this.run],point=stops[this.leg];
-  const task=runs[this.run].heist&&!this.leg?(id===this.leader?'loot':'wheel'):'';
-  const label=task==='loot'?'Briar Jewelers':task==='wheel'?'Getaway car':this.leg===stops.length-1?'Drop':Array.isArray(point[0])?(id===this.leader?'Lead cache':'Crew cache'):'Pickup';
-  this.send(id,{route:{seq:this.seq,point:this.stop(id),task,label,name,pay,leg:this.leg,paid}});
+  const dual=runs[this.run].dual&&!this.leg;
+  const task=dual?(id===this.leader?'vault':'relay'):runs[this.run].heist&&!this.leg?(id===this.leader?'loot':'wheel'):'';
+  const label=dual?(task==='vault'?'Pier Trust vault':'Wavelength relay'):task==='loot'?'Briar Jewelers':task==='wheel'?'Getaway car':this.leg===stops.length-1?'Drop':Array.isArray(point[0])?(id===this.leader?'Lead cache':'Crew cache'):'Pickup';
+  this.send(id,{route:{seq:this.seq,point:this.stop(id),partner:dual?point[id===this.leader?1:0]:undefined,task,label,name,pay,leg:this.leg,paid}});
  }
  holdAt=0;
  breach=-1;
  ready=false;
- lift(now){
+ lift(now,dual){
+  // Dead Air needs the lead and one relay operator. Other crew can cover the exit.
+  if(dual){
+   let vault=false,relay=false;
+   for(const peer of this.peers.keys()){
+    const s=this.states.get(peer),[a,b]=this.stop(peer);
+    if(!s||now-s.at>1200||!s.p[6]||s.p[3]||this.seats.has(peer)||
+       Math.hypot(s.p[0]-a,s.p[1]-b)>=1.45)continue;
+    if(peer===this.leader)vault=s.work;
+    else if(s.work)relay=true;
+   }
+   const both=vault&&relay;
+   return this.progress(now,both,both,vault,relay);
+  }
   let ready=true,driver=false,work=false;
   for(const peer of this.peers.keys()){
    const s=this.states.get(peer),[a,b]=this.stop(peer),lead=peer===this.leader;
@@ -154,9 +169,14 @@ export class Room extends DurableObject{
    else if(this.cars.has(peer)&&Math.abs(this.cars.get(peer).speed)<.5)driver=true;
   }
   ready=ready&&driver;
+  return this.progress(now,ready,work);
+ }
+ progress(now,ready,work,vault,relay){
   this.holdAt=ready&&work?(this.holdAt||now):0;
   const breach=this.holdAt?Math.min(100,Math.floor((now-this.holdAt)/30)):0;
-  if(this.breach!==breach||this.ready!==ready)this.broadcast({breach,ready});
+  if(this.breach!==breach||this.ready!==ready||vault!==this.vault||relay!==this.relay)
+   this.broadcast({breach,ready,vault,relay});
+  this.vault=vault;this.relay=relay;
   this.breach=breach;this.ready=ready;
   return breach===100;
  }
@@ -165,8 +185,9 @@ export class Room extends DurableObject{
   this.states.set(id,{p,at:now,work:frame.work===true});
   if(this.peers.size<2)return;
   const route=runs[this.run],drop=this.leg===route.stops.length-1;
-  if(route.heist&&!drop&&!this.lift(now))return;
-  for(const peer of this.peers.keys()){
+  const dual=route.dual&&!drop;
+  if((route.heist||dual)&&!drop&&!this.lift(now,dual))return;
+  if(!dual)for(const peer of this.peers.keys()){
    const s=this.states.get(peer),[a,b]=this.stop(peer);
    if(!s||now-s.at>1200||!s.p[6]||drop&&s.p[7]||Math.hypot(s.p[0]-a,s.p[1]-b)>=5)return;
   }

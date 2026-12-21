@@ -42,7 +42,7 @@ assert.ok(js.includes('function leaveDistrictInterior()'), 'storefront interiors
 assert.ok(js.includes("kind:'districtShop'"), 'storefront counters must be interactable');
 assert.ok(js.includes('CityRender.attach()')&&js.includes('CityRender.draw('));
 assert.ok(js.includes("if(districtInterior){const d=districtBuildings.find(q=>q.id===districtInterior);if(d)districtInteriorMesh(d);return;}"), 'entering a store must rebuild the scene as an interior');
-assert.ok(js.includes('function main(){if(devRun)leaveDev();avatarMode=1;'), 'career gameplay must start in third-person view');
+assert.ok(js.includes('function main(){if(devRun)leaveDev();avatarMode=0;'), 'career gameplay must start in first-person view');
 assert.ok(js.includes('Third-person camera sits behind the operative'), 'third-person camera must use a rear chase position');
 assert.ok(js.includes("$('cross').hidden=mode!=='play'||avatarMode===2||driving;"), 'third-person aiming reticle must remain visible on foot');
 assert.ok(js.includes('cycle third-/first-person camera'), 'camera switching must be documented in the controls');

@@ -229,7 +229,7 @@ const Rides=(()=>{
   deal.source.returnAt=t+12;
   biz().nextSaleAt=now()+120000;
   Handling.park();biz().carsSold=(biz().carsSold||0)+1;
-  cash(total,'Stolen vehicle · '+name);
+  cash(total,'Stolen vehicle · '+name);Dispatch.say('sale');
   notice('Sold · +'+dollars(total)+(deal.run&&t<deal.deadline?' · On time':'')+(deal.clean?' · Clean delivery':''));
   animateAction('pickup',.52,'cash');
  }

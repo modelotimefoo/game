@@ -43,7 +43,7 @@ const StreetJobs=(()=>{
     if(mode!=='menu'||!ready())return;
     b.drawers??={};b.drawers[id]=now()+360000;
     b.getaway={id,amount,expires:now()+45000,vault:true,chain:1};
-    heat(18);Patrol.report(2);play();animateAction('pickup',.76,'cash');tactile('safe');grit(.21,.12,3400,.15,.22);grit(.16,.11,3100,-.14,.31);notice('Vault hit · Get outside the red zone');
+    heat(18);Patrol.report(2);play();animateAction('pickup',.76,'cash');tactile('safe');Dispatch.say('take',2);grit(.21,.12,3400,.15,.22);grit(.16,.11,3100,-.14,.31);notice('Vault hit · Get outside the red zone');
    },'danger'],leaveLocal],'VAULT');
  }
  function remaining(id){
@@ -102,7 +102,7 @@ const StreetJobs=(()=>{
   const L=living();L.streetUntil=cityMinute(L)+30;
   L.frontRep=Math.max(0,L.frontRep-3);heat(drop?20:12);
   Patrol.report(drop?3:2);StreetLife.scatter(site.x,site.z);
-  tactile('cash');play();notice(drop?'Rush handoff · '+drop.name:'Get clear of '+site.name+' to keep '+dollars(value));
+  tactile('cash');play();if(!drop)Dispatch.say('take',2);notice(drop?'Rush handoff · '+drop.name:'Get clear of '+site.name+' to keep '+dollars(value));
  }
  function betray(id,amount){
   const b=biz();

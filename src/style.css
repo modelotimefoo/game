@@ -291,3 +291,6 @@ body:has(#districtMini[width="496"]) #routeCue{color:#83f9ff;font-size:11px}
  #modal:has(.crewStyle) #title{margin:0 0 8px;font-size:20px}
  #modal:has(.crewStyle) .fitting canvas{max-height:calc(100dvh - 200px)}
 }
+
+#radioCaption{position:fixed;left:50%;transform:translateX(-50%);bottom:26%;width:max-content;max-width:min(66vw,560px);box-sizing:border-box;padding:6px 12px;color:#f2fff9;background:#07151eee;border-left:3px solid #6de6d6;border-radius:3px;font:600 clamp(12px,1.5vw,16px)/1.35 system-ui;text-align:center;pointer-events:none;z-index:23}
+@media(max-height:520px){#radioCaption{bottom:25%;max-width:46vw;font-size:11px;padding:3px 6px}}
