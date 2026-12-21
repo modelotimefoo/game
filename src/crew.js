@@ -147,6 +147,7 @@ const Crew=(()=>{
  }
  function leave(){
   closeTray();outgoing='';nextSignal=0;request=0;if(rider)dismount(true);
+  if(me&&!night)Rides.offline();
   const old=socket;socket=null;me=0;room='';job=null;actions=[];peers.clear();badge.hidden=true;
   if(old)old.close();
  }
@@ -193,6 +194,8 @@ const Crew=(()=>{
     else{enterOffice();doorOpen=true;officeBuild();x=.95+(me-1)*1.4;z=7.5;yaw=0;land();}
     notice('Room '+room+' · You are P'+me);update();return;
    }
+   if(msg.traffic){Rides.sync(msg.traffic);return;}
+   if(msg.claim){Rides.granted(msg);return;}
    if(msg.leader){
     leader=msg.leader;
     if(night&&leader===me&&survival?.city){
@@ -316,6 +319,7 @@ const Crew=(()=>{
   const data={held:selected(),look:characterCodes(),p:[+x.toFixed(2),+z.toFixed(2),+yaw.toFixed(3),driving?fleet.indexOf(Rides.current())+1:0,walking>4?2:walking?1:0,hp,+active,+Patrol.wanted]};
   if(outgoing){if(active)data.signal=outgoing;outgoing='';}
   if(!night){
+   Rides.network(data);
    if(rider?.stop){data.stop=true;rider.stop=false;}
    if(request)data.board=ticket;
    if(atCase()&&keys.has('KeyE')&&!trigger)data.work=true;
@@ -437,5 +441,5 @@ const Crew=(()=>{
    box(q.x,car?2.8:2.18,q.z,.35,.08,.35,color,6);
   }
  }
- return {atCase,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,rescueTarget,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
+ return {get city(){return !!me&&!night;},atCase,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,rescueTarget,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
 })();

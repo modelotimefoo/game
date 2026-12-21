@@ -3,6 +3,7 @@ const Rides=(()=>{
  let active=null,parked=[];
  const current=()=>Crew.passenger||active?.id||vehicleState().active;
  function reset(){
+  pending=release=null;
   Handling.reset();active=null;parked=[];
   for(const q of districtCars){q.taken=false;delete q.returnAt;}
  }
@@ -53,24 +54,93 @@ const Rides=(()=>{
    break;
   }
  }
+ // Room traffic is indexed by lane slot. Revisions distinguish parking,
+ // transfers and replacement vehicles from earlier occupants of that slot.
+ let ticket=0,pending=null,release=null,lastSync=0;
+ function network(data){
+  if(pending)data.claim=[pending.ticket,pending.slot,pending.rev];
+  if(release)data.release=release;
+ }
+ function sync(rows){
+  lastSync=performance.now();
+  for(const [i,[at,rev,speed,z,angle]] of rows.entries()){
+   const c=districtCars[i],changed=c.rev!==rev;
+   if(release?.[0]===i&&rev<=release[1])continue;
+   c.rev=rev;c.taken=at<0;c.speed=c.taken?0:speed/100;
+   const old=parked.find(q=>q.slot===i);
+   if(old&&(at!==-2||old.rev!==rev))parked.splice(parked.indexOf(old),1);
+   if(at===-2&&(!old||old.rev!==rev)){
+    parked.push({id:c.id,x:speed,z,yaw:angle,slot:i,rev,theft:{source:c,clean:false}});
+   }
+   if(release?.[0]===i&&release[1]!==rev)release=null;
+   if(c.taken)continue;
+   const length=c.mill?millLap:lapLength;
+   c.delta=(at/100-c.at+length*1.5)%length-length/2;
+   if(changed||Math.abs(c.delta)>1.8){c.at=at/100;c.delta=0;}
+  }
+ }
+ function moveTraffic(dt){
+  if(performance.now()-lastSync>360)return;
+  for(const c of districtCars)if(!c.taken&&c.rev!==undefined){
+   const correction=c.delta*Math.min(1,dt*9);
+   c.delta-=correction;
+   const length=c.mill?millLap:lapLength;
+   c.at=(c.at+c.speed*dt+correction+length)%length;
+  }
+ }
+ function granted(msg){
+  if(msg.claim!==pending?.ticket)return;
+  const {q,slot}=pending;pending=null;
+  if(!msg.pose)return notice('Car unavailable · Try another');
+  const [a,b,angle]=msg.pose;
+  if(mode!=='play'||!hub||raid||ofloor||districtInterior||driving||Math.hypot(x-a,z-b)>5){
+   release=[slot,msg.rev,a,b,angle];return;
+  }
+  Object.assign(q,{slot,rev:msg.rev,x:a,z:b,yaw:angle});
+  enter(q);
+ }
+ function offline(){
+  release=pending=null;
+  for(const c of districtCars){
+   delete c.rev;
+   if(c.taken&&active?.theft?.source!==c&&!parked.some(q=>q.theft?.source===c))c.returnAt=t+12;
+  }
+ }
  function leaveVehicle(selling=false){
    const [w,,l]=fleetSize[active.id];
    const exit=[[w/2+.62,0],[-w/2-.62,0],[0,l/2+.6],[0,-l/2-.6]].map(([a,b])=>[x+a*Math.cos(yaw)-b*Math.sin(yaw),z+a*Math.sin(yaw)+b*Math.cos(yaw)])
     .find(([a,b])=>playerClear(a,b)&&(!survival||Blackout.inside(a,b)));
    if(!exit){notice('Move to a clear exit');return false;}
-   if(!selling)parked.push({id:active.id,x,z,yaw,crew:active.crew,theft:active.theft});
+   if(Crew.city&&active.slot!==undefined){
+    release=[active.slot,active.rev];
+    if(!selling)release.push(x,z,yaw);
+   }
+   if(!selling){
+    const q={id:active.id,x,z,yaw,crew:active.crew,theft:active.theft};
+    if(release){q.slot=active.slot;q.rev=active.rev+1;}
+    parked.push(q);
+   }
    active=null;driving=false;driveSpeed=driveWheel=0;[x,z]=exit;land();height=STAND_EYE;
    if(survival?.city)Blackout.refreshCars();
    if(!selling)notice('Parked · G to get back in');
    return true;
  }
  function toggle(){
+  if(pending)return true;
   if(driving&&active){leaveVehicle();return true;}
   const q=near();
   if(!q){if(survival)notice('Find a car marked in blue');return !!survival;}
+  if(Crew.city&&(q.car||q.slot!==undefined)){
+   const slot=q.slot??districtCars.indexOf(q.car),rev=districtCars[slot].rev;
+   if(rev===undefined||release)return true;
+   pending={ticket:++ticket,slot,rev,q};return true;
+  }
+  return enter(q);
+ }
+ function enter(q){
   if(q.car){
    q.car.taken=true;q.theft={source:q.car,clean:true};driver(q);Patrol.report(2);StreetLife.scatter(q.x,q.z);heat(9);
-  }else parked.splice(parked.indexOf(q),1);
+  }else if(parked.includes(q))parked.splice(parked.indexOf(q),1);
   active=q;x=q.x;z=q.z;yaw=q.yaw;pitch=0;driving=true;driveSpeed=driveWheel=0;
   scoped=trigger=false;land();if(survival?.city)Blackout.refreshCars();tactile('engine');
   notice(vehicles[q.id].name+(eligible()&&!buyer()?' · E Local · R County run':' · G to park'));return true;
@@ -196,7 +266,7 @@ const Rides=(()=>{
   const ride=Crew.rideHint();if(ride)return ride;
   const q=near();return q?'[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name:'';
  }
- return {buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
+ return {sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
 })();
 
 // Road handling uses metres and seconds. Steering turns the chassis before

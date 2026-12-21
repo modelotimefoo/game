@@ -1,3 +1,4 @@
+import { StreetFleet } from './room-traffic.mjs';
 import { DurableObject } from 'cloudflare:workers';
 const lifetime=30*86400;
 const bytes=s=>new TextEncoder().encode(s);
@@ -206,7 +207,7 @@ export class Room extends DurableObject{
  }
  leave(id){
   if(!this.peers.delete(id))return;
-  this.holdAt=0;this.breach=-1;this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
+  this.holdAt=0;this.breach=-1;this.traffic?.leave(id,Date.now());this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
   if(!this.peers.size){
    this.cars.clear();this.seats.clear();this.states.clear();this.wipeAt=0;this.run=this.leg=this.seq=0;
    return;
@@ -224,11 +225,11 @@ export class Room extends DurableObject{
    this.peers.size||!['city','night'].includes(want)?'Choose another room':'';
   if(reject)ws.close(4000,reject);
   else{
-   if(!this.peers.size){this.mode=want;this.leader=1;this.lastActive=Date.now();}
+   if(!this.peers.size){this.mode=want;this.traffic=want==='city'?new StreetFleet():null;this.leader=1;this.lastActive=Date.now();}
    const id=[1,2,3,4].find(n=>!this.peers.has(n));
    this.breach=-1;this.holdAt=0;this.peers.set(id,ws);
    this.send(id,{welcome:id,mode:this.mode,leader:this.leader});
-   if(this.mode==='city')this.route(id);
+   if(this.mode==='city'){this.route(id);this.send(id,{traffic:this.traffic.snapshot()});}
    let last=0,ticket=0,stopAt=0,pingAt=0;
    ws.addEventListener('message',event=>{
     if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(id===this.leader?20000:2500))return;
@@ -257,6 +258,7 @@ export class Room extends DurableObject{
       stopAt=now+3000;this.send(packet.ride,{stop:id});
      }
      this.city(id,p,now,frame);
+     this.traffic.update(this,id,frame,p,now);
     }
     this.broadcast(packet,id);
     if(id!==this.leader&&this.mode==='night'&&Array.isArray(frame.actions)){
