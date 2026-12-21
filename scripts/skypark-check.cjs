@@ -11,12 +11,17 @@ const assert=require('node:assert/strict');
   console.log(await p.evaluate(()=>{
    pointerFallback=true;enterOffice();
    const check=(v,m)=>{if(!v)throw Error(m);};
+   computer();launchApp(0);details('cyclone');$('buttons').firstChild.click();
+   check(destination()?.id==='skypark','LotBay directions');
+   profile.bar[3]='vest';profile.bar[4]='med';
    districtDirectory();document.querySelector('[data-pin=skypark]').click();
    check(destination().id==='skypark'&&districtTrail(destination()).length,'map route');
    x=0;z=33;check(!blocked(x,z)&&aim()?.kind==='skypark','gate');
    check(orderLock('cyclone'),'locked');use();$('buttons').firstChild.click();
    check(SkyPark.active,'start');
    frame(performance.now());check(!gl.getError(),'render');
+   for(let j=0;j<90;j++)step(1/60);
+   SkyPark.render();check($('goal').textContent.includes('0.0 s'),'clock started early');
    keys.add('KeyW');for(let i=0;i<60;i++)step(1/60);keys.clear();
    for(let j=0;j<18;j++)step(1/60);check(SkyPark.progress===0&&SkyPark.position[1]===0,'respawn');
    for(const hz of [30,60,120]){
@@ -28,19 +33,35 @@ const assert=require('node:assert/strict');
      for(let j=0;j<Math.ceil(.692*hz)&&mode==='play';j++)step(1/hz);
      keys.clear();
      check(SkyPark.progress===i,'jump '+i+' at '+hz+' Hz '+SkyPark.position);
-     if(i===4){
+     if(i===4&&hz===30){
       yaw=0;keys.add('KeyW');for(let j=0;j<hz;j++)step(1/hz);keys.clear();
       for(let j=0;j<18;j++)step(1/60);check(SkyPark.progress===4&&SkyPark.position[1]===SkyPark.pads[4][1],'gold checkpoint');
      }
     }
     check(profile.owned.filter(k=>k==='cyclone').length===1&&!orderLock('cyclone'),'award');
-    $('buttons').children[hz===120?0:1].click();
+    check(profile.skyTrace&&profile.skySplits.length===3,'ghost and splits');
+    if(hz===30)check(!profile.skyGold&&!profile.bar.includes('cyclone'),'fall or full inventory');
+    else check(profile.skyGold,'clean gold');
+    $('buttons').children[hz===120?2:1].click();
+    if(hz!==120){
+     SkyPark.render();SkyPark.pause();
+     check($('buttons').children[2].textContent==='Hide best run','ghost option');
+     $('buttons').firstChild.click();
+    }
    }
    check(!SkyPark.active&&z===33,'return');
-   selectSlot(profile.bar.indexOf('cyclone'));frame(performance.now());t+=2;shot();
+   check(held()==='cyclone'&&profile.owned.includes('usp')&&profile.bar[4]==='med','safe swap');frame(performance.now());t+=2;shot();
    check(mag.cyclone===159&&!gl.getError(),'minigun');
    return ['36 jumps, falls, reward, replay, live firing passed',profile.skyBest];
   }));
+  await p.reload();
+  await p.waitForFunction(()=>Residents.state.ready&&CityRender.state.ready,null,{polling:100});
+  assert.ok(await p.evaluate(()=>{
+   if(!profile.skyGold||!profile.skyBest||!profile.skyTrace||!profile.bar.includes('cyclone')||!profile.owned.includes('usp'))return false;
+   pointerFallback=true;enterOffice();x=0;z=33;use();$('buttons').firstChild.click();SkyPark.render();
+   SkyPark.pause();return $('buttons').children[2]?.textContent==='Hide best run';
+  }),'career reload');
+  console.log('Reloaded career with gold finish, ghost, Cyclone and original weapon');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

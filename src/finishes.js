@@ -190,7 +190,7 @@ let restingModel=null;
 function fieldModel(id,preview=false){
  const outfitNow=outfit();
  const idle=!preview&&!reload&&!recoil&&!(beam&&t<beam.until);
- const key=idle&&[id,scoped,outfitNow.hands[0],outfitNow.jacket[2],outfitNow.accessory[0],outfitNow.accessory[2]].join('/');
+ const key=idle&&[id,id==='cyclone'&&profile.skyGold,scoped,outfitNow.hands[0],outfitNow.jacket[2],outfitNow.accessory[0],outfitNow.accessory[2]].join('/');
  if(idle&&restingModel?.key===key){V=restingModel.mesh.slice();return;}
  const pistol=id==='glock'||id==='usp',sniper=id==='awp',wood=id==='ak';
  const pose=Motion.pose(),{pull,snap}=pose,mt=armMat[id];
@@ -204,16 +204,17 @@ function fieldModel(id,preview=false){
  if(!preview)operatorHands(w,y,!pistol,pose,outfitNow);
  const slide=.054*(snap+recoil**3);
  if(id==='cyclone'){
-  tube(0,-.55,.4,.116,steel,24);
+  const trim=profile.skyGold?'#ffce62':steel;
+  tube(0,-.55,.4,.116,trim,24);
   part(0,-.025,-.54,.225,.174,.24,'#454f55',mt);
   part(0,.1,-.49,.091,.044,.22,dark);
-  for(const side of [-1,1])part(side*.118,-.055,-.54,.045,.16,.18,'#9a763f');
+  for(const side of [-1,1])part(side*.118,-.055,-.54,.045,.16,.18,profile.skyGold?'#ffca54':'#9a763f');
   for(let j=0;j<6;j++){
    const a=j*Math.PI/3+(preview?0:Math.min(.33,Math.max(0,t-lastShot))*20);
    const X=w+.065*Math.cos(a),Y=y+.065*Math.sin(a);
    viewProfile([[X,Y,-1.24+r,.021,.021],[X,Y,-.708+r,.021,.021]],edge,20,10);
   }
-  for(const z of [-.764,-.943,-1.17])tube(0,z,.046,.096,dark,24);
+  for(const z of [-.764,-.943,-1.17])tube(0,z,.046,.096,profile.skyGold?trim:dark,24);
   tube(0,-.796,.018,.098,'#d5a454',24);
  }else if(pistol){
   const rear=-.381+slide,front=(id==='glock'?-.703:-.75)+slide;

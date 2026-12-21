@@ -50,11 +50,29 @@ const SkyPark=(()=>{
  }
  function enter(){
   if(Crew.code||Patrol.wanted||dueRaid()||biz().businessMissions?.active||biz().getaway||StreetJobs.target())return notice('Skypark · Return solo and clear your current job or pursuit.');
-  panel('CORSONES CONSULTING / SKYPARK','Skypark', '<p>12 jumps across floating islands. Gold pads save your checkpoint. Fall and you’ll land back on the last one.</p><p>Move at full speed and jump from the middle of each pad. Use the pause menu to leave.</p><p>'+ (profile.owned.includes('cyclone')?'Cyclone already unlocked. Beat your best time.':'Finish to unlock the Cyclone minigun permanently.')+'</p>',[['Start course',start],['Back to city',()=>play()]]);
+  const best=Number(profile.skyBest);
+  const info=Number.isFinite(best)?'Personal best · '+best.toFixed(2)+' s':'12 jumps · 3 stages · 2 checkpoints';
+  panel('CORSONES CONSULTING / SKYPARK','Skypark',
+   '<div class="trialCard"><b>'+info+'</b><p>Move at full speed. Jump from the middle of each pad toward the white diamond. Gold pads save your progress.</p>'+
+   '<p>'+(profile.owned.includes('cyclone')?'Cyclone unlocked':'Finish to unlock the Cyclone minigun')+' · '+(profile.skyGold?'Gold finish earned':'No falls under 20 s earns a gold finish')+'</p></div>',
+   [['Start course',start],['Back to city',()=>play()]]);
+ }
+ // Ten samples per second, four bytes per sample. Keep only the best run.
+ // Store depth in centimetres and lateral movement in five-centimetre steps.
+ function record(s){
+  if(s.time>90)return;
+  while(s.samples.length/4<=s.time*10){
+   const depth=Math.round((s.b+50)*100);
+   s.samples+=String.fromCharCode(clamp(Math.round(128+s.a*20),0,255),depth&255,depth>>8,clamp(Math.round(128+s.y*32),0,255));
+  }
  }
  function start(){
   if(!buffer)build();
-  run={yaw,pitch,index:0,mistakes:0,time:0};
+  let ghost='';
+  if(typeof profile.skyTrace==='string'&&profile.skyTrace.length<=4900){
+   try{ghost=atob(profile.skyTrace);}catch{}
+  }
+  run={yaw,pitch,index:0,mistakes:0,time:0,started:false,splits:[],samples:'',ghost,showGhost:true};
   if(districtPin===site.id)districtPin=null;
   document.body.classList.add('skyRun');respawn();play();
  }
@@ -72,13 +90,32 @@ const SkyPark=(()=>{
    profile.owned.push('cyclone');
    if(i>=0)profile.bar[i]='cyclone';
   }
-  const score=+run.time.toFixed(2);
+  // Only replace an owned weapon that stays available at the armory.
+  const ready=profile.bar.indexOf('cyclone');
+  const spare=profile.bar.findIndex(k=>arms[k]&&profile.owned.includes(k));
+  const equip=ready>=0?[['Equip Cyclone and leave',()=>{selectSlot(ready);leave();}]]:
+   spare<0||profile.vault.includes('cyclone')?[]:
+   [['Equip Cyclone · Return '+itemName(profile.bar[spare])+' to armory',()=>{
+    profile.bar[spare]='cyclone';selectSlot(spare);save();leave();
+   }]];
+  const score=+run.time.toFixed(2),best=!profile.skyBest||score<profile.skyBest;
+  const gold=!run.mistakes&&score<20;
+  if(gold)profile.skyGold=true;
+  if(best||score===profile.skyBest&&!profile.skyTrace){
+   profile.skyTrace=score<=90?btoa(run.samples):'';
+   profile.skySplits=run.splits;
+  }
   profile.skyBest=Math.min(profile.skyBest||Infinity,score);save();sfx('win');
-  panel('CORSONES CONSULTING / SKYPARK','Course clear', '<p>'+score+' s · '+run.mistakes+' falls · Personal best '+profile.skyBest+' s</p><p>'+(first?'Cyclone minigun unlocked · '+(i>=0?'Slot '+(i+1):'Equip in the office armory'):'Cyclone minigun owned')+'</p>',[['Return to park',leave],['Run again',()=>{yaw=run.yaw;pitch=run.pitch;start();}]]);
+  panel('CORSONES CONSULTING / SKYPARK',best?'New personal best':'Course clear',
+   '<div class="trialCard"><b>'+score.toFixed(2)+' s · '+run.mistakes+' falls · Best '+profile.skyBest+' s</b>'+
+   '<div class="trialTimes">'+['Grasslands','Lagoon','Amethyst'].map((name,j)=>'<span>'+name+'<strong>'+(run.splits[j]-(run.splits[j-1]||0)).toFixed(2)+' s</strong></span>').join('')+'</div>'+
+   (gold?'<p>Gold Cyclone finish earned</p>':profile.skyGold?'':'<p>Gold finish · Beat 20 seconds without falling.</p>')+'</div><p>'+(first?'Cyclone minigun unlocked · '+(i>=0?'Slot '+(i+1):'Equip in the office armory'):'Cyclone minigun owned')+'</p>',[['Return to park',leave],['Run again',()=>{yaw=run.yaw;pitch=run.pitch;start();}],...equip]);
  }
  function pauseRun(){
   if(run.index===12)return;
-  panel('SKYPARK / PAUSED','Skypark',[run.index,' of 12 jumps'].join(''),[['Resume',()=>play()],['Retry checkpoint',()=>{respawn();play();}],['Return to park',leave]]);
+  panel('SKYPARK / PAUSED','Skypark',[run.index,' of 12 jumps'].join(''),[['Resume',()=>play()],['Retry checkpoint',()=>{run.mistakes++;respawn();play();}],
+   ...(run.ghost?[[run.showGhost?'Hide best run':'Show best run',()=>{run.showGhost=!run.showGhost;play();}]]:[]),
+   ['Return to park',leave]]);
  }
  function key(k){
   if(k==='Space')run.buffered=.14;
@@ -86,7 +123,8 @@ const SkyPark=(()=>{
  }
  function tick(dt){
   const s=run;if(s.index===12)return;
-  s.time+=dt;
+  if(!s.started&&(s.buffered>0||TouchPad.forward||TouchPad.side||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown'].some(k=>keys.has(k))))s.started=true;
+  if(s.started){s.time+=dt;record(s);}
   if(s.recovery>0){s.recovery-=dt;return;}
   yaw+=dt*2*(+keys.has('ArrowRight')-+keys.has('ArrowLeft'));
   const f=TouchPad.forward||+(keys.has('KeyW')||keys.has('ArrowUp'))-+(keys.has('KeyS')||keys.has('ArrowDown'));
@@ -101,6 +139,12 @@ const SkyPark=(()=>{
   if(prev>=0&&s.y<=0&&s.v<0){
    const i=inside(s.index+1,s.a,s.b)?s.index+1:s.index;
    if(inside(i,s.a,s.b)){
+    if(i>s.index&&i%4===0){
+     const j=i/4-1,old=profile.skySplits?.[j];
+     s.splits[j]=+s.time.toFixed(2);
+     s.split='Checkpoint '+(j+1)+' · '+s.time.toFixed(2)+' s'+(Number.isFinite(old)?' · '+Math.abs(s.time-old).toFixed(2)+' s '+(s.time<old?'ahead':'behind'):'');
+     s.splitUntil=s.time+2;
+    }
     s.index=i;s.ground=true;s.y=s.v=0;s.grace=.09;
     tone(330+i*30,390+i*30,.12,.07,'sine');
     if(i===12)finish();
@@ -113,13 +157,31 @@ const SkyPark=(()=>{
   TouchPad.update();
   $('zone').textContent='Skypark  /  '+['Grasslands','Lagoon','Amethyst','Finish'][Math.floor(s.index/4)];
   $('goal').textContent=s.index+' / 12 jumps · '+s.time.toFixed(1)+' s · '+s.mistakes+' falls';
-  $('stat').textContent=TouchPad.enabled?'Jump · Pause to leave':'Space to jump · Esc to leave';
+  $('stat').textContent=!s.started?'Move to start'+(s.ghost?' · Gold trail = personal best':''):s.time<s.splitUntil?s.split:TouchPad.enabled?'Jump · Pause to leave':'Space to jump · Esc to leave';
   const scale=Math.min(renderScale,1280/innerWidth,820/innerHeight);
   const w=Math.max(1,Math.round(innerWidth*scale)),h=Math.max(1,Math.round(innerHeight*scale)),[r,u,f]=base();
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
   gl.viewport(0,0,w,h);gl.clearColor(.42,.77,.96,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(un.eye,[s.a,s.y+1.58,s.b]);gl.uniform3fv(un.r,r);gl.uniform3fv(un.u,u);gl.uniform3fv(un.f,f);
   gl.uniform2f(un.scale,1.13*h/w,1.13);gl.uniform1f(un.scene,1);bind(buffer);gl.drawArrays(gl.TRIANGLES,0,count);
+  if(s.index===12)return;
+  const prior=V;V=[];
+  const [a,b]=pads[s.index+1],y=.36+.055*Math.sin(s.time*5);
+  for(let i=-2;i<=2;i++)box(a,y+i*.05,b,.06*(3-Math.abs(i)),.05,.09,'#ffffff',80);
+  if(s.showGhost&&s.ghost){
+   const pos=s.time*10;
+   for(let j=0;j<7;j++){
+    const at=pos-j*.4,k=Math.floor(at)*4;
+    if(k<0||k+7>=s.ghost.length)continue;
+    const byte=i=>s.ghost.charCodeAt(k+i);
+    const value=i=>byte(i)+(byte(i+4)-byte(i))*(at%1);
+    const X=(value(0)-128)/20,Z=(value(1)+256*value(2))/100-50,Y=(value(3)-128)/32;
+    if(Math.hypot(X-s.a,Z-s.b)<.65)continue;
+    const size=.13-j*.015;
+    box(X,Y+.57,Z,size,size,size,j?'#efac32':'#fff2b2',80);
+   }
+  }
+  drawDynamic(dyn);V=prior;
  }
  return {site,near,gate,enter,key,render,tick,pause:pauseRun,get active(){return !!run;},get progress(){return run?.index;},get position(){return [run.a,run.b];},pads};
 })();

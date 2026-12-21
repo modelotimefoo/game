@@ -86,3 +86,8 @@
 }
 .skyRun #touchPad .padLeft{left:auto;right:calc(var(--r) + 16px);bottom:calc(var(--b) + 28px)}
 .skyRun #touchPad button[data-code=Space]{height:78px;width:78px;border-radius:50%;font-weight:750;background:#13372fe6;color:#ffe3a9;border:2px solid #ebca89}
+.trialCard{padding:14px 16px;border:1px solid var(--edge);background:#061f1b85;border-radius:7px}
+.trialCard b,.trialTimes strong{color:var(--gold)}
+.trialTimes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0 0}
+.trialTimes span{font-size:12px;color:#b5d6c9}
+.trialTimes strong{display:block;font-size:17px}
