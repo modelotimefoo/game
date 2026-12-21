@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 
 const fleet=new StreetFleet();
 const local=runInNewContext(['briar-plan','traffic-lanes'].map(name=>readFileSync('src/'+name+'.js','utf8')).join('\n')+';makeTrafficLanes(Briar)');
-assert.equal(fleet.cars.length,16);
+assert.equal(fleet.cars.length,21);
 for(const [i,c] of fleet.cars.entries()){
  assert.equal(c.id,local.districtCars[i].id);
  for(let j=0;j<16;j++){

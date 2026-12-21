@@ -114,8 +114,19 @@ function heldFinish(actor,joints,pose){
  finishBox(0,-.013,0,.052,.105,.062,'#323c44',m);
  if(Relics.items[id])finishBox(0,.12,-.07,.046,.02,.31,Relics.items[id].color,80);
  if(long)finishBox(0,.069,-.33,.036,.04,.15,'#50565d',m);
+ if(o.flash){
+  const tip=long?-.405:-.164;
+  for(const side of [-1,1])atlasBeam([0,.07,tip],[.08*side,.07+side*.064,tip-.16],.038,'#ff962b',6);
+  box(0,.07,tip-.11,.082,.078,.23,'#fff1bc',6);
+ }
+ if(o.brass){
+  const f=o.brass;
+  box(.05+.51*f,.10+.21*Math.sin(f*Math.PI)-.19*f*f,-.07+.18*f,.017,.017,.043,'#f3bf6a',4);
+ }
+ const pitch=o.combat?.18*o.kick-.54*o.reload-.32*(1-o.aim):0,C=Math.cos(pitch),S=Math.sin(pitch);
  for(let j=start;j<V.length;j+=10)for(const off of [0,3]){
-  const i=j+off,u=V[i]+(off?0:X),w=V[i+2]+(off?0:Z);
+  const i=j+off,u=V[i]+(off?0:X),w=V[i+1]*S+V[i+2]*C+(off?0:Z);
+  V[i+1]=V[i+1]*C-V[i+2]*S;
   V[i]=cs*u-sn*w+(off?0:px);V[i+1]+=off?0:y+Y;V[i+2]=sn*u+cs*w+(off?0:pz);
  }
 }

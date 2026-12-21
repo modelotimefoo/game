@@ -2,10 +2,10 @@
 
 // Metres, +Z south. Road axes are also the centre lines used by the maps.
 const Briar = (()=>{
- const east=[-52,-18,18,52],south=[-40,-12,12,40],half=3.55;
- const bounds={l:-60,r:60,u:-48,d:48};
+ const east=[-52,-18,18,52],south=[-40,-12,12,40,72],half=3.55;
+ const bounds={l:-60,r:60,u:-48,d:80};
  const blocks=[];
- for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+ for(let i=0;i<3;i++)for(let j=0;j<south.length-1;j++){
   blocks.push({i,j,l:east[i]+half,r:east[i+1]-half,f:south[j]+half,k:south[j+1]-half});
  }
  const sites=[];
@@ -36,6 +36,13 @@ const Briar = (()=>{
  put('lofts','Mariner Lofts','row',0,-31.8,24,6.5,4,-1,3,'MARINER LOFTS');
  put('florist','Greenline Florist','row',44.2,24.9,6.2,12.4,3,-1,3,'FLORIST');
  put('quay','Quay House','row',-27,30.8,8.2,8.8,4,1,4,'QUAY HOUSE');
+ // Southbank, with pedestrian alleys between the quay and waterfront.
+ put('exchange','Maritime Exchange','row',-41,55,11.6,16,7,-1,4,'EXCHANGE');
+ put('radio','Wavelength Radio','row',-28.6,56,10.8,15,4,1,1,'RADIO');
+ put('cinema','Orpheum Cinema','row',-6.8,56,11,14,4,-1,5,'ORPHEUM');
+ put('bank','Pier Trust','row',6.8,56,11,14,8,1,2,'PIER TRUST');
+ put('customs','Customs Hall','row',28.5,56,11,17,5,-1,0,'CUSTOMS');
+ put('terminal','Ferry Terminal','row',41.2,56,11,16,3,1,3,'FERRY');
  const byId=Object.fromEntries(sites.map(p=>[p.id,p]));
  const plots=sites.filter(p=>p.kind==='lot');
  const shops=sites.filter(p=>p.kind==='visit');

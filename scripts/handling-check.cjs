@@ -44,7 +44,16 @@ const assert=require('node:assert/strict');
    }
    for(const path of paths)check(path.every((v,i)=>Math.abs(v-paths[0][i])<.09),'frame dependence');
    setup('sedan',Math.PI/2);driveSpeed=11;run(12,.04,1,0);
-   check(x>19&&x<19.3&&driveSpeed===0,'curb '+x);
+   check(x>22&&driveSpeed>0&&roughGround(x,z),'county shoulder '+x);
+   const dirtSpeed=id=>{setup(id,Math.PI/2);z=-132;x=24;run(35,.04,1,0);return driveSpeed;};
+   check(dirtSpeed('pickup')>dirtSpeed('sedan'),'pickup grip');
+   check(!vehicleClear(0,-54.55,0,vehicles.sedan),'pasture fence');
+   check(!vehicleClear(-26,-116,0,vehicles.pickup),'silo');
+   check(!vehicleClear(32,-154,0,vehicles.sedan),'aircraft');
+   check(!vehicleClear(-38,-275,0,vehicles.pickup),'lumber');
+   check(vehicleClear(49,-134,0,vehicles.sedan)&&!roughGround(49,-134),'runway');
+   setup('sedan',Math.PI/2);z=4;driveSpeed=11;run(12,.04,1,0);
+   check(x>19&&x<19.3&&driveSpeed===0,'city curb '+x);
    V=[];Handling.draw();check(V.length&&V.every(Number.isFinite),'impact');
    const q={x:19.3,z:-80,id:'sedan',yaw:0};
    Rides.parked.push(q);

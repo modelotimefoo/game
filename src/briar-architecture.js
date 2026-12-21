@@ -216,7 +216,7 @@ const BriarArt=(()=>{
  // and the camera can cross thresholds without a loading transition.
  function hall(p){
   const [wall,trim,paint]=palettes[p.style],back=p.z-p.face*p.d/2;
-  const storage=['foundry','quay','lofts','hardware'].includes(p.id);
+  const storage=['customs','exchange','foundry','quay','lofts','hardware'].includes(p.id);
   box(p.x,.002,p.z,p.w,.048,p.d,storage?'#98948a':'#976548',storage?31:34);
   box(p.x,1.86,back+p.face*.11,p.w,3.72,.22,wall,35,true);
   box(p.x,3.61,p.z,p.w,.21,p.d,trim,35);

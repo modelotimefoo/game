@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
    const s=survival,career=s.career,bank=career.bank;
    check(s.city&&s.count>5000,'city flow '+s.count);
    check(Rides.parked.length>=6,'cars');
-   check(s.sites.length===39,'stations');
+   check(s.sites.length===45,'stations');
    for(const o of s.sites){
     x=o.x;z=o.z;
     check(playerClear(x,z)&&Blackout.nearby()===o,'inaccessible '+JSON.stringify(o));

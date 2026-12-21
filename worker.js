@@ -1,3 +1,4 @@
+import { StreetEvents } from './room-streets.mjs';
 import { StreetFleet } from './room-traffic.mjs';
 import { DurableObject } from 'cloudflare:workers';
 const lifetime=30*86400;
@@ -83,7 +84,8 @@ const runs=[
  {name:'Split shipment',pay:680,stops:[[[18,-170],[-18,-170]],[33,-292]]},
  {name:'Mill raid',pay:850,stops:[[-33,-244],[[-18,-100],[18,-100]],[-36,40]]},
  {name:'Quay heist',pay:560,stops:[[[-18,12],[18,-12]],[35,40]]},
- {name:'Glass Lift',pay:1100,heist:true,stops:[[[-9,-17],[-18,-12]],[33,-292]]}
+ {name:'Glass Lift',pay:1100,heist:true,stops:[[[-9,-17],[-18,-12]],[33,-292]]},
+ {name:'Southbank sting',pay:1350,stops:[[[-35,72],[35,72]],[0,-268]]}
 ];
 export class Room extends DurableObject{
  run=0;leg=0;seq=0;leader=1;lastActive=0;
@@ -207,7 +209,7 @@ export class Room extends DurableObject{
  }
  leave(id){
   if(!this.peers.delete(id))return;
-  this.holdAt=0;this.breach=-1;this.traffic?.leave(id,Date.now());this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
+  this.holdAt=0;this.breach=-1;this.streets?.leave(id);this.traffic?.leave(id,Date.now());this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
   if(!this.peers.size){
    this.cars.clear();this.seats.clear();this.states.clear();this.wipeAt=0;this.run=this.leg=this.seq=0;
    return;
@@ -225,14 +227,14 @@ export class Room extends DurableObject{
    this.peers.size||!['city','night'].includes(want)?'Choose another room':'';
   if(reject)ws.close(4000,reject);
   else{
-   if(!this.peers.size){this.mode=want;this.traffic=want==='city'?new StreetFleet():null;this.leader=1;this.lastActive=Date.now();}
+   if(!this.peers.size){this.mode=want;this.streets=want==='city'?new StreetEvents():null;this.traffic=want==='city'?new StreetFleet():null;this.leader=1;this.lastActive=Date.now();}
    const id=[1,2,3,4].find(n=>!this.peers.has(n));
    this.breach=-1;this.holdAt=0;this.peers.set(id,ws);
    this.send(id,{welcome:id,mode:this.mode,leader:this.leader});
-   if(this.mode==='city'){this.route(id);this.send(id,{traffic:this.traffic.snapshot()});}
+   if(this.mode==='city'){this.route(id);this.send(id,{traffic:this.traffic.snapshot()});this.streets.join(this,id);}
    let last=0,ticket=0,stopAt=0,pingAt=0;
    ws.addEventListener('message',event=>{
-    if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(id===this.leader?20000:2500))return;
+    if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(this.mode==='city'?4500:id===this.leader?20000:2500))return;
     const now=Date.now();if(now-last<30)return;last=now;
     let frame;try{frame=JSON.parse(event.data);}catch{return;}
     const p=frame?.p;
@@ -243,6 +245,7 @@ export class Room extends DurableObject{
      this.rescue(id,p,frame.aid,now);
     }
     const packet={id,p};
+    if(p[6]&&frame.fire===true&&!p[3])packet.fire=true;
     if(p[6]&&now>=pingAt&&['meet','help','danger','ride'].includes(frame.signal)){
      packet.signal=frame.signal;pingAt=now+1800;
     }
@@ -257,6 +260,9 @@ export class Room extends DurableObject{
      if(packet.ride&&frame.stop&&now>stopAt){
       stopAt=now+3000;this.send(packet.ride,{stop:id});
      }
+     if(frame.refresh)this.streets.refresh(this,id,now);
+     this.streets.police(this,id,frame,packet,now);
+     this.streets.crowd(id,frame,packet,now);
      this.city(id,p,now,frame);
      this.traffic.update(this,id,frame,p,now);
     }

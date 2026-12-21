@@ -34,7 +34,7 @@ const {chromium}=require('playwright');
      for(const line of axis?Briar.east:Briar.south){
       for(const offset of [-3.18,-1.72,0,1.72,3.18]){
        const end=axis?47:59;
-       for(let i=-end;i<=end;i+=.2){
+       for(let i=-end;i<=(axis?79:end);i+=.2){
         const a=axis?line+offset:i,b=axis?i:line+offset;
         check(!blocked(a,b,.29),'Solid in road at '+[a,b]);
        }

@@ -28,15 +28,19 @@ const Patrol=(()=>{
  // Resample at short intervals so turns follow the driven line through a junction.
  let car=null,trail=[],dispatched=false;
  function resetCar(){car=null;trail=[];dispatched=false;}
+ const cars=()=>Crew.city?(car?[car,...StreetNet.cars]:StreetNet.cars):car?[car]:[];
+ const officers=()=>Crew.city?units.concat(StreetNet.officers):units;
  function carHit(a,b,r){
-  return !!car&&Math.hypot(a-car.x,b-car.z)<3+r*1.42&&carBody(car.x,car.z,car.yaw,vehicles.sedan)(a,b,r,r);
+  return cars().some(car=>Math.hypot(a-car.x,b-car.z)<3+r*1.42&&carBody(car.x,car.z,car.yaw,vehicles.sedan)(a,b,r,r));
  }
  function safe(p){
+  if(Crew.city&&StreetNet.cars.some(q=>carsOverlap(p.x,p.z,p.yaw,vehicles.sedan,q,'sedan')))return false;
   if(!vehicleClear(p.x,p.z,p.yaw,vehicles.sedan)||trafficAt(p.x,p.z,2.54,true))return false;
   const collision=carBody(p.x,p.z,p.yaw,vehicles.sedan);
   return !units.some(o=>collision(o.x,o.z,.28,.28))&&!streetNPCs.some(o=>!o.dead&&collision(o.x,o.z,.28,.28));
  }
  function tail(dt){
+  if(Crew.passenger){resetCar();return false;}
   if(level<2||County.air)return false;
   const gap=car?distance(car,{x,z}):Infinity;
   const sight=driving&&car&&gap<28&&walkLine(car.x,car.z,x,z);
@@ -85,7 +89,7 @@ const Patrol=(()=>{
   if(t-car.lastSeen>3&&gap>38){car=null;trail=[];}
   return !!sight;
  }
- function cruiserMesh(){
+ function cruiserMesh(car){
   if(!car||distance(car,{x,z})>60)return;
   movingVehicle('sedan',car.x,car.z,car.yaw,car.braking);
   const start=V.length;
@@ -110,7 +114,7 @@ const Patrol=(()=>{
   for(let i=0;i<24;i++){
    const angle=yaw+Math.PI+i*2.4,r=11+i%5;
    const X=lead.x+r*Math.sin(angle),Z=lead.z-r*Math.cos(angle);
-   if(Math.hypot(X-x,Z-z)<9||Math.abs(X)>58||Z>46||Z< -316||cityDefenseArea(X,Z)||blocked(X,Z,.35)||trafficAt(X,Z,.46)||
+   if(Math.hypot(X-x,Z-z)<9||Math.abs(X)>58||Z>78||Z< -316||cityDefenseArea(X,Z)||blocked(X,Z,.35)||trafficAt(X,Z,.46)||
     units.some(n=>Math.hypot(n.x-X,n.z-Z)<3)||streetNPCs.some(n=>!n.dead&&Math.hypot(n.x-X,n.z-Z)<.86))continue;
    const open=walkLine(X,Z,lead.x,lead.z);if(lead.z< -48&&!open)continue;
    candidates.push({x:X,z:Z,rank:(open?2:0)+Math.cos(angle-yaw)*4+i*.03});
@@ -120,11 +124,22 @@ const Patrol=(()=>{
   if(t>=radioAt){Motion.dispatch(p);radioAt=t+3;}
   units.push({...p,id:serial++,angle:Math.atan2(lead.x-p.x,p.z-lead.z),speed:0,stride:0,plan:0,stun:0,check:0});
  }
- function hurt(n,lethal=true){
+ function assisted(id,lethal,vital){
+  const n=units.find(q=>q.id===id);
+  if(!n)return;
+  contact=0;
+  n.vital=vital;
+  if(lethal){Falls.fall(n);units=units.filter(q=>q!==n);delay=2.8;}
+  else{n.stun=t+.78;n.speed=0;n.reaching=false;}
+  notice('Crew intervened · Move now');
+ }
+ function hurt(n,lethal=true,damage=100){
+  if(n.owner)return StreetNet.hit(n,lethal?damage:0);
+  if(lethal){n.vital=Math.max(0,(n.vital??35)-damage);lethal=!n.vital;}
   if(!units.includes(n))return;
   contact=0;report(3);
   if(lethal){
-   Falls.fall(n);units=units.filter(q=>q!==n);delay=2.8;
+   StreetNet.lost(n.id);Falls.fall(n);units=units.filter(q=>q!==n);delay=2.8;
    heat(20,'Officer down · Backup incoming');
   }else{n.stun=t+.78;n.speed=0;heat(6,'Patrol alerted');}
   StreetLife.scatter(n.x,n.z);
@@ -196,8 +211,9 @@ const Patrol=(()=>{
  }
  function mesh(){
   if(!hub||raid||survival||districtInterior||ofloor)return;
-  cruiserMesh();
-  for(const n of units){
+  for(const q of cars())cruiserMesh(q);
+  for(const n of officers()){
+   if(Math.hypot(n.x-x,n.z-z)>(scoped?120:48))continue;
    const o=castMember(n.id+2,'#203b59','patrol');
    o.index=6+n.id%6;o.hat=['cap','Cap','#182d43'];o.pants[2]='#172938';o.officer=true;o.bodyKey=n;
    const motion=t<n.stun?'stagger':n.reaching?'guard':n.speed>2.45?'run':n.speed?'walk':'idle';
@@ -214,8 +230,8 @@ const Patrol=(()=>{
    g.setLineDash([4,3]);g.stroke();g.restore();
    g.fillStyle='#ffd687';g.fillRect(a-2,b-2,4,4);
   }
-  if(car)MapMarks.draw(g,'car',X(car.x),Z(car.z),13,Math.sin(t*10)>0?'#72bcff':'#ff625e');
-  for(const n of units){
+  for(const car of cars())MapMarks.draw(g,'car',X(car.x),Z(car.z),13,Math.sin(t*10)>0?'#72bcff':'#ff625e');
+  for(const n of officers()){
    g.fillStyle=Math.sin(t*10)>0?'#79bdff':'#ff7875';g.beginPath();g.arc(X(n.x),Z(n.z),4,0,Math.PI*2);g.fill();
   }
  }
@@ -239,7 +255,7 @@ const Patrol=(()=>{
   const fill=Math.round(100*(contact?contact/2:seen?1:search/windowTime))+'%';
   if(p.style.getPropertyValue('--left')!==fill)p.style.setProperty('--left',fill);
  }
- return {display,carHit,get wanted(){return level>0;},get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return units;}};
+ return {assisted,snapshot:()=>StreetNet.police(level,units,car),get cars(){return cars();},display,carHit,get wanted(){return level>0;},get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return officers();}};
 })();
 const Tour=(()=>{
  let step=-1,origin,oldPin,view;

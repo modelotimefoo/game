@@ -24,8 +24,8 @@ export function validateCity({roads,parcels,limits,clearance=.25}){
 }
 // Run the independent rectangle tests on exactly the parcels loaded by the browser.
 export function makeCityPlan(){
- const limits={l:-60,r:60,t:-48,b:48};
- const roads=[...plan.east.map(x=>({id:'vertical:'+x,x,z:0,w:CORRIDOR_WIDTH,d:96})),...plan.south.map(z=>({id:'horizontal:'+z,x:0,z,w:120,d:CORRIDOR_WIDTH}))];
+ const limits={l:-60,r:60,t:plan.bounds.u,b:plan.bounds.d};
+ const roads=[...plan.east.map(x=>({id:'vertical:'+x,x,z:16,w:CORRIDOR_WIDTH,d:128})),...plan.south.map(z=>({id:'horizontal:'+z,x:0,z,w:120,d:CORRIDOR_WIDTH}))];
  const parcels=[...plan.sites,{id:'dealerParking',x:32,z:17.52,w:17,d:1.76}];
  const layout={limits,roads,parcels,clearance:.07};
  const errors=validateCity(layout);if(errors.length)throw new Error(JSON.stringify(errors));return layout;

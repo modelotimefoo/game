@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  try{
-  const username='qa_'+crypto.randomUUID().replaceAll('-','').slice(0,16),password=crypto.randomUUID();
+  const username='qa_'+crypto.randomUUID().replaceAll('-','').slice(0,16),password=crypto.randomUUID().slice(0,process.env.LONG_PASSWORD?36:6);
   const errors=[];
   async function open(){
    const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -18,7 +18,12 @@ const assert=require('node:assert/strict');
    await p.locator('[data-career]').tap();
    if(create)await p.getByText('Create account',{exact:true}).tap();
    await p.fill('[name=username]',username);
-   await p.fill('[name=password]',password);
+   const field=p.locator('[name=password]');
+   assert.equal(await field.getAttribute('minlength'),'6');
+   await field.pressSequentially(password.slice(0,5));
+   assert.ok(await field.evaluate(input=>input.validity.tooShort));
+   await field.fill(password);
+   assert.ok(await field.evaluate(input=>input.checkValidity()));
    if(create)await p.fill('[name=confirm]',password);
    await p.locator('#careerForm button').tap();
    await p.locator('[data-career]',{hasText:username}).waitFor({timeout:16000}).catch(async e=>{console.error(await p.locator('#modal').innerText());throw e});

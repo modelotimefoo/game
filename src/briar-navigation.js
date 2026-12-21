@@ -18,28 +18,43 @@ function carBody(a,b,angle,q){
 }
 function vehicleClear(a,b,angle,q){
  const intersects=carBody(a,b,angle,q);
- if(Math.abs(a)>57.8||b>45.8||b< -317)return false;
- // Subtract all pavement rectangles, including corners at junctions.
+ if(Math.abs(a)>57.8||b>77.8||b< -317)return false;
+ // City sidewalks stay protected. County driving uses actual obstacle
+ // footprints, including fences, trees, crop beds and yard equipment.
  for(const o of pavements)if(intersects(...o))return false;
  return !sol.some(o=>intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
 }
 const pavements=(()=>{
+ const bands=(list,end,start=-end)=>[start,...list.map(v=>v+Briar.half)].map((a,i)=>{
+  const b=i<list.length?list[i]-Briar.half:end;
+  return [(a+b)/2,(b-a)/2];
+ });
+ const city=bands(Briar.east,60).flatMap(([x,w])=>bands(Briar.south,80,-48).map(([z,d])=>[x,z,w,d]));
+ return city;
+})();
+function roughGround(a,b){
+ if(b>=-48||Math.abs(Math.abs(a)-18)<3.55)return false;
+ if(Math.abs(b+100)<3.55||Math.abs(b+170)<3.55||Math.abs(b+244)<3.55||Math.abs(b+292)<3.55)return false;
+ if(b< -244&&b> -292&&(Math.abs(Math.abs(a)-48)<3.55||Math.abs(a)<13.5||Math.abs(Math.abs(a)-33)<10.5))return false;
+ if(Math.abs(a-49)<6&&Math.abs(b+164)<53||Math.abs(a-32)<8&&Math.abs(b+154)<8)return false;
+ return true;
+}
+const roadMargins=(()=>{
  const bands=(list,end)=>[-end,...list.map(v=>v+Briar.half)].map((a,i)=>{
   const b=i<list.length?list[i]-Briar.half:end;
   return [(a+b)/2,(b-a)/2];
  });
- const city=bands(Briar.east,60).flatMap(([x,w])=>bands(Briar.south,48).map(([z,d])=>[x,z,w,d]));
  const rows=[[-320,-295.55],[-240.45,-173.55],[-166.45,-103.55],[-96.45,-48]];
  const mill=bands([-48,-18,18,48],60).map(([a,w])=>[a,-268,w,20.45]);
- return city.concat(mill,bands([-18,18],60).flatMap(([a,w])=>rows.map(([l,r])=>[a,(l+r)/2,w,(r-l)/2])));
+ return mill.concat(bands([-18,18],60).flatMap(([a,w])=>rows.map(([l,r])=>[a,(l+r)/2,w,(r-l)/2])));
 })();
 
-const {districtCars,trafficPoint,lapLength,millLap}=makeTrafficLanes(Briar);
+const {districtCars,trafficPoint,lanePoint,lapLength,millLap}=makeTrafficLanes(Briar);
 // Refill a sold traffic slot only when a distant stretch of its lane is clear.
 function returnTraffic(car){
  if(!(t>=car.returnAt))return;
  car.returnAt=t+2;
- const length=car.mill?millLap:lapLength;
+ const length=car.length;
  for(let i=0;i<16;i++){
   const offset=i*length/16,p=trafficPoint(car,offset);
   if(Math.hypot(p.x-x,p.z-z)<44||trafficAt(p.x,p.z,3.3)||
@@ -54,7 +69,7 @@ function trafficStep(dt){
  for(const car of districtCars){
   if(car.mill?z> -155:z< -135)continue;
   if(car.taken){returnTraffic(car);continue;}
-  const length=car.mill?millLap:lapLength;
+  const length=car.length;
   const p=trafficPoint(car),near=trafficPoint(car,3.8);
   const obstructed=point=>{
    const q=vehicles[car.id],{x:a,z:b,yaw:angle}=point;
@@ -63,7 +78,7 @@ function trafficStep(dt){
     Rides.parked.some(o=>carsOverlap(a,b,angle,q,o));
   };
   const wait=obstructed(near)||
-   districtCars.some(q=>!q.taken&&q!==car&&q.east===car.east&&q.mill===car.mill&&(q.at-car.at+length)%length<7.1);
+   districtCars.some(q=>!q.taken&&q!==car&&q.east===car.east&&q.mill===car.mill&&q.waterfront===car.waterfront&&(q.at-car.at+length)%length<7.1);
   car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
   const at=(car.at+car.speed*dt)%length,next=trafficPoint(car,car.speed*dt);
   const swept=carBody(next.x,next.z,next.yaw,vehicles[car.id]);
@@ -97,9 +112,10 @@ function carsOverlap(a,b,angle,q,other,id=other.id){
 function driveClear(a,b,angle,q){
  if(!vehicleClear(a,b,angle,q)||Rides.parked.some(o=>carsOverlap(a,b,angle,q,o)))return false;
  if(survival?.city)return Blackout.inside(a,b);
+ if(Crew.vehicleBlocked(a,b,angle,q))return false;
  const hit=carBody(a,b,angle,q);
  return !streetNPCs.some(n=>!n.dead&&hit(n.x,n.z,.28,.28))&&
-  !(Patrol.cruiser&&carsOverlap(a,b,angle,q,Patrol.cruiser,'sedan'))&&
+  !Patrol.cars.some(o=>carsOverlap(a,b,angle,q,o,'sedan'))&&
   !districtCars.some(o=>!o.taken&&carsOverlap(a,b,angle,q,trafficPoint(o),o.id));
 }
 function playerClear(a,b){
@@ -123,7 +139,7 @@ function resetStreetNPCs(){
   }))return;
   const i=streetNPCs.length;
   const [a,b]=route[0],[c,d]=route[1],amount=.14+(i*17%71)/100;
-  streetNPCs.push({x:a+(c-a)*amount,z:b+(d-b)*amount,fx:1,fz:0,route,i:1,pause:0,speed:.88+(i%6)*.074,phase:i*1.713,behavior:i%3===0?'shopper':'walk'});
+  streetNPCs.push({streetId:i,x:a+(c-a)*amount,z:b+(d-b)*amount,fx:1,fz:0,route,i:1,pause:0,speed:.88+(i%6)*.074,phase:i*1.713,behavior:i%3===0?'shopper':'walk'});
  }
  for(const {l,r,f,k} of Briar.blocks){
   for(const z of [f+1.22,k-1.22])add([[l+1.24,z],[r-1.24,z]]);
@@ -138,6 +154,7 @@ function cityLifeTick(dt){
  if(!hub||raid||survival||districtInterior||ofloor)return;
  trafficStep(dt);
  for(const n of streetNPCs){
+  if(n.mirror&&StreetNet.walk(n,dt))continue;
   if(!n.mood&&Math.abs(n.z-z)>135)continue;
   if(StreetLife.react(n,dt))continue;
   if(n.pause>0){n.pause-=dt;continue;}
@@ -156,7 +173,7 @@ function mapColor(p){
  return ({home:'#648e7d',visit:'#927044',row:'#33474c',market:'#347380',kiosk:'#347380',motors:'#347380'})[p.kind];
 }
 function mapRects(rect){
- for(const a of Briar.east)rect(a,0,7.1,96,'#41555a');
+ for(const a of Briar.east)rect(a,16,7.1,128,'#41555a');
  for(const b of Briar.south)rect(0,b,120,7.1,'#41555a');
  for(const p of Briar.parks)rect(p.x,p.z,p.w,p.d,'#386148');
  for(const p of Briar.sites){
@@ -168,8 +185,8 @@ function mapRects(rect){
 let miniBase;
 function districtMiniMap(){
  const county=!!Crew.code||z<-47||destination()?.z<-48;
- const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:124),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-240,-34):0))*S;
- const title=z< -224?'IRONWOOD':county?'NORTH COUNTY':'BRIAR DISTRICT';
+ const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:136),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-240,0):16))*S;
+ const title=z< -224?'IRONWOOD':z>43?'SOUTHBANK':z<-48?'NORTH COUNTY':'BRIAR DISTRICT';
  if(c.previousElementSibling.textContent!==title)c.previousElementSibling.textContent=title;
  // The district backdrop is fixed. Keep route, police and traffic live.
  const key=county?null:c.width+'|'+Number(renovated('wing'))+'|'+Object.keys(cityState().lots).filter(id=>cityState().lots[id]).join(',');
@@ -204,10 +221,10 @@ function districtMiniMap(){
 }
 function cityMap(){
  const target=destination();
- let svg='<svg class="city-map" viewBox="-62 -50 124 100" role="group" aria-label="Briar District map"><rect x="-62" y="-50" width="124" height="100" fill="#12282d"/>';
+ let svg='<svg class="city-map" viewBox="-62 -50 124 132" role="group" aria-label="Briar District map"><rect x="-62" y="-50" width="124" height="132" fill="#12282d"/>';
  mapRects((a,b,w,h,fill)=>{svg+='<rect x="'+(a-w/2)+'" y="'+(b-h/2)+'" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'"/>';});
  function label(a,b,name,size=1.85){svg+='<text x="'+a+'" y="'+(b+.65)+'" text-anchor="middle" fill="#fff5da" font-size="'+size+'" font-weight="700">'+name+'</text>';}
- const names={rowwest:'HOUSE',hotel:'MERCER',arcade:'ARCADE',foundry:'DOCKS',lofts:'LOFTS',florist:'FLORA',quay:'QUAY',home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
+ const names={exchange:'EXCHANGE',radio:'RADIO',cinema:'CINEMA',bank:'TRUST',customs:'CUSTOMS',terminal:'FERRY',rowwest:'HOUSE',hotel:'MERCER',arcade:'ARCADE',foundry:'DOCKS',lofts:'LOFTS',florist:'FLORA',quay:'QUAY',home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
  for(const p of Briar.sites)if(names[p.id]){
   svg+=MapMarks.svg(p,p.x,p.z-1,Math.min(3.4,p.d*.42));
   label(p.x,p.z+1.45,names[p.id],Math.min(1.96,(p.w-.6)/(names[p.id].length*.74)));
@@ -226,7 +243,7 @@ function cityMap(){
    svg+='<rect data-site="'+p.id+'" aria-label="Route to '+name+'" x="'+(p.x-p.w/2)+'" y="'+(p.z-p.d/2)+'" width="'+p.w+'" height="'+p.d+'" rx=".7"><title>'+name+'</title></rect>';
   }
  }
- label(-45,46,'GOLD / YOU');label(44,46,'NORTH ↑');
+ label(-45,78,'GOLD / YOU');label(0,78,'SOUTHBANK');label(44,78,'NORTH ↑');
  return svg+'<circle pointer-events="none" cx="'+x+'" cy="'+z+'" r="1.36" fill="#ffca6b" stroke="#102124" stroke-width=".32"/></svg>';
 }
 

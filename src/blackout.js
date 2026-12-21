@@ -1,9 +1,9 @@
 'use strict';
 const Blackout=(()=>{
- const W=241,H=737,N=W*H,mask=new Uint8Array(N),parents=new Int32Array(N),queue=new Int32Array(N);
+ const W=241,H=801,N=W*H,mask=new Uint8Array(N),parents=new Int32Array(N),queue=new Int32Array(N);
  const idx=(a,b)=>Math.round(a*2+120)+Math.round(b*2+640)*W;
  const point=i=>[i%W/2-60,Math.floor(i/W)/2-320];
- const inside=(a,b)=>Math.abs(a)<58&&b> -317&&b<46;
+ const inside=(a,b)=>Math.abs(a)<58&&b> -317&&b<78;
  const dist=o=>Math.hypot(o.x-x,o.z-z);
  const pick=list=>list[Math.floor(Math.random()*list.length)];
  const colors={boost:"#ffe784",supply:'#daafff',crate:'#78faff',wall:'#ff9e66',build:'#ffdf83',drop:'#91fca7',car:'#79acff'};
@@ -57,7 +57,7 @@ const Blackout=(()=>{
   for(const q of Briar.cabinets)add('supply',q.x,q.z+q.face*.95,{id:q.id});
   moveBox(s,true);
   s.drops.push({kind:'drop',x:3,z:12,key:'usp',until:Infinity});
-  for(const [id,key] of [['rowwest','mp5'],['arcade','usp'],['florist','m4'],['quay','ak'],['foundry','awp'],['lofts','mp5']]){
+  for(const [id,key] of [['terminal','mp5'],['bank','ak'],['rowwest','mp5'],['arcade','usp'],['florist','m4'],['quay','ak'],['foundry','awp'],['lofts','mp5']]){
    const p=Briar.byId[id];
    s.drops.push({kind:'drop',x:p.x,z:p.z,key,until:Infinity});
   }
@@ -797,7 +797,7 @@ const Blackout=(()=>{
  }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
-  const scale=wide?c.height/378:c.width/124,center=wide?-136:clamp(z,-260,0);
+  const scale=wide?c.height/410:c.width/124,center=wide?-120:clamp(z,-260,20);
   const X=v=>(wide?125:c.width/2)+v*scale,Z=v=>c.height/2+(v-center)*scale;
   c.previousElementSibling.textContent=wide?'BRIAR + NORTH COUNTY':z< -48?'NORTH COUNTY':'BRIAR / BLACKOUT';
   g.fillStyle='#08141b';g.fillRect(0,0,c.width,c.height);
@@ -866,7 +866,7 @@ const Blackout=(()=>{
   $('routeCue').textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]+' Box · '+Math.ceil(dist(s.box))+' m';
  }
  const fires=[
-  [7,15.96,1.45],[13,8.15,1.08],[-13,15.95,1.3],[-22.6,8.04,1.65],
+  [13,65,1.6],[-23,46,1.1],[34,67,1.3],[7,15.96,1.45],[13,8.15,1.08],[-13,15.95,1.3],[-22.6,8.04,1.65],
   [22.6,-8.18,1.16],[-22,-16.1,1.35],[-48.05,-21,1.48],[48.06,24,1.29],
   [-4,-15.95,1.23],[22.3,-35.75,1.8],[-31,36,1.45],[12.5,-57,1.66],
   [-23,-73,1.36],[-30,-106,1.8],[22.05,-101,1.25],[-13,-146,1.3],

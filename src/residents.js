@@ -195,6 +195,7 @@ const Residents=(()=>{
  }
  function pose(actor,j){
   const {motion,clock}=actor;
+  const {combat,aim=0,reload=0}=actor.o;
   const grip=actor.o.handling,load=grip?.lift||0,kick=actor.o.kick||0;
   const act=actor.o.activity,amount=act?.amount||0;
   const pick=act?.kind==='pickup',first=actor.o.first;
@@ -210,11 +211,11 @@ const Residents=(()=>{
   if(down){mats[0]=rot(j[0],0,Math.PI/2);mats[0][13]+=.18-j[0][1];}
   const flinch=hit?Math.sin(clock*18)*.105:0;
   const lean=squat?-.68*squat:duck?-.34:hit?.28:run?-.23:motion==='lurch'?-.29:reach?-.18*reach:-.034;
-  mats[1]=mul(mats[0],rot(j[1],0,lean-.22*swipe+.1*kick-.12*load));
-  mats[2]=mul(mats[1],rot(j[2],1,swing*.23+.10*reach-.28*load+.33*swipe));
+  mats[1]=mul(mats[0],rot(j[1],0,lean-.11*aim-.22*swipe+.1*kick-.12*load));
+  mats[2]=mul(mats[1],rot(j[2],1,swing*.23*(1-aim)+.10*reach-.28*load+.33*swipe));
   mats[3]=mul(mats[2],rot(j[3],2,flinch+sway+.025*Math.sin(clock*2.5)+stride*.038));
   mats[4]=mul(mats[3],rot(j[4],0,-lean*.66+flinch*.83));
-  mats[5]=mul(mats[4],rot(j[5],1,-sway*1.8+(walk?.054:.21)*Math.sin(clock*1.4)));
+  mats[5]=mul(mats[4],rot(j[5],1,-sway*1.8+(walk?.054:.21)*Math.sin(clock*1.4)*(1-aim)));
   for(const side of [-1,1]){
    const k=side===-1?6:12,a=side*swing;
    const flex=walk?Math.max(0,side*Math.cos(phase))*(run?1.09:.59):0;
@@ -229,11 +230,11 @@ const Residents=(()=>{
    const rub=wash?.19*Math.sin(19*clock)*side:0;
    const reachAngle=pick&&!first?.44:phone?.98:wash?.82:1.28;
    const carrying=actor.o.finish&&side===1;
-   const raise=undead&&brace?.89+.62*swipe+.21*side:load&&side===-1?.07+load*(.78-.38*grip.pull):carrying?load*.26+kick*.18+(run?.24:.65)+a*.11:active?.07+amount*(reachAngle+rub):wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
-   const bend=undead&&brace?.75-.64*swipe:load&&side===-1?.24+load*(.88-.45*grip.pull):carrying?.77+.42*load:active?.23+amount*(phone?1.68:wash?.96:pick&&!first?.08:.22):wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
+   const raise=combat?.48+.94*aim+.19*kick-.21*reload+a*.12*(1-aim):undead&&brace?.89+.62*swipe+.21*side:load&&side===-1?.07+load*(.78-.38*grip.pull):carrying?load*.26+kick*.18+(run?.24:.65)+a*.11:active?.07+amount*(reachAngle+rub):wave?1.37:reach>0?.21+reach*1.32:brace?.62:motion==='lurch'?1.26:hit?.97:motion==='use'?.83:hop?.4:run?.15-a:.07-a*.84;
+   const bend=combat?.84-.50*aim+.53*reload+(side<0?.17:0):undead&&brace?.75-.64*swipe:load&&side===-1?.24+load*(.88-.45*grip.pull):carrying?.77+.42*load:active?.23+amount*(phone?1.68:wash?.96:pick&&!first?.08:.22):wave?1.28+.18*Math.sin(clock*8):brace?1.48:motion==='lurch'?.13:reach>0?1.05-.98*reach:run?1.01:motion==='use'?.57:.24;
    const drop=rot(j[k],2,-side*(hop?.94:wave?1.19:1.425));
    const raised=mul(rot(j[k],0,raise),drop);
-   const upper=load&&side===-1?mul(rot(j[k],1,-.55*load),raised):active?mul(rot(j[k],1,side*amount*(wash?.53:phone?.21:.32)),raised):raised;
+   const upper=combat?mul(rot(j[k],1,side*(side<0?.48:.27)),raised):load&&side===-1?mul(rot(j[k],1,-.55*load),raised):active?mul(rot(j[k],1,side*amount*(wash?.53:phone?.21:.32)),raised):raised;
    mats[k]=mul(mats[3],upper);
    const elbow=rot(j[k+1],1,side*bend);
    mats[k+1]=mul(mats[k],elbow);mats[k+2]=mats[k+1];
@@ -310,7 +311,27 @@ function castMember(i,jacket,role){
   jacket:[role,role,jacket],pants:['trousers','Trousers',role==='staff'?'#414748':'#393e48'],
   shoes:['shoes','Shoes','#2a2727'],hat:['none','None','#383a39'],hands:['plain','Hands',complexion],accessory:['none','None','#48403b']};
 }
+// The firing timer expires 105 ms after the AI launches its projectile.
+function combatPose(b,finish){
+ const active=b.h>0&&!(t<b.stun)&&!b.entry;
+ const age=active&&b.fire>0?t-b.fire+.105:1;
+ const remaining=b.cool-t;
+ const reload=active&&b.rounds>0&&b.rounds%9===0?clamp(Math.min((1.52-remaining)*4,remaining*3),0,1):0;
+ const aim=active?clamp((b.lock||0)/.24,0,1)*(1-reload):0;
+ return {combat:active,finish,aim, reload,flash:age>=0&&age<.105,
+  kick:clamp(1-age/.24,0,1)**2,brass:age>=0&&age<.32?age/.32:0};
+}
 function castActor(b,i,role){
+ if(b.raider&&Residents.state.ready){
+  if(!b.h){Falls.fall(b);return true;}
+  const j=b.streetLook;
+  const o=castMember(j,['#397465','#a0604b','#456688','#ba9249','#754450','#798d93'][j%6],'street');
+  o.bodyKey=b;Object.assign(o,combatPose(b,['glock','usp','mp5'][j%3]));
+  if(j%3===1)o.hat=['cap','Cap','#313840'];
+  if(j%3===2)o.accessory=['scarf','Scarf','#723e37'];
+  const pose=t<b.stun?'stagger':b.entry||b.lastMove>.003?'run':'guard';
+  return Residents.queue(b.x,b.z,0,Math.atan2(b.fx,-b.fz),pose,t+j,o,j+1,0);
+ }
  const color=role==='undead'?(b.heavy?'#9e493f':['#646951','#644b56','#47626d','#7d6c54'][i%4]):roles[b.role].color;
  if(!Residents.state.ready)return false;
  const k=Number.isFinite(b.phase)?b.phase:i;
@@ -318,5 +339,5 @@ function castActor(b,i,role){
   !b.h?'down':(b.lastMove||0)>.003?b.state==='pursuit'?'run':'walk':'idle';
  if(role!=='undead'&&!b.h)Falls.fall(b);
  return Residents.queue(b.x,b.z,0,Math.atan2(b.fx,-b.fz),action,b.stride!=null&&action!=='guard'&&action!=='stagger'?b.stride*(b.fast?.25:.6)+k:t+k,
-  {...castMember(i,color,role),bodyKey:b,undead:role==='undead',heavy:b.heavy},i+1,t<b.reach?Math.sin((b.reach-t)*Math.PI/.38):0);
+  {...castMember(i,color,role),...(role==='undead'||!b.h?{}:combatPose(b,['glock','mp5','m4','ak'][b.role])),bodyKey:b,undead:role==='undead',heavy:b.heavy},i+1,t<b.reach?Math.sin((b.reach-t)*Math.PI/.38):0);
 }

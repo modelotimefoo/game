@@ -1,3 +1,4 @@
+import './streets-check.mjs';
 import './traffic-check.mjs';
 import './city-plan-check.mjs';
 import { Script } from 'node:vm';

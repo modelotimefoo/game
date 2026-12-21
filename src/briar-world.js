@@ -17,8 +17,8 @@ function buildBriar(batch){
  const {east,south,half,blocks,sites}=Briar;
  const iron='#313e43',ivory='#e7dec1',sand='#bbb5a7';
  const flat=(x,z,w,d,y,c,m=40)=>atlasQuad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],c,m);
- const gaps=(list,end)=>[-end,...list.map(v=>v+half)].map((a,i)=>[a,i<list.length?list[i]-half:end]);
- const xs=gaps(east,60),zs=gaps(south,48);
+ const gaps=(list,end,start=-end)=>[start,...list.map(v=>v+half)].map((a,i)=>[a,i<list.length?list[i]-half:end]);
+ const xs=gaps(east,60),zs=gaps(south,80,-48);
  // Flush cast iron covers sit below tire marks and outside the collision mesh.
  function cover(x,z){
   atlasLathe(x,z,[[-.047,.394],[-.04,.35],[-.039,.326],[-.039,0]],'#30373e',46,20);
@@ -30,7 +30,7 @@ function buildBriar(batch){
   for(const i of [-1,1])flat(x,z+i*.17,.12,.048,-.033,'#121923');
  }
  function street(){
-  for(const x of east)flat(x,0,half*2,96,-.05,'#646872',30);
+  for(const x of east)flat(x,16,half*2,128,-.05,'#646872',30);
   for(const [a,b] of xs){
    for(const z of south)flat((a+b)/2,z,b-a,half*2,-.05,'#646872',30);
    for(const [c,d] of zs){
@@ -118,34 +118,34 @@ function buildBriar(batch){
   boundary(x,z,2,.59);
  }
  function perimeter(){
-  flat(0,79,245,62,-.65,'#398792',48);
+  flat(0,111,245,62,-.65,'#398792',48);
   for(const s of [-1,1]){
-   flat(70*s,0,20,96,-.2,'#756d62',35);
-   box(60.12*s,.59,0,.24,1.18,96,'#998575',33,true);
-   box(60.12*s,1.23,0,.3,.1,96,ivory,35);
+   flat(70*s,16,20,128,-.2,'#756d62',35);
+   box(60.12*s,.59,16,.24,1.18,128,'#998575',33,true);
+   box(60.12*s,1.23,16,.3,.1,128,ivory,35);
   }
   for(const [a,w] of [[-41,38],[0,28],[41,38]]){
    box(a,.65,-48.12,w,1.3,.24,'#a47b5f',32,true);
    box(a,1.36,-48.12,w,.12,.32,ivory,35);
   }
-  box(0,-.42,48.12,120,1.13,.24,sand,33,true);
-  for(let j=-60;j<=60;j+=2)box(j,.59,48,.094,1.18,.094,iron,46);
-  for(const h of [.37,.75,1.15])box(0,h,48,120,.065,.072,iron,46);
+  box(0,-.42,80.12,120,1.13,.24,sand,33,true);
+  for(let j=-60;j<=60;j+=2)box(j,.59,80,.094,1.18,.094,iron,46);
+  for(const h of [.37,.75,1.15])box(0,h,80,120,.065,.072,iron,46);
   for(let j=-56;j<=56;j+=8){
-   box(j,.57,47.93,.46,1.14,.44,sand,33,true);
-   box(j,1.21,47.93,.56,.14,.54,ivory,35);
+   box(j,.57,79.93,.46,1.14,.44,sand,33,true);
+   box(j,1.21,79.93,.56,.14,.54,ivory,35);
   }
   for(let i=-7;i<=7;i++){
    const h=5+Math.abs((i*19)%14);
-   box(i*12,h/2,92,11,h,11,'#879492',35);
-   for(let j=2;j<h;j+=3)box(i*12,j,86.4,10,1.48,.2,iron,42);
+   box(i*12,h/2,124,11,h,11,'#879492',35);
+   for(let j=2;j<h;j+=3)box(i*12,j,118.4,10,1.48,.2,iron,42);
   }
   BriarArt.skyline();
  }
  batch(0,0,200,()=>{street();perimeter();});
  buildCounty(batch,flat);
  for(const p of sites)batch(p.x,p.z,Math.max(p.w,p.d)*.8+4,()=>p.kind==='home'?BriarArt.hq():BriarArt.build(p));
- const names=['NORTH ST','FOUNDRY ST','BRIAR ST','THE QUAY'];
+ const names=['NORTH ST','FOUNDRY ST','BRIAR ST','THE QUAY','SOUTHBANK'];
  for(const {l,r,f,k,i,j} of blocks)batch((l+r)/2,(f+k)/2,23,()=>{
   lamp(l+.45,f+.45,names[j]);lamp(r-.45,k-.45,names[j+1]);
   for(const s of [-1,1]){
@@ -163,8 +163,8 @@ function buildBriar(batch){
    bench(X-s*2.4,p.z+.61);
   }
  });
- for(const side of [-1,1])batch(side*57,0,55,()=>{
-  for(const j of [-33,-24,-18,-5,4,18,24,33])tree(side*57.83,j,1.04,j+41+side);
-  for(const j of [6,12,26,34,44]){tree(j*side,-45.97,1.08,j+side);bench(j*side,46.09);}
+ for(const side of [-1,1])batch(side*57,16,72,()=>{
+  for(const j of [-33,-24,-18,-5,4,18,24,33,49,60,66])tree(side*57.83,j,1.04,j+41+side);
+  for(const j of [6,12,26,34,44]){tree(j*side,-45.97,1.08,j+side);bench(j*side,77.25);}
  });
 }

@@ -156,7 +156,7 @@ function directionLabel(){
   return target.name+' · '+(!path.length?'Return to the road':metres<3?'G · Park and walk':Math.ceil(metres)+' m to parking');
  }
  const distance=trailLength(districtTrail(target))||Math.hypot(x-target.x,z-target.z);
- const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?'E · Front door':Briar.byId[target.id]?.kind==='row'?'Vault inside':'E · Interact'):Math.ceil(distance)+' m';
+ const instruction=distance<2.6?(driving?'G · Park':target.id==='home'?(doorOpen?'Walk inside':'E · Open front door'):Briar.byId[target.id]?.kind==='row'?'Vault inside':'E · Interact'):Math.ceil(distance)+' m';
  return (leadFor(job)?job.name+' / ':'')+target.name+' · '+instruction;
 }
 function districtDirectory(group=""){
@@ -251,16 +251,18 @@ function districtTrail(target){
   target={...target,x:front.x,z};
  }
  const clearance=driving?2.82:.31;
- const w=481,h=1473,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
+ // Keep turn-by-turn routes on roads until the driver deliberately leaves them.
+ const crossCountry=driving&&z< -48&&roadMargins.some(([a,b,u,v])=>Math.abs(x-a)<u&&Math.abs(z-b)<v);
+ const w=481,h=1601,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
  const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-320];
- if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance){
+ if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
    const left=Math.max(0,Math.ceil((o.l+60-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+60+clearance)*4));
    if(left>right)continue;
    for(let j=Math.max(0,Math.ceil((o.f+320-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
-  if(clearance>1)for(const [a,b,u,v] of pavements){
+  if(clearance>1)for(const [a,b,u,v] of (crossCountry?pavements:pavements.concat(roadMargins))){
    const left=Math.max(0,Math.ceil((a-u+60-clearance)*4)),right=Math.min(w-1,Math.floor((a+u+60+clearance)*4));
    for(let j=Math.max(0,Math.ceil((b-v+320-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
@@ -276,7 +278,7 @@ function districtTrail(target){
     queue[tail++]=j;next[j]=k;
    }
   }
-  districtField={scene:sol,id:target.id,next,clearance};
+  districtField={scene:sol,id:target.id,next,clearance,crossCountry};
  }
  const {next}=districtField;
  const start=key(x,z);

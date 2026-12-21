@@ -73,7 +73,7 @@ const Careers=(()=>{
   const label=create?'Create account':'Log in';
   panel('BLACKLEDGER / CLOUD SAVE',label,
    '<form id="careerForm"><label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" placeholder="Letters, numbers or underscores"></label>'+
-   '<label>Password<input name="password" type="password" autocomplete="'+(create?'new':'current')+'" required minlength="12" maxlength="128" placeholder="At least 12 characters"></label>'+
+   '<label>Password<input name="password" type="password" autocomplete="'+(create?'new':'current')+'" required minlength="6" maxlength="128" placeholder="At least 6 characters"></label>'+
    (create?'<label>Confirm password<input name="confirm" type="password" required autocomplete="new-password"></label><p>Create an account with this guest career. Save your password. There is no password reset yet.</p>':'<p>Load your career on this device. Guest progress stays separate.</p>')+
    '<button type="submit">'+label+'</button><p role="status" id="cloudState"></p></form>',
    [[create?'Already registered? Log in':'Create account',()=>menu(!create)],['Back',main]]);
@@ -81,6 +81,7 @@ const Careers=(()=>{
   form.onsubmit=async e=>{
    e.preventDefault();if(form.dataset.busy)return;
    const fields=new FormData(form),user=fields.get('username').toLowerCase(),pass=fields.get('password');
+   if(pass.length<6)return state("Use at least 6 characters.");
    if(create&&fields.get('confirm')!==pass)return state('Passwords do not match.');
    form.dataset.busy='1';state('Connecting…');
    const buttons=document.querySelectorAll('#modal button');buttons.forEach(b=>b.disabled=true);

@@ -144,7 +144,7 @@ const Motion=(()=>{
   if(b< -48){
    if(Math.abs(a+35)<7&&Math.abs(b+114)<5)return 'wood';
    if(Math.abs(a-32)<9&&Math.abs(b+186)<7)return 'metal';
-   return Math.abs(Math.abs(a)-18)<3.55||Math.abs(b+100)<3.55||Math.abs(b+170)<3.55?'asphalt':'gravel';
+   return roughGround(a,b)?'gravel':'asphalt';
   }
   if(Briar.east.some(u=>Math.abs(a-u)<Briar.half)||Briar.south.some(v=>Math.abs(b-v)<Briar.half))return 'asphalt';
   const room=Briar.sites.find(q=>q.kind==='row'&&Math.abs(a-q.x)<q.w/2&&Math.abs(b-q.z)<q.d/2);

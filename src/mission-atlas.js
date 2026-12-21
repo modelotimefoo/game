@@ -101,9 +101,19 @@ const MissionAtlas=(()=>{
    stamp=key;
   }
   if(trail.length){
-   g.lineWidth=3;g.strokeStyle=field.done?'#80edbc':'#ffd183';g.setLineDash([4,5]);g.beginPath();
+   g.lineWidth=6;g.strokeStyle='#0a141edb';g.lineJoin='round';g.beginPath();
    for(const [X,Z] of trail)g.lineTo(ox+(X/T+13.5)*w,oy+(Z/T+11.5)*w);
    g.stroke();
+   const tint=field.done?'#80edbc':'#ffd183';
+   g.lineWidth=3;g.strokeStyle=tint;g.setLineDash([7,4]);g.stroke();g.setLineDash([]);
+   const [a,b]=trail.at(-1);
+   g.beginPath();g.arc(ox+(a/T+13.5)*w,oy+(b/T+11.5)*w,10,0,Math.PI*2);g.stroke();
+   if(mapMode===2){
+    const label=(field.done?'EXIT':'ROUTE')+'   '+Math.ceil((trail.length-1)*T/5)+' m';
+    g.font='bold 14px system-ui';g.textAlign='left';
+    g.fillStyle='#07151eed';g.fillRect(8,6,g.measureText(label).width+20,26);
+    g.fillStyle=tint;g.fillText(label,18,24);
+   }
   }
   g.restore();
  }

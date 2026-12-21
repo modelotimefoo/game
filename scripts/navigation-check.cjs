@@ -15,7 +15,7 @@ const assert=require('node:assert/strict');
    districtDirectory();
   });
   const sites=await p.locator('[data-site]').evaluateAll(nodes=>nodes.map(n=>n.dataset.site));
-  assert.equal(sites.length,22);
+  assert.equal(sites.length,28);
   if(process.env.CAPTURE)await p.screenshot({path:'/tmp/dir.jpg'});
   await p.locator('[data-site="gallery"]').click();
   assert.equal(await p.evaluate(()=>districtPin),'gallery');

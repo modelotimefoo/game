@@ -7,7 +7,6 @@ export class StreetFleet {
   this.cars=lanes.districtCars;
   this.point=lanes.trafficPoint;
   for(const c of this.cars){
-   c.length=c.mill?lanes.millLap:lanes.lapLength;
    c.rev=0;
   }
  }
@@ -23,17 +22,21 @@ export class StreetFleet {
   this.tickets.delete(id);
   for(const c of this.cars)if(c.owner===id)this.drop(c,now,c.lastPose);
  }
- advance(now,states){
+ advance(now,states,streets){
   const dt=Math.min(.25,(now-this.last)/1000);
   if(dt<.075)return;
   this.last=now;
   const obstacles=[];
   for(const {at,p} of states.values())if(p[6]&&now-at<2500)obstacles.push([p[0],p[1],p[3]?5.3:3.1]);
+  if(streets)for(const patrol of streets.patrols.values()){
+   if(now-patrol.at>1500)continue;
+   for(const [id,x,z] of patrol.units)obstacles.push([x/100,z/100,id===-1?5.3:3]);
+  }
   for(const c of this.cars)if(c.park)obstacles.push([...c.park.slice(0,2),5.3]);
   for(const c of this.cars){
    if(c.owner||c.park||c.wait>now)continue;
    const occupied=(p,extra=0)=>obstacles.some(([x,z,r])=>Math.hypot(p.x-x,p.z-z)<r+extra);
-   const blocked=at=>this.cars.some(q=>q!==c&&!q.owner&&!q.park&&!q.wait&&q.mill===c.mill&&q.east===c.east&&(q.at-at+c.length)%c.length<7.2);
+   const blocked=at=>this.cars.some(q=>q!==c&&!q.owner&&!q.park&&!q.wait&&q.mill===c.mill&&q.waterfront===c.waterfront&&q.east===c.east&&(q.at-at+c.length)%c.length<7.2);
    if(c.wait){
     for(let i=0;i<16;i++){
      const offset=i*c.length/16,at=(c.at+offset)%c.length;
@@ -54,7 +57,7 @@ export class StreetFleet {
    [Math.round(c.at*100),c.rev,Math.round(c.speed*100)]);
  }
  update(room,id,frame,p,now){
-  this.advance(now,room.states);
+  this.advance(now,room.states,room.streets);
   const owned=this.cars.find(c=>c.owner===id);
   if(owned){
    if(Array.isArray(frame.release)&&this.cars[frame.release[0]]===owned&&frame.release[1]===owned.rev){

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {makeCityPlan,validateCity,bounds,intersects} from '../src/city-plan.mjs';
 const p=makeCityPlan();
-assert.equal(p.parcels.length,23);
+assert.equal(p.parcels.length,29);
 assert.deepEqual(validateCity(p),[]);
 const check=(parcel,type)=>assert.ok(validateCity({...p,parcels:[...p.parcels,parcel]}).some(e=>e.type===type));
 check({id:'road-test',x:18,z:0,w:2,d:2},'road');

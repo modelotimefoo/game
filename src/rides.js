@@ -22,7 +22,7 @@ const Rides=(()=>{
   let seed=parseInt(Crew.code,16);
   const random=Crew.code?()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296):Math.random;
   const pool=['compact','coupe','sedan','luxury','pickup','icecream'];
-  for(const Z of [-292,-244,-170,-100,-40,-12,12,40]){
+  for(const Z of [-292,-244,-170,-100,-40,-12,12,40,72]){
    for(const lane of [-35,0,35]){
     const X=lane+random()*12-6,id=pool[Math.floor(random()*pool.length)];
     const p={x:X,z:Z+(random()<.5?1.67:-1.67),yaw:Math.PI/2,id};
@@ -74,7 +74,7 @@ const Rides=(()=>{
    }
    if(release?.[0]===i&&release[1]!==rev)release=null;
    if(c.taken)continue;
-   const length=c.mill?millLap:lapLength;
+   const length=c.length;
    c.delta=(at/100-c.at+length*1.5)%length-length/2;
    if(changed||Math.abs(c.delta)>1.8){c.at=at/100;c.delta=0;}
   }
@@ -84,7 +84,7 @@ const Rides=(()=>{
   for(const c of districtCars)if(!c.taken&&c.rev!==undefined){
    const correction=c.delta*Math.min(1,dt*9);
    c.delta-=correction;
-   const length=c.mill?millLap:lapLength;
+   const length=c.length;
    c.at=(c.at+c.speed*dt+correction+length)%length;
   }
  }
@@ -146,13 +146,23 @@ const Rides=(()=>{
   notice(vehicles[q.id].name+(eligible()&&!buyer()?' · E Local · R County run':' · G to park'));return true;
  }
  // A deal belongs to the stolen vehicle, never to the garage or the model ID.
- const rates={compact:160,sedan:210,pickup:240,icecream:265,coupe:310,luxury:380};
+ const rates={pickup:240,coupe:310,luxury:380};
+ function cooldown(){
+  const seconds=Math.ceil(((biz().nextSaleAt||0)-now())/1000);
+  return seconds>0?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
+ }
+ function restriction(id){
+  if(!Object.hasOwn(rates,id))return 'Buyers want coupes, luxury cars or pickups';
+  const wait=cooldown();
+  return wait?'Buyer available in '+wait:'';
+ }
+ function stolen(){return !!(active?.theft&&driving&&!survival);}
  const buyers=[
   ['Dockside Salvage',-36,40],['Northline Parts',35,-40],
   ['Quay Auto',0,40],['Foundry Exchange',0,-40]
  ].map(([name,x,z],i)=>({id:'buyer-'+i,buyer:true,name,x,z,road:z}));
  function eligible(){
-  return !!(active?.theft&&driving&&hub&&!County.air&&!raid&&!survival&&!biz().getaway&&!biz().businessMissions?.active);
+  return !!(stolen()&&!restriction(active.id)&&hub&&!County.air&&!raid&&!survival&&!biz().getaway&&!biz().businessMissions?.active);
  }
  function buyer(){return eligible()?active.theft.drop:null;}
  function loseBonus(){
@@ -191,6 +201,7 @@ const Rides=(()=>{
  }
  function saleCue(){
   if(Crew.passenger)return Crew.rideHint();
+  if(stolen()&&restriction(active.id))return restriction(active.id);
   if(!eligible())return '';
   const deal=active.theft,d=buyer();
   if(!d)return '[E] Local · '+dollars(quote())+(canRun(deal)?'   [R] County run · up to '+dollars(quote(true)):'');
@@ -201,7 +212,7 @@ const Rides=(()=>{
   return Math.abs(driveSpeed)>.45?'Space · Brake inside the ring':'[E] Sell for '+dollars(quote());
  }
  function offer(){
-  if(!eligible())return;
+  if(!eligible())return notice(stolen()&&restriction(active.id)||'Finish your current job first');
   const deal=active.theft,d=buyer();
   if(!d){
    const far=buyers.filter(p=>Math.hypot(p.x-x,p.z-z)>44);
@@ -216,6 +227,7 @@ const Rides=(()=>{
   // The buyer takes the car. Use the same safe exit check as normal parking.
   if(!leaveVehicle(true))return;
   deal.source.returnAt=t+12;
+  biz().nextSaleAt=now()+120000;
   Handling.park();biz().carsSold=(biz().carsSold||0)+1;
   cash(total,'Stolen vehicle · '+name);
   notice('Sold · +'+dollars(total)+(deal.run&&t<deal.deadline?' · On time':'')+(deal.clean?' · Clean delivery':''));
@@ -264,9 +276,12 @@ const Rides=(()=>{
  function draw(){Handling.draw();for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
  function hint(){
   const ride=Crew.rideHint();if(ride)return ride;
-  const q=near();return q?'[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name:'';
+  const q=near();
+  if(!q)return '';
+  const tag=q.car||q.theft?(!Object.hasOwn(rates,q.id)?' · No buyer':cooldown()?' · Buyer in '+cooldown():' · Sellable'):'';
+  return '[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name+tag;
  }
- return {sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
+ return {stolen,cooldown,sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
 })();
 
 // Road handling uses metres and seconds. Steering turns the chassis before
@@ -281,6 +296,7 @@ const Handling=(()=>{
  };
  let slip=0,sliding=false,lastHit=-10,lastSkid=-10,hornAt=-10;
  const tracks=[],impacts=[];
+ let rumbleAt=0;
  function braking(){
   return keys.has('Space')||driveSpeed>0&&(keys.has('KeyS')||keys.has('ArrowDown'))||
    driveSpeed<0&&(keys.has('KeyW')||keys.has('ArrowUp'));
@@ -309,7 +325,7 @@ const Handling=(()=>{
   }
  }
  function park(){slip=driveWheel=0;sliding=false;}
- function reset(){park();tracks.length=impacts.length=0;lastHit=lastSkid=hornAt=-10;}
+ function reset(){rumbleAt=0;park();tracks.length=impacts.length=0;lastHit=lastSkid=hornAt=-10;}
  function impact(speed,dir,length){
   if(speed<2.4||t-lastHit<.4)return;
   lastHit=t;if(speed>=4.5)Rides.loseBonus();
@@ -318,6 +334,43 @@ const Handling=(()=>{
   grit(.25,.23*gain,1280);grit(.09,.15*gain,4600,.2,.034);
   const side=Math.sign(driveSpeed);
   impacts.push({x:x+side*Math.sin(dir)*length*.46,z:z-side*Math.cos(dir)*length*.46,start:t,gain});
+ }
+ // Use the contacted surface as a sliding axis. Parked and approaching
+ // vehicles can meet at any angle, not just parallel to the street grid.
+ function deflect(dx,dz,dir,h,q,length){
+  const travel=Math.hypot(dx,dz),speed=travel/h;
+  const axes=[0,Math.PI/2];
+  const consider=o=>{
+   if(Math.hypot(o.x-x,o.z-z)<6){axes.push(o.yaw,o.yaw+Math.PI/2);}
+  };
+  Rides.parked.forEach(consider);
+  Patrol.cars.forEach(consider);
+  if(!survival)for(const c of districtCars)if(!c.taken)consider(trafficPoint(c));
+  if(Crew.city)for(const c of Crew.team())if(c.car>1)consider(c);
+  let best=0,slide;
+  for(const angle of axes){
+   const u=Math.sin(angle),v=-Math.cos(angle),s=u*dx+v*dz;
+   if(Math.abs(s)<=Math.max(best,travel*.65))continue;
+   const a=x+s*u,b=z+s*v;
+   if(driveClear(a,b,yaw,q)){best=Math.abs(s);slide=[a,b];}
+  }
+  if(slide){
+   const normal=Math.sqrt(Math.max(0,travel*travel-best*best))/h;
+   [x,z]=slide;
+   impact(normal,dir,length);
+   driveSpeed*=Math.exp(-h*(.38+normal*.47));
+   return true;
+  }
+  // Locate the point of contact before stopping, including at low FPS.
+  let lo=0,hi=1;
+  for(let i=0;i<5;i++){
+   const k=(lo+hi)/2;
+   if(driveClear(x+dx*k,z+dz*k,yaw,q))lo=k;else hi=k;
+  }
+  x+=dx*lo;z+=dz*lo;
+  impact(speed,dir,length);
+  driveSpeed=slip=0;driveWheel*=.42;
+  return false;
  }
  function step(dt,f,a,id){
   const q=vehicles[id],bike=id==='bike',brake=keys.has('Space');
@@ -328,44 +381,43 @@ const Handling=(()=>{
   let skid=false;
   for(let i=0;i<count;i++){
    const v=Math.abs(driveSpeed),sign=Math.sign(driveSpeed);
+   const dirt=roughGround(x,z),traction=dirt?(id==='pickup'?.88:bike?.74:.62):1;
    const drift=brake&&!bike&&v>3.6&&Math.abs(a)>.2;
-   if(brake)driveSpeed=sign*Math.max(0,v-h*(drift?6.6:15));
-   else if(f&&sign&&f!==sign)driveSpeed=sign*Math.max(0,v-h*decel);
-   else if(f)driveSpeed=clamp(driveSpeed+f*accel*h,-max*.34,max);
+   if(brake)driveSpeed=sign*Math.max(0,v-h*traction*(drift?6.6:15));
+   else if(f&&sign&&f!==sign)driveSpeed=sign*Math.max(0,v-h*traction*decel);
+   else if(f)driveSpeed=clamp(driveSpeed+f*traction*accel*h,-max*.34,max);
    else driveSpeed=sign*Math.max(0,v-h*(.72+.31*v));
-   driveWheel+=(a-driveWheel)*(1-Math.exp(-h*response));
+   if(dirt){
+    const cap=max*(id==='pickup'?.92:bike?.79:.68)*(driveSpeed<0?.34:1);
+    const resistance=Math.abs(driveSpeed)>cap?accel+2.6:.42;
+    driveSpeed=Math.sign(driveSpeed)*Math.max(0,Math.abs(driveSpeed)-h*resistance);
+   }
+   const high=clamp((v-4)/7,0,1);
+   const steering=a*(.73+.27*Math.abs(a))*(drift?1:1-high*.22);
+   const snap=!a||a*driveWheel<0?1.45:1;
+   driveWheel+=(steering-driveWheel)*(1-Math.exp(-h*response*snap));
    const speed=Math.abs(driveSpeed);
    const turn=driveWheel*Math.sign(driveSpeed)*Math.min(speed/(length*.67),limit)*(drift?1.48:1)*h;
    if(turn&&driveClear(x,z,yaw+turn,q)){
     yaw+=turn;slip=clamp(slip-turn,-.58,.58);
    }
-   slip*=Math.exp(-h*(drift?2.8:grip));
+   slip*=Math.exp(-h*(drift?2.8:grip*traction));
    if(speed<.05){slip=0;continue;}
    const ox=x,oz=z;
    const dir=yaw+slip,dx=Math.sin(dir)*driveSpeed*h,dz=-Math.cos(dir)*driveSpeed*h;
    if(driveClear(x+dx,z+dz,yaw,q)){x+=dx;z+=dz;}
-   else{
-    // A shallow scrape keeps the component parallel to the curb.
-    const alongX=Math.abs(dx)>Math.abs(dz);
-    const normal=Math.abs(alongX?dz:dx)/h;
-    if(normal<speed*.56&&driveClear(x+(alongX?dx:0),z+(alongX?0:dz),yaw,q)){
-     if(alongX)x+=dx;else z+=dz;
-     impact(normal,dir,length);
-     driveSpeed*=Math.exp(-h*(.8+normal*.45));
-    }else{
-     impact(speed,dir,length);
-     driveSpeed=slip=0;break;
-    }
-   }
+   else if(!deflect(dx,dz,dir,h,q,length))break;
    if(survival?.city&&speed>2)Blackout.bump(id,(x-ox)/h,(z-oz)/h);
    skid||=!bike&&speed>3&&(brake||Math.abs(slip)>.24);
   }
   sliding=skid&&Math.abs(slip)>.13&&Math.abs(driveSpeed)>2;
-  if(skid){
-   if(t-lastSkid>.48){grit(.33,.083,2100);tone(690,290,.29,.029,'triangle');lastSkid=t;}
+  const dirt=roughGround(x,z)&&Math.abs(driveSpeed)>1.6;
+  if(dirt&&t>rumbleAt){grit(.15,Math.min(.09,Math.abs(driveSpeed)*.009),820);rumbleAt=t+.12;}
+  if(skid||dirt){
+   if(!dirt&&t-lastSkid>.48){grit(.33,.083,2100);tone(690,290,.29,.029,'triangle');lastSkid=t;}
    const last=tracks.at(-1);
-   if(!last||t-last.time>.12||Math.hypot(x-last.x,z-last.z)>.16){
-    tracks.push({x,z,time:t,angle:yaw,w:width*.37,l:length*.31});
+   if(!last||t-last.time>.12||Math.hypot(x-last.x,z-last.z)>(dirt?.38:.16)){
+    tracks.push({x,z,time:t,dirt,angle:yaw,w:width*.37,l:length*.31});
     if(tracks.length>85)tracks.shift();
    }
   }
@@ -381,7 +433,12 @@ const Handling=(()=>{
     const point=(u,v=0)=>[m.x+c*(side*m.w+u)-s*(m.l+v),-.023,m.z+s*(side*m.w+u)+c*(m.l+v)];
     const [left,right]=connected?prev.edges[edges.length]:[point(-.077,.1),point(.077,.1)];
     const pair=[point(-.077),point(.077)];
-    atlasQuad(pair[0],left,right,pair[1],'#303438',40);
+    atlasQuad(pair[0],left,right,pair[1],m.dirt?'#695536':'#303438',40);
+    const age=t-m.time;
+    if(m.dirt&&age>=0&&age<.32){
+     const size=.045+.11*Math.sin(age*9);
+     box(a+side*.8*age,.08+age*.93,b+Math.sin(m.time*19)*age,size,size*.72,size,'#ad9268',40);
+    }
     edges.push(pair);
    }
    prev={x:m.x,z:m.z,time:m.time,edges};

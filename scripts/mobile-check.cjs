@@ -31,7 +31,7 @@ const assert=require('node:assert/strict');
   await tap('KeyB');await tap('pause');
   assert.ok(await p.evaluate(()=>mode!=='play'&&!keys.size&&!TouchPad.side&&!TouchPad.forward));
   await p.getByText('Resume office',{exact:true}).tap();
-  await p.evaluate(()=>{doorOpen=true;officeBuild();const pos=trafficPoint(districtCars[0]);x=pos.x;z=pos.z-1.65;});
+  await p.evaluate(()=>{doorOpen=true;officeBuild();const pos=trafficPoint(districtCars[1]);x=pos.x+1.6*Math.cos(pos.yaw);z=pos.z+1.6*Math.sin(pos.yaw);});
   await update();await tap('KeyG');await update();await tap('KeyR');await update();
   assert.equal(await p.evaluate(()=>Rides.buyer()?.name),'Gate 1/2');
   const gas=await point('KeyW',2),wheel=await point('stick',1);

@@ -511,13 +511,13 @@ const CityRender=(()=>{
   let i=signs.indexOf(key);
   if(i<0){
    i=signs.push(key)-1;
-   if(i>=64)throw Error('Sign atlas capacity exceeded');
-   const ctx=labelCanvas.getContext('2d'),x=(i%4)*512,y=(i>>2)*128;
-   ctx.fillStyle=bg;ctx.fillRect(x,y,512,128);
-   ctx.fillStyle=fg;ctx.font='bold 66px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.fillText(text,x+256,y+67,468);
+   if(i>=105)throw Error('Sign atlas capacity exceeded');
+   const ctx=labelCanvas.getContext('2d'),x=(i%5)*400,y=Math.floor(i/5)*96;
+   ctx.fillStyle=bg;ctx.fillRect(x,y,400,96);
+   ctx.fillStyle=fg;ctx.font='bold 52px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(text,x+200,y+49,372);
   }
-  return [(i%4)*.25+.003,(i>>2)*.0625+.003,.244,.0565];
+  return [((i%5)*400+5)/2048,(Math.floor(i/5)*96+5)/2048,390/2048,86/2048];
  }
  function bake(){
   const glv=gl.getParameter(gl.VIEWPORT);

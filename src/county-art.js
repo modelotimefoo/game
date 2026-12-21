@@ -260,6 +260,20 @@ function buildIronwood(batch,flat,line,pine,shed){
   box(a,5.48,b,.21,.09,1.76,'#ffde94',44);
   box(a,.34,b,.4,.72,.4,paint,46);
  }
+ function catwalk(a,b,y,width){
+  box(a,y,b,width,.19,1.24,steel,46);
+  for(const s of [-1,1]){
+   const z=b+s*.57;
+   for(const h of [.51,1])box(a,y+h,z,width,.066,.065,paint,46);
+   const bays=Math.ceil(width/2);
+   for(let i=0;i<=bays;i++)box(a-width/2+width*i/bays,y+.5,z,.066,1,.066,paint,46);
+   for(let i=0;i<bays;i++){
+    const x=a-width/2+width*i/bays;
+    atlasBeam([x,y-.14,z],[x+width/bays,y-.89,z],.105,steel,46);
+   }
+   box(a,y-.91,z,width,.12,.11,steel,46);
+  }
+ }
  function crate(a,b,hue){
   box(a,1.2,b,6,2.5,2.6,hue,46,true);
   for(const s of [-1,1]){
@@ -297,7 +311,11 @@ function buildIronwood(batch,flat,line,pine,shed){
  batch(-33,-267,34,()=>{
   flat(-33,-268,21,40,-.065,'#918571',31);
   shed(-33,-258,16,12,6.3,'#92452f','IRONWOOD MILL');
+  catwalk(-37,-266,7.6,10);
   for(const a of [-41,-37]){
+   atlasBeam([a,9,-267],[a,8,-260],.56,steel,46);
+   for(const h of [2,5,8,11])atlasLathe(a,-267,[[h,1],[h+.14,1]],steel,46,12);
+   box(a,13.7,-267,.28,.22,.28,'#ff6448',44);
    atlasLathe(a,-267,[[0,1.18],[1,1.18],[1,.88],[13,.69],[13.6,.76]],rust,33,12);
    boundary(a,-267,2.36,2.36);
    for(let y=6;y<13;y+=3)atlasLathe(a,-267,[[y,.94],[y+.72,.91]],white,35,12);
@@ -324,7 +342,25 @@ function buildIronwood(batch,flat,line,pine,shed){
    box(0,6.28,b,22,.36,.29,steel,46);
    box(0,6.05,b,6,.12,.25,white,44);
   }
-  for(const s of [-1,1])line(s*3,-279,.12,17,paint);
+  // Leave both entrances clear for drivers making a delivery.
+  catwalk(0,-271,7.9,22);
+  box(0,5.92,-270.72,7.4,1.48,.23,steel,46);
+  BriarArt.siteFrame(0,-270.58,0).sign('RECEIVING  01',0,5.92,0,7.2,1.31,white,steel);
+  for(const s of [-1,1]){
+   line(s*3,-277,.12,21,paint);
+   for(let j=0;j<7;j++)line(s*(.65+j*.32),-265-j*.22,.32,.21,paint);
+   for(let j=0;j<12;j++){
+    const a=s*(4+j*.59);
+    box(a,2.5,-270.81,.065,5.05,.09,'#537179',46);
+    line(a,-270,.26,1.24,paint);
+   }
+   for(const h of [.38,.95,1.52,2.09])box(s*3.62,h,-270.76,.28,.24,.17,paint,46);
+   box(s*3.77,4.45,-270.63,.22,.78,.21,'#7bf2bf',44);
+   for(const b of [-282,-276]){
+    box(s*6,6.86,b,3,.62,2.7,steel,46);
+    for(let j=-3;j<=3;j++)box(s*6+j*.36,7.2,b,.16,.09,2.25,'#82918f',46);
+   }
+  }
   crate(-7,-282,'#904731');crate(7,-276,'#356e72');
   box(1.25,.54,-279,1.6,1.2,1.6,wood,34,true);
   for(const a of [-8,8])crate(a,-256,'#356e72');
@@ -337,6 +373,14 @@ function buildIronwood(batch,flat,line,pine,shed){
    for(const a of [24,42]){
     box(a,4.4,b,.7,8.9,.8,paint,46,true);
     box(a,.8,b,1,1.65,1,steel,46);
+   }
+   catwalk(33,b,10.43,19);
+   for(const s of [-1,1]){
+    const a=33+9*s;
+    atlasBeam([a,5.9,b],[a-3*s,8.6,b],.29,paint,46);
+    box(a,11.52,b,.24,.27,.24,'#ff6741',44);
+    box(a-1.5*s,8.36,b,1.32,.14,.64,white,44);
+    for(let j=0;j<6;j++)box(a,1.9+.41*j,b,.75,.18,.85,steel,46);
    }
    box(33,9,b,20,1.1,1.1,paint,46);
    box(33,8.25,b,3,.6,1.5,steel,46);
