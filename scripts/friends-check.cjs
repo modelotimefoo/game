@@ -239,7 +239,7 @@ const assert=require('node:assert/strict');
   await join('Host Blackout');
   await wait(a,()=>Crew.team()[0]?.outfit?.finish==='glock');
   assert.equal(await a.evaluate(()=>Crew.team()[0].outfit.hat[0]),'cap');
-  await b.evaluate(()=>{x=survival.box.x;z=survival.box.z;survival.points=2000;Blackout.use();});
+  await b.evaluate(()=>{x=survival.box.x;z=survival.box.z;survival.points=2000;Blackout.use();$('buttons').firstChild.click();});
   await wait(a,()=>survival.rolls===1);
   await wait(b,()=>survival.rolls===1);
   await b.evaluate(()=>{x=1.45;z=12;survival.points=500;});

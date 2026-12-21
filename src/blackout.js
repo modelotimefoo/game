@@ -391,6 +391,15 @@ const Blackout=(()=>{
   if(!s.bar.includes(null)&&['crate','drop','wall'].includes(q.kind)&&!s.bar.includes(q.key))q.label+=' · Swap '+arms[s.bar[slot]].name;
   return q;
  }
+ function confirmPoints(q,label,cost,action){
+  const s=survival,at=[q.x,q.z];
+  localPanel('Confirm purchase',label+'<br>'+s.points+' pts · '+(s.points-cost)+' after purchase',[
+   ['Confirm · '+cost+' pts',()=>{
+    if(s!==survival||s.down||mode!=='menu'||q.x!==at[0]||q.z!==at[1]||nearby()!==q||s.points<cost)return play();
+    action();
+   }],['Cancel',()=>play(),'back']
+  ],'BLACKOUT');
+ }
  function build(q){
   const s=survival,active=q.until>t,damaged=q.hp>0&&q.hp<6;
   const price=s.kits?'1 kit':'200 pts';
@@ -407,7 +416,7 @@ const Blackout=(()=>{
     play();animateAction('interact',.65);tactile(trap?'metal':'wood');
     notice((trap?'Pulse trap · 25s':q.hp+' boards secured')+' · '+(kit?'1 kit used':points+' pts spent'));
    }
-   actions.push([label,s.points>=points?place:null]);
+   actions.push([label,s.points>=points?(points?()=>confirmPoints(q,label,points,place):place):null]);
   }
   if(damaged){
    const points=(6-q.hp)*25;
@@ -433,10 +442,9 @@ const Blackout=(()=>{
   const s=survival;
   function buy(price,action){
    if(s.points<price)return null;
-   return ()=>{
-    if(s!==survival||mode!=='menu'||nearby()!==q||s.points<price)return;
+   return ()=>confirmPoints(q,({300:'Refill reserves',500:'Restore armor',1200:'Automatic revive'})[price],price,()=>{
     s.points-=price;action();play();animateAction('pickup',.5);tactile('metal');hud();
-   };
+   });
   }
   const guns=s.bar.filter(Boolean);
   const low=guns.some(id=>stock[id]<arms[id].pack);
@@ -472,12 +480,20 @@ const Blackout=(()=>{
  function burning(a,b){
   return fires.some(([u,v,h])=>(a-u)**2+(b-v)**2<(.52*h)**2&&walkLine(a,b,u,v));
  }
- function use(){
+ function use(accepted=false){
   const q=nearby(),s=survival;if(!q)return;
   if(q.kind==='rescue')return;
   if(q.kind==='supply')return supplies(q);
   if(q.kind==='build')return build(q);
   const quote=refill(q);
+  const cost=quote?quote.price:q.price;
+  if(!accepted&&cost>0&&s.points>=cost){
+   const offer=q.label;
+   return confirmPoints(q,offer,cost,()=>{
+    play();
+    if(nearby()===q&&q.label===offer)use(true);
+   });
+  }
   if(quote)return restock(q,quote);
   if(s.points<(q.price||0))return notice('Need '+(q.price-s.points)+' more points');
   s.points-=q.price||0;

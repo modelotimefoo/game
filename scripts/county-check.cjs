@@ -45,7 +45,7 @@ const assert=require('node:assert/strict');
   await p.evaluate(()=>{if(districtPin!=='farm')throw Error('Map selection');x=-35;z=-99;yaw=0;pitch=0;});
   await snap('barn');
   await p.evaluate(()=>{z=-107;use();});
-  await click('Buy farm');await click('Confirm');await click('Plant a bed');await click('Emberbells');
+  await click('Buy farm');await click('Confirm');await click('Plant a bed');await click('Emberbells');await click('Yes, buy');
   await p.evaluate(()=>use());await click('Water crops');
   assert.ok(await p.evaluate(()=>profile.county.plants[0].watered&&profile.county.plants[0].until-now()<=45000));
   assert.equal(await p.evaluate(()=>profile.bank),11520);
@@ -96,7 +96,7 @@ const assert=require('node:assert/strict');
   for(let i=0;i<3;i++){await click('Add bed');await click('Confirm');}
   assert.equal(await p.evaluate(()=>profile.county.beds),4);
   for(const crop of ['Emberbells','Goldwhisper','Void orchids','Goldwhisper']){
-   await click('Plant a bed');await click(crop);await p.evaluate(()=>use());
+   await click('Plant a bed');await click(crop);await click('Yes, buy');await p.evaluate(()=>use());
   }
   await p.evaluate(()=>{
    if(new Set(profile.county.plants.map(c=>c.bed)).size!==4)throw Error('Duplicated bed');

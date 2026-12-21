@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
   await p.waitForFunction(()=>Residents.state.ready&&CityRender.state.ready,null,{polling:100});
   await p.evaluate(()=>{pointerFallback=true;enterOffice();renderScale=.95;});
   const ids=await p.evaluate(()=>Object.keys(arms));
-  assert.equal(ids.length,11);
+  assert.equal(ids.length,14);
   for(const id of ids){
    const result=await p.evaluate(id=>{
     profile.bar[0]=id;slot=0;avatarMode=0;
@@ -25,6 +25,6 @@ const assert=require('node:assert/strict');
    if(process.env.CAPTURE)await p.screenshot({path:'/tmp/finish-'+id+'.jpg'});
   }
   assert.deepEqual(errors,[]);
-  console.log('All eleven first- and third-person finishes passed');
+  console.log('All fourteen first- and third-person finishes passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -14,7 +14,7 @@ const assert=require('node:assert/strict');
    first.click();await ac.resume();
    const seen=[];
    function card(){Tour.update();seen.push($('tourCard').textContent.slice(12,15));}
-   card();z+=1.2;card();avatarMode=0;card();
+   card();z+=1.2;card();avatarMode=1;card();
    x=.95;z=4.28;yaw=Math.PI;pitch=-.35;use();card();
    if(!doorOpen)throw Error('Door did not open');
    z=6.4;card();districtDirectory();

@@ -31,7 +31,7 @@ const assert=require('node:assert/strict');
    for(const q of Briar.cabinets){
     visit(q);check(aim()?.kind==='supply','station '+q.id);
    }
-   const buy=label=>{use();const b=[...$('buttons').children].find(b=>b.textContent.includes(label));check(b,label);b.click();};
+   const buy=label=>{use();const b=[...$('buttons').children].find(b=>b.textContent.includes(label));check(b,label);b.click();$('buttons').firstChild.click();};
    s.points=100;use();check([...$('buttons').children].filter(b=>b.disabled).length===2,'disabled offers');$('buttons').lastChild.click();s.points=2000;
    stock.glock=0;buy('Refill');buy('Restore');buy('automatic');
    check(s.points===0&&s.revive&&armor===100&&stock.glock===arms.glock.pack,'supply ledger');

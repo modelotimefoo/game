@@ -44,9 +44,11 @@ const County=(()=>{
    ...crops.map((c,i)=>[c.name+' · '+dollars(c.cost)+' / '+c.seconds+'s / sells for '+dollars(c.value),()=>{
     if(b.plants.length>=b.beds)return farm();
     if(profile.bank<c.cost)return localPanel('Short on cash','You need '+dollars(c.cost-profile.bank)+' more for this crop.',[['Back',seed,'back']], 'Orchard Vale');
+    purchasePrompt(c.name,c.cost,seed,'Harvest in '+c.seconds+' seconds · Base value '+dollars(c.value),()=>{
+    if(b.plants.length>=b.beds)return farm();
     const bed=[0,1,2,3].find(n=>!b.plants.some(p=>p.bed===n));
     b.plants.push({type:i,bed,until:now()+c.seconds*1000});
-    cash(-c.cost,'Seedlings · '+c.name);play();animateAction('pickup',.85);notice(c.name+' planted · Your crop grows while away');
+    cash(-c.cost,'Seedlings · '+c.name);play();animateAction('pickup',.85);notice(c.name+' planted · Your crop grows while away');});
    }]),['Back',farm,'back']
   ],'Orchard Vale');
  }

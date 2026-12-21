@@ -28,13 +28,13 @@ const assert=require('node:assert/strict');
    }
    const visit=o=>{x=o.x;z=o.z;use();};
    visit(s.drops[0]);check(held()==='usp','pickup');
-   visit(s.box);check(s.rolls===1&&s.points===0,'box');
+   visit(s.box);check(s.points===500,"box charged early");$('buttons').firstChild.click();check(s.rolls===1&&s.points===0,'box');
    const rack=s.sites.find(o=>o.kind==='wall');
-   s.points=1200;visit(rack);check(held()===rack.key,'wall');
+   s.points=1200;visit(rack);$('buttons').firstChild.click();check(held()===rack.key,'wall');
    const site=s.sites.find(o=>o.kind==='build');
    visit(site);$('buttons').firstChild.click();check(site.hp===6,'barricade');
    const trap=s.sites.filter(o=>o.kind==='build')[1];
-   visit(trap);$('buttons').children[1].click();check(trap.until>t,'trap');
+   visit(trap);$('buttons').children[1].click();$('buttons').firstChild.click();check(trap.until>t,'trap');
    const car=Rides.parked[0];x=car.x;z=car.z+1.65;
    driveToggle();check(driving,'drive');
    const time=t;step(.04);check(t>time&&driving,'driving update');

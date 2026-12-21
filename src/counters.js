@@ -212,10 +212,10 @@ function neighborhoodCounter(){
  };
  const [label,fee,benefit,entry,apply]=services[d.id],L=living();
  const available=d.id==='pharmacy'?hp<100:d.id==='books'?L.heat>0:L.frontRep<100;
- if(available&&profile.bank>=fee)actions.push([label+' · '+dollars(fee)+' / '+benefit,()=>{
+ if(available&&profile.bank>=fee)actions.push([label+' · '+dollars(fee)+' / '+benefit,()=>purchasePrompt(label,fee,neighborhoodCounter,benefit,()=>{
   if(districtInterior!==d.id||profile.bank<fee)return;
   cash(-fee,entry);apply();save();play();notice(label+' · '+benefit);
- }]);
+ })]);
  const status=d.id==='pharmacy'?hp+'/100 HP':d.id==='books'?Math.ceil(L.heat)+' heat':Math.round(L.frontRep)+' reputation';
  const tip=available&&profile.bank<fee?' · '+label+' costs '+dollars(fee):'';
  localPanel(d.name,dollars(profile.bank)+' · '+status+tip+StreetJobs.label(d.id),[
@@ -240,8 +240,8 @@ function propertyCounter(id){
    localPanel(lot.name,'Level '+level+'/5 · '+Math.round(L.rivalPressure[id]||0)+' rival pressure',[
     id==='print'&&!walkInSeller&&['Call for walk-in seller',requestWalkInGoods],
     n===1&&profile.bank>=price&&['Double rent · '+dollars(price),purchase],
-    level<5&&profile.bank>=900*level&&['Improve storefront · '+dollars(900*level),()=>upgradeFront(id)],
-    L.rivalPressure[id]>0&&profile.bank>=450&&['Retain customers · $450',()=>launchLoyaltyCampaign(id)],
+    level<5&&profile.bank>=900*level&&['Improve storefront · '+dollars(900*level),()=>purchasePrompt('Storefront upgrade',900*level,back,'Advance to level '+(level+1)+' and increase reputation.',()=>upgradeFront(id))],
+    L.rivalPressure[id]>0&&profile.bank>=450&&['Retain customers · $450',()=>purchasePrompt('Customer campaign',450,back,'Reduce rival pressure by 18.',()=>launchLoyaltyCampaign(id))],
     ['Back',back,'back']
    ],'Property management');
   }],leaveLocal

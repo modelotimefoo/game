@@ -2,7 +2,7 @@
 
 // RGB stores the finish, alpha stores roughness. A 2 x 4 atlas fits WebGL 1's
 // 2048px texture limit, including the border retained around each panel.
-const armMat={frost:70,arc:71,nova:77,glock:70,usp:71,mp5:72,ak:73,m4:74,awp:75,raygun:76,rocket:77};
+const armMat={kestrel:72,ranger:74,meridian:75,frost:70,arc:71,nova:77,glock:70,usp:71,mp5:72,ak:73,m4:74,awp:75,raygun:76,rocket:77};
 function armSkins(){
  const palette=[[69,82,96],[58,57,65],[65,83,86],[135,79,45],[67,81,62],[119,118,86],[36,115,121],[150,89,49]];
  const N=512,pixels=new Uint8ClampedArray(N*N*8*4);
@@ -187,9 +187,9 @@ function operatorHands(w,y,rifle,pose,o){
 // Motion.present transforms vertices in place, so only retain a pristine copy.
 // A single slot also bounds memory when cycling wardrobe combinations.
 let restingModel=null;
-function fieldModel(id){
+function fieldModel(id,preview=false){
  const outfitNow=outfit();
- const idle=!reload&&!recoil&&!(beam&&t<beam.until);
+ const idle=!preview&&!reload&&!recoil&&!(beam&&t<beam.until);
  const key=idle&&[id,scoped,outfitNow.hands[0],outfitNow.jacket[2],outfitNow.accessory[0],outfitNow.accessory[2]].join('/');
  if(idle&&restingModel?.key===key){V=restingModel.mesh.slice();return;}
  const pistol=id==='glock'||id==='usp',sniper=id==='awp',wood=id==='ak';
@@ -200,8 +200,8 @@ function fieldModel(id){
  const part=(x,h,z,a,b,c,color=steel,m=20)=>finishBox(w+x,y+h,z+r,a,b,c,color,m);
  const tube=(h,z,l,radius,color,n=12,cap=true)=>viewProfile(
   [z-l*.5,z+l*.5].map(d=>[w,y+h,d+r,radius,radius]),color,20,n,cap);
- const muzzle={glock:-.725,usp:-.912,mp5:-.99,m4:-1.16,ak:-1.09,awp:-1.29}[id];
- operatorHands(w,y,!pistol,pose,outfitNow);
+ const muzzle={kestrel:-.95,ranger:-1.057,meridian:-1.245,glock:-.725,usp:-.912,mp5:-.99,m4:-1.16,ak:-1.09,awp:-1.29}[id];
+ if(!preview)operatorHands(w,y,!pistol,pose,outfitNow);
  const slide=.054*(snap+recoil**3);
  if(pistol){
   const rear=-.381+slide,front=(id==='glock'?-.703:-.75)+slide;
@@ -218,7 +218,7 @@ function fieldModel(id){
   tube(.022,muzzle+.105,.21,id==='usp'?.034:.023,dark);
   if(id==='usp')for(let i=0;i<4;i++)tube(.022,muzzle+.021+i*.013,.005,.036,steel);
  }else{
-  const smg=id==='mp5';
+  const smg=id==='mp5'||id==='kestrel';
   const front=smg?-.79:sniper?-.983:-.899;
   part(0,-.091,-.439,.074,.137,.091,dark);
   part(-.068*pull,-.124-.176*pull,-.607+.101*pull,smg?.065:.087,.199,.112,dark);
@@ -235,6 +235,14 @@ function fieldModel(id){
   tube(.011,muzzle+.071,.142,smg||id==='m4'?.039:.031,steel);
   for(let i=0;i<6;i++)part(-.059,.01,front+.012+i*length/6,.006,.028,length*.094,dark);
   for(let i=0;i<10;i++)part(0,.061,-.418-i*.028,.081,.013,.014,dark);
+  if(id==='kestrel'){
+   tube(.015,-.799,.15,.064,'#406266');part(0,.079,-.539,.083,.045,.148,'#395c61');
+  }else if(id==='ranger'){
+   part(0,-.107,-.762,.055,.15,.083,'#5c7046');part(0,.067,-.775,.094,.024,.152,'#777c54');
+  }else if(id==='meridian'){
+   tube(.011,-1.12,.19,.037,'#776344');part(0,.066,-.55,.11,.04,.23,'#887e62');
+   for(let j=0;j<4;j++)part(0,-.02,-.77-j*.035,.126,.092,.009,'#806c46');
+  }
   if(sniper){
    part(0,.071,-.576,.081,.068,.212,dark);
    tube(.151,-.56,.386,.065,steel,24);
@@ -260,5 +268,5 @@ function fieldModel(id){
  part(-.054,-.009,-.536,.014,.021,.105,dark);
  part(-.063,-.008,-.509+slide,.009,.014,.043,edge);
  if(idle)restingModel={key,mesh:V.slice()};
- if(beam?.id===id&&t<beam.until)ShotFX.flash(id,w,y+.015,muzzle+r);
+ if(!preview&&beam?.id===id&&t<beam.until)ShotFX.flash(id,w,y+.015,muzzle+r);
 }
