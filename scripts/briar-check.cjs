@@ -72,7 +72,7 @@ const {chromium}=require('playwright');
       const turn=i*Math.PI/16;
       check(vehicleClear(18,12,turn,q),'Turn blocked '+q.name);
       check(!vehicleClear(32,20,turn,q),'Can drive inside showroom');
-      check(!vehicleClear(18+3.45,4,turn,q),'Can drive across curb');
+      check(vehicleClear(18+3.45,4,turn,q)===!sol.some(o=>carBody(21.45,4,turn,q)((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2)),'Invisible pavement barrier');
       stats.vehicles++;
      }
     }

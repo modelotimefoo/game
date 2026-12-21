@@ -339,7 +339,7 @@ const Crew=(()=>{
    if(!driving||!visible())rider=null;
    else follow();
   }
-  badge.hidden=mode!=='play';
+  badge.hidden=!room||mode!=='play';
   if(badge.hidden)closeTray();else if(!tray.hidden)roster();
   const active=visible()&&mode==='play';
   const info=rescueInfo(now)||(job?.task&&Math.hypot(x-job.point[0],z-job.point[1])<5&&cityInfo())||signalHint(now)||(night?(me!==leader&&now-lastWorld>2500?'Host paused':'Blackout'):cityInfo());
@@ -386,8 +386,8 @@ const Crew=(()=>{
   lastWorld=performance.now();
   const s=survival,[[wave,total,left,next,a,b,rolls],first,second,...live]=world;
   capture(s);
-  if(wave>s.wave)notice('Round '+wave);
-  if(next>=0&&!Number.isFinite(s.next)){Blackout.recover(true);s.points+=200;s.kits++;hp=100;Motion.sting(true);}
+  if(wave>s.wave){notice('Round '+wave);if(s.linked)Dispatch.say(wave%5?'waveIncoming':'heavy',2,0);}
+  if(next>=0&&!Number.isFinite(s.next)){Dispatch.say('waveCleared',2,0);Blackout.recover(true);s.points+=200;s.kits++;hp=100;Motion.sting(true);}
   if(s.linked)s.points+=Math.max(0,total-s.total)*100;
   s.linked=true;s.wave=wave;s.total=total;s.spawnLeft=left;s.next=next<0?Infinity:t+next;
   if(s.linked&&(s.box.x!==a||s.box.z!==b))s.box.glow=t+1.3;

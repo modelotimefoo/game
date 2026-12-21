@@ -19,9 +19,8 @@ function carBody(a,b,angle,q){
 function vehicleClear(a,b,angle,q){
  const intersects=carBody(a,b,angle,q);
  if(Math.abs(a)>57.8||b>77.8||b< -317)return false;
- // City sidewalks stay protected. County driving uses actual obstacle
- // footprints, including fences, trees, crop beds and yard equipment.
- for(const o of pavements)if(intersects(...o))return false;
+ // Paving is traversable. The same oriented hull hits actual street
+ // furniture, buildings, fences and trees on either side of the curb.
  return !sol.some(o=>intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
 }
 const pavements=(()=>{
@@ -199,7 +198,7 @@ function districtMiniMap(){
   const draw=(a,b,w,h,fill)=>{base.fillStyle=fill;base.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);};
   if(county)countyRects(draw);
   mapRects(draw);
-  for(const p of [...Briar.sites,...Object.values(County.sites)])MapMarks.draw(base,p.id,X(p.x),Z(p.z),county?7:8);
+  for(const p of [...Briar.sites,SkyPark.site,...Object.values(County.sites)])MapMarks.draw(base,p.id,X(p.x),Z(p.z),county?7:8);
   if(!county)ctx.drawImage(canvas,0,0);
  }
  for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),p.crew?12:8,p.crew?'#ffda7d':'#87baff');
@@ -224,8 +223,8 @@ function cityMap(){
  let svg='<svg class="city-map" viewBox="-62 -50 124 132" role="group" aria-label="Briar District map"><rect x="-62" y="-50" width="124" height="132" fill="#12282d"/>';
  mapRects((a,b,w,h,fill)=>{svg+='<rect x="'+(a-w/2)+'" y="'+(b-h/2)+'" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'"/>';});
  function label(a,b,name,size=1.85){svg+='<text x="'+a+'" y="'+(b+.65)+'" text-anchor="middle" fill="#fff5da" font-size="'+size+'" font-weight="700">'+name+'</text>';}
- const names={exchange:'EXCHANGE',radio:'RADIO',cinema:'CINEMA',bank:'TRUST',customs:'CUSTOMS',terminal:'FERRY',rowwest:'HOUSE',hotel:'MERCER',arcade:'ARCADE',foundry:'DOCKS',lofts:'LOFTS',florist:'FLORA',quay:'QUAY',home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
- for(const p of Briar.sites)if(names[p.id]){
+ const names={skypark:'SKYPARK',exchange:'EXCHANGE',radio:'RADIO',cinema:'CINEMA',bank:'TRUST',customs:'CUSTOMS',terminal:'FERRY',rowwest:'HOUSE',hotel:'MERCER',arcade:'ARCADE',foundry:'DOCKS',lofts:'LOFTS',florist:'FLORA',quay:'QUAY',home:'HQ',motors:'MOTORS',mart:'MARKET',nightowl:'OWL',clothes:'WEAR',hardware:'TOOLS',books:'BOOKS',pharmacy:'PHARMACY',barber:'BARBER',gallery:'GALLERY',print:'GEMS',studio:'RX',tower:'CLUB',cafe:'CAFÉ',laundry:'WASH'};
+ for(const p of [...Briar.sites,SkyPark.site])if(names[p.id]){
   svg+=MapMarks.svg(p,p.x,p.z-1,Math.min(3.4,p.d*.42));
   label(p.x,p.z+1.45,names[p.id],Math.min(1.96,(p.w-.6)/(names[p.id].length*.74)));
  }
@@ -238,7 +237,7 @@ function cityMap(){
   svg+='<polyline points="'+path.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#7afde9" stroke-width=".62"/><circle cx="'+target.x+'" cy="'+target.z+'" r="1.55" fill="#7afde9"/>';
  }
  if(!target?.buyer&&!biz().businessMissions?.active?.crew&&!biz().businessMissions?.active?.vanRoute&&!leadFor(biz().businessMissions?.active)){
-  for(const p of Briar.sites)if(names[p.id]){
+  for(const p of [...Briar.sites,SkyPark.site])if(names[p.id]){
    const name=p.name.replaceAll('&','&amp;');
    svg+='<rect data-site="'+p.id+'" aria-label="Route to '+name+'" x="'+(p.x-p.w/2)+'" y="'+(p.z-p.d/2)+'" width="'+p.w+'" height="'+p.d+'" rx=".7"><title>'+name+'</title></rect>';
   }
@@ -250,6 +249,7 @@ function cityMap(){
 // Paths share a 16-unit coordinate system between the full map and the HUD.
 const MapMarks=(()=>{
  const paths={
+  skypark:'M1 14V10H6V6H10V2H15V14Z',
   boost:'M9 1L3 9H7L6 15L13 6H9Z',
   supply:'M8 1L14 4V9L8 15L2 9V4ZM5 7H11M8 4V10',
   home:'M1 8L8 2L15 8M3 6V14H6V10H10V14H13V6',

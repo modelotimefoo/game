@@ -16,7 +16,7 @@ const Dispatch=(()=>{
   const line=radioLines[id],now=performance.now();
   if(!line||priority>rank||now-(played.get(id)??-Infinity)<wait)return false;
   stop();const token=serial;priority=rank;played.set(id,now);
-  caption.textContent='RADIO  ·  '+line[0];caption.hidden=false;
+  caption.textContent=(line[2]||'Radio').toUpperCase()+'  ·  '+line[0];caption.hidden=false;
   timer=setTimeout(stop,Math.max(2900,line[0].length*74));
   if(!level||!volume||!ac||!master)return false;
   try{

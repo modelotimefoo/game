@@ -2,7 +2,7 @@
 
 // RGB stores the finish, alpha stores roughness. A 2 x 4 atlas fits WebGL 1's
 // 2048px texture limit, including the border retained around each panel.
-const armMat={kestrel:72,ranger:74,meridian:75,frost:70,arc:71,nova:77,glock:70,usp:71,mp5:72,ak:73,m4:74,awp:75,raygun:76,rocket:77};
+const armMat={cyclone:73,kestrel:72,ranger:74,meridian:75,frost:70,arc:71,nova:77,glock:70,usp:71,mp5:72,ak:73,m4:74,awp:75,raygun:76,rocket:77};
 function armSkins(){
  const palette=[[69,82,96],[58,57,65],[65,83,86],[135,79,45],[67,81,62],[119,118,86],[36,115,121],[150,89,49]];
  const N=512,pixels=new Uint8ClampedArray(N*N*8*4);
@@ -200,10 +200,22 @@ function fieldModel(id,preview=false){
  const part=(x,h,z,a,b,c,color=steel,m=20)=>finishBox(w+x,y+h,z+r,a,b,c,color,m);
  const tube=(h,z,l,radius,color,n=12,cap=true)=>viewProfile(
   [z-l*.5,z+l*.5].map(d=>[w,y+h,d+r,radius,radius]),color,20,n,cap);
- const muzzle={kestrel:-.95,ranger:-1.057,meridian:-1.245,glock:-.725,usp:-.912,mp5:-.99,m4:-1.16,ak:-1.09,awp:-1.29}[id];
+ const muzzle={cyclone:-1.24,kestrel:-.95,ranger:-1.057,meridian:-1.245,glock:-.725,usp:-.912,mp5:-.99,m4:-1.16,ak:-1.09,awp:-1.29}[id];
  if(!preview)operatorHands(w,y,!pistol,pose,outfitNow);
  const slide=.054*(snap+recoil**3);
- if(pistol){
+ if(id==='cyclone'){
+  tube(0,-.55,.4,.116,steel,24);
+  part(0,-.025,-.54,.225,.174,.24,'#454f55',mt);
+  part(0,.1,-.49,.091,.044,.22,dark);
+  for(const side of [-1,1])part(side*.118,-.055,-.54,.045,.16,.18,'#9a763f');
+  for(let j=0;j<6;j++){
+   const a=j*Math.PI/3+(preview?0:Math.min(.33,Math.max(0,t-lastShot))*20);
+   const X=w+.065*Math.cos(a),Y=y+.065*Math.sin(a);
+   viewProfile([[X,Y,-1.24+r,.021,.021],[X,Y,-.708+r,.021,.021]],edge,20,10);
+  }
+  for(const z of [-.764,-.943,-1.17])tube(0,z,.046,.096,dark,24);
+  tube(0,-.796,.018,.098,'#d5a454',24);
+ }else if(pistol){
   const rear=-.381+slide,front=(id==='glock'?-.703:-.75)+slide;
   part(0,-.026,-.532,.092,.061,.292,dark);
   part(0,.023,(front+rear)/2,.101,.073,rear-front,'#8b9499',mt);

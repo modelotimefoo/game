@@ -127,6 +127,7 @@ function destination(){
  const d=stopFor(job)||districtStop(districtPin);
  if(d)return {id:d.id,name:d.name,x:d.x,z:d.z-d.d/2-1.04};
  if(!districtPin)return Crew.navigation();
+ if(districtPin===SkyPark.site.id)return {...SkyPark.site,z:SkyPark.site.z+1.5};
  if(County.sites[districtPin])return County.sites[districtPin];
  const p=Briar.byId[districtPin];
  if(!p)return null;
@@ -174,9 +175,9 @@ function districtDirectory(group=""){
   'Walk-in buildings':Briar.sites.filter(p=>p.kind==='row'),
   'Businesses':cityLots
  };
- const lookup={...Briar.byId,...County.sites};
- const recent=(profile.recentStops||[]).filter(id=>lookup[id]&&!['home','motors'].includes(id)).slice(0,2);
- const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,...recent.map(id=>lookup[id])];
+ const lookup={skypark:SkyPark.site,...Briar.byId,...County.sites};
+ const recent=(profile.recentStops||[]).filter(id=>lookup[id]&&!['home','motors','skypark'].includes(id)).slice(0,2);
+ const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,SkyPark.site,...recent.map(id=>lookup[id])];
  function detail(p){
   const owned=cityState().lots[p.id];
   const status=p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':p.id==='mill'||p.id==='depot'?'Ironwood jobs':'';
@@ -252,17 +253,18 @@ function districtTrail(target){
  }
  const clearance=driving?2.82:.31;
  // Keep turn-by-turn routes on roads until the driver deliberately leaves them.
- const crossCountry=driving&&z< -48&&roadMargins.some(([a,b,u,v])=>Math.abs(x-a)<u&&Math.abs(z-b)<v);
+ const offStreet=driving&&z>=-48&&pavements.some(([a,b,u,v])=>Math.abs(x-a)<u+1.6&&Math.abs(z-b)<v+1.6);
+ const crossCountry=offStreet||driving&&z< -48&&roadMargins.some(([a,b,u,v])=>Math.abs(x-a)<u&&Math.abs(z-b)<v);
  const w=481,h=1601,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
  const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-320];
- if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry){
+ if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry||districtField.offStreet!==offStreet){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
    const left=Math.max(0,Math.ceil((o.l+60-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+60+clearance)*4));
    if(left>right)continue;
    for(let j=Math.max(0,Math.ceil((o.f+320-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
-  if(clearance>1)for(const [a,b,u,v] of (crossCountry?pavements:pavements.concat(roadMargins))){
+  if(clearance>1)for(const [a,b,u,v] of (offStreet?roadMargins:crossCountry?pavements:pavements.concat(roadMargins))){
    const left=Math.max(0,Math.ceil((a-u+60-clearance)*4)),right=Math.min(w-1,Math.floor((a+u+60+clearance)*4));
    for(let j=Math.max(0,Math.ceil((b-v+320-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
@@ -278,7 +280,7 @@ function districtTrail(target){
     queue[tail++]=j;next[j]=k;
    }
   }
-  districtField={scene:sol,id:target.id,next,clearance,crossCountry};
+  districtField={scene:sol,id:target.id,next,clearance,crossCountry,offStreet};
  }
  const {next}=districtField;
  const start=key(x,z);

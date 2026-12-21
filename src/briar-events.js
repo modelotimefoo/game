@@ -43,7 +43,7 @@ const Patrol=(()=>{
   if(Crew.passenger){resetCar();return false;}
   if(level<2||County.air)return false;
   const gap=car?distance(car,{x,z}):Infinity;
-  const sight=driving&&car&&gap<28&&walkLine(car.x,car.z,x,z);
+  const sight=driving&&car&&gap<28&&!inSmoke(car.x,car.z,x,z)&&walkLine(car.x,car.z,x,z);
   if(sight)car.lastSeen=t;
   if(driving&&driveSpeed>1.5&&(!car||sight||seen)){
    const last=trail.at(-1)||car;
@@ -157,13 +157,18 @@ const Patrol=(()=>{
   // A moving getaway gets a road response. Foot patrols join when it slows.
   const pursuit=driving&&level>=2&&Math.abs(driveSpeed)>3;
   if(delay<=0&&!pursuit&&(!dispatched||seen)&&units.length<level){spawn();delay=1.18;}
-  seen=tail(dt)||units.some(n=>t>=n.stun&&Math.hypot(n.x-x,n.z-z)<24&&walkLine(n.x,n.z,x,z));
+  seen=tail(dt)||units.some(n=>t>=n.stun&&Math.hypot(n.x-x,n.z-z)<24&&!inSmoke(n.x,n.z,x,z)&&walkLine(n.x,n.z,x,z));
   if(seen){lead={x,z};searchFor(9+level*2);}
-  else{fade(dt,false);if(!level)return;}
+  else{
+   if(decoy&&units.some(n=>distance(n,decoy)<14)&&distance(lead,decoy)>.1){
+    lead={x:decoy.x,z:decoy.z};for(const n of units)n.plan=0;
+   }
+   fade(dt,false);if(!level)return;
+  }
   let near=!!car&&driving&&Math.abs(driveSpeed)<1.5&&distance(car,{x,z})<7.6&&t-car.lastSeen<.12;
   for(const n of units){
    if(t<n.stun)continue;
-   const d=Math.hypot(n.x-x,n.z-z),direct=walkLine(n.x,n.z,lead.x,lead.z);
+   const d=Math.hypot(n.x-x,n.z-z),direct=(!seen||!inSmoke(n.x,n.z,x,z))&&walkLine(n.x,n.z,lead.x,lead.z);
    n.reaching=seen&&direct&&d<(driving?3.3:1.32)&&(!driving||Math.abs(driveSpeed)<1.5);
    near||=n.reaching;
    const waiting=!seen&&distance(n,lead)<.9;

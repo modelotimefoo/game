@@ -515,7 +515,13 @@ const CityRender=(()=>{
    const ctx=labelCanvas.getContext('2d'),x=(i%5)*400,y=Math.floor(i/5)*96;
    ctx.fillStyle=bg;ctx.fillRect(x,y,400,96);
    ctx.fillStyle=fg;ctx.font='bold 52px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.fillText(text,x+200,y+49,372);
+   if(text.startsWith('CORSONES')){
+    ctx.save();ctx.translate(x+44,y+48);ctx.scale(.48,.85);
+    ctx.strokeStyle=fg;ctx.lineWidth=6;
+    for(const dx of [-10,10]){ctx.beginPath();ctx.arc(dx,0,34,.65,Math.PI*2-.65);ctx.stroke();}
+    ctx.fillRect(-1,-44,2,88);ctx.restore();
+    ctx.fillText(text,x+229,y+49,296);
+   }else ctx.fillText(text,x+200,y+49,372);
   }
   return [((i%5)*400+5)/2048,(Math.floor(i/5)*96+5)/2048,390/2048,86/2048];
  }

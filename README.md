@@ -1,4 +1,10 @@
-# BLACKLEDGER — browser game source
+# Corsones Consulting
+
+Skypark is a solo parkour challenge in the central park south of Milepost Market. Select it on the map, walk to the gold sign and press Use. Clear 12 jumps to unlock the Cyclone minigun. If the hotbar is full, equip it at the office armory.
+
+## Voice credits
+
+Azzurro Batic recorded the eight announcer clips in [AAron – Aussie Announcer](https://azzurrobatic.itch.io/aaron). These include contract results, ambush, armor, power-up and Blackout announcements. The creator permits game use. The other 22 lines are original text rendered offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), using af_heart, am_michael and af_bella. Playback uses bundled audio without network speech requests.
 
 This repository contains the source for the browser-based city and business simulation.
 

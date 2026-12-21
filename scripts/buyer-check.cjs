@@ -57,7 +57,7 @@ const assert=require('node:assert/strict');
    Date.now=original;biz().nextSaleAt=0;
    const d=destination();Patrol.clear();x=0;z=12;yaw=0;driveSpeed=10;
    for(let i=0;i<16&&driveSpeed;i++)driveStep(.04,1,0);
-   check(!driveSpeed,'curb impact');
+   check(!driveSpeed,'office wall impact');
    x=d.x;z=d.z;driveSpeed=0;Rides.offer();
    check(profile.bank===bank+380&&biz().carsSold===2,'damage price');
    check(JSON.stringify(vehicleState())===before.garage,'garage changed');

@@ -177,13 +177,13 @@ const StreetLife=(()=>{
   if(n.mood==='flee'){
    n.waiting=d>19||!move(n,n.x-x,n.z-z,dt*(3.45+.4*Math.sin(n.phase)));
   }else{
-   if(d>15||!walkLine(n.x,n.z,x,z)){back(n);return true;}
+   if(d>15||inSmoke(n.x,n.z,x,z)||!walkLine(n.x,n.z,x,z)){back(n);return true;}
    n.fx=(x-n.x)/d;n.fz=(z-n.z)/d;
    if(d>1.32&&!n.swing)move(n,x-n.x,z-n.z,dt*3.2);
    if(!n.swing&&d<1.51&&t>=n.next)n.swing=t+.44;
    if(n.swing&&t>=n.swing){
     if(d<1.75&&t-retaliated>1.35){
-     CombatHUD.incoming(n);Motion.thump(n);hp=Math.max(1,hp-8);retaliated=t;flash=.45;
+     CombatHUD.incoming(n);Motion.thump(n);const absorbed=Math.min(armor,4);armor-=absorbed;Motion.armorBreak(absorbed);hp=Math.max(1,hp-8+absorbed);retaliated=t;flash=.45;
      notice('Pushed back · '+hp+' health · Step away to disengage');
      for(let j=0;j<4;j++){
       const X=x+n.fx*.1,Z=z+n.fz*.1;

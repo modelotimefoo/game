@@ -84,6 +84,7 @@ const Blackout=(()=>{
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
   if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>'+s.collected+' power-ups · '+s.bonus+' bonus points</p><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);
+  if(over)Dispatch.say('gameOver',4,0);
  }
  // A shared flood field lets every active zombie navigate the same streets.
  function markCar(q){
@@ -206,7 +207,7 @@ const Blackout=(()=>{
  }
  function collect(s,q){
   const item=boosts[q.key];
-  s.collected++;
+  s.collected++;Dispatch.say(q.key==='plate'?'armour':'powerup',1,4000);
   if(item.seconds)s.effects[q.key]=item.seconds;
   if(q.key==='plate')armor=100;
   if(q.key==='ammo'){
@@ -662,11 +663,11 @@ const Blackout=(()=>{
   if(t>=s.next){
    s.beat=0;s.readyHold=0;keys.delete('KeyN');
    s.wave++;s.spawnLeft=5+s.wave*2;s.spawnAt=t;s.next=Infinity;
-   if(s.wave%5===0)Dispatch.say('heavy',3);
+   if(s.wave%5===0)Dispatch.say('heavy',3);else Dispatch.say('waveIncoming',2,0);
    notice('Round '+s.wave+(s.wave%5===0?' · Heavy wave':''));Motion.sting(false,s.wave%5===0);
   }
   if(!s.spawnLeft&&!s.live.length&&!Number.isFinite(s.next)){
-   recover(true);s.next=t+12;s.points+=200;s.kits++;hp=100;Motion.sting(true);notice('Round clear · +200 pts · +1 kit');
+   Dispatch.say('waveCleared',2,0);recover(true);s.next=t+12;s.points+=200;s.kits++;hp=100;Motion.sting(true);notice('Round clear · +200 pts · +1 kit');
   }
   if(s.spawnLeft&&t>=s.spawnAt&&s.live.length<28)spawn(s);
   const players=Crew.host?Crew.team().filter(q=>q.health>0):[];

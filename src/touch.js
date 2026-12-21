@@ -86,6 +86,8 @@ const TouchPad=(()=>{
    const button=pad.querySelector('[data-code=KeyG]'),text=Math.abs(driveSpeed)>.6?'Stop?':'Exit';
    if(button.textContent!==text)button.textContent=text;
   }
+  const action=pad.querySelector('[data-code=KeyF]');
+  if(action)action.textContent=carry?'Place':utility[held()]?'Use item':'Fire';
   if(layout===next)return;
   // Preserve held pedals and steering as the delivery or wave state changes.
   if(layout&&layout.split('/').slice(0,6).join('/')===next.split('/').slice(0,6).join('/')){
@@ -96,7 +98,7 @@ const TouchPad=(()=>{
   const top=[['pause','Pause'],['KeyM','Map'],['KeyB',driving?'Rear':'View'],['KeyT','End tour'],['KeyN','Ready'],['KeyJ','Greet'],['KeyX','Pack']];
   const left=driving?[['KeyH','Horn'],['KeyG','Exit']]:[['KeyC','Crouch'],['Space','Jump'],['KeyH','Shove']];
   const right=County.air?[['KeyS','Slow'],['KeyW','Thrust'],['KeyE','Drop']]:driving?[['KeyR','Run'],['KeyE','Use'],['KeyS','Reverse'],['Space','Brake'],['KeyW','Gas']]:
-   [['KeyR',carry?'Rotate':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':'Fire']];
+   [['KeyR',carry?'Rotate':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':utility[held()]?'Use item':'Fire']];
   pad.innerHTML='<div class="padTop">'+top.map(button).join('')+'</div><div class="padLeft">'+left.map(button).join('')+'</div><div data-code="stick" aria-label="Movement stick"><i></i></div><div class="padRight">'+right.map(button).join('')+'</div>';
   stick=pad.querySelector('i');pad.hidden=false;
   pad.classList.toggle('wheel',driving);

@@ -274,7 +274,7 @@ const BriarArt=(()=>{
   const p=Briar.byId.home;
   const right=renovated('wing')?11:5;
   const main={...p,x:0,z:0,w:10,d:11};
-  const f=frame(main,0),paint='#284541',trim='#dfd6bc';
+  const f=frame(main,0),paint='#103730',trim='#dfc391';
   for(const [x,w] of [[-2.5,5],[3.45,3.1]]){
    f.block(x,1.55,0,w,3.1,.22,'#9d5941',32,true);
    const center=x<0?-2.46:3.46;
@@ -286,9 +286,9 @@ const BriarArt=(()=>{
   f.block(.95,2.84,0,1.9,.62,.22,paint);
   for(const x of [.02,1.88])f.block(x,1.27,.017,.09,2.54,.28,paint);
   if(renovated('wing'))f.block(8,1.55,0,6,3.1,.22,'#9d5941',32,true);
-  const brand=renovated('sign')?'CORSONES CONSULTING':'CORSONES  /  SUITE B';
+  const brand='CORSONES CONSULTING';
   f.block(0,2.91,.22,10,.60,.29,paint);
-  f.sign(brand,0,2.91,.375,6.4,.58,'#f2ce83',paint);
+  f.sign(brand,0,2.91,.375,6.4,.58,renovated('sign')?'#ffdfa2':'#c1ac81',paint);
   f.block(0,3.25,.24,10.22,.11,.53,trim,35);
   f.block(.95,2.54,.59,2.72,.09,1.32,brass,46);
   // Continuous brick cladding covers the annex, the east return and the expansion.
