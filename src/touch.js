@@ -88,6 +88,10 @@ const TouchPad=(()=>{
   }
   const action=pad.querySelector('[data-code=KeyF]');
   if(action)action.textContent=carry?'Place':utility[held()]?'Use item':'Fire';
+  if(survival?.city&&!driving){
+   const r=pad.querySelector('[data-code=KeyR]');
+   if(r)r.textContent=Blackout.tradeReady()?'Trade':'Reload';
+  }
   if(layout===next)return;
   // Preserve held pedals and steering as the delivery or wave state changes.
   if(layout&&layout.split('/').slice(0,6).join('/')===next.split('/').slice(0,6).join('/')){

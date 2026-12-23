@@ -21,15 +21,17 @@ const assert=require('node:assert/strict');
    const s=survival,career=s.career,bank=career.bank;
    check(s.city&&s.count>5000,'city flow '+s.count);
    check(Rides.parked.length>=6,'cars');
-   check(s.sites.length===45,'stations');
+   check(s.sites.length===53,'stations');
    for(const o of s.sites){
     x=o.x;z=o.z;
     check(playerClear(x,z)&&Blackout.nearby()===o,'inaccessible '+JSON.stringify(o));
    }
    const visit=o=>{x=o.x;z=o.z;use();};
    visit(s.drops[0]);check(held()==='usp','pickup');
-   visit(s.box);check(s.points===500,"box charged early");$('buttons').firstChild.click();check(s.rolls===1&&s.points===0,'box');
-   const rack=s.sites.find(o=>o.kind==='wall');
+   visit(s.box);check(s.points===500&&!s.prize,'cost');
+   s.points=950;visit(s.box);check(s.rolls===1&&!s.points&&s.prize&&mode==='play','box');
+   const prize=s.prize.key;t+=1.6;use();check(selected()===prize&&!s.prize,'take');
+   const rack=s.sites.find(o=>o.kind==='wall'&&!s.bar.includes(o.key));
    s.points=1200;visit(rack);$('buttons').firstChild.click();check(held()===rack.key,'wall');
    const site=s.sites.find(o=>o.kind==='build');
    visit(site);$('buttons').firstChild.click();check(site.hp===6,'barricade');

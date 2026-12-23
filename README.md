@@ -198,9 +198,10 @@ With Playwright installed, set GAME_URL to a served build and CHROME_BIN to a Ch
 
 Choose **Blackout → Start survival** on the home screen. The endless mode uses Briar District, separate points, a five-slot inventory and a local best-round record. The office poster still starts the smaller Gnome of the Dead arcade game.
 
-* **M** expands the map. The cyan question mark, compass direction and sky beam all mark the mystery box. Each roll costs 500 points. Orange W icons mark nine wall buys, green arrows mark pickups, gold crosses mark defense sites and blue cars are drivable.
+* **M** expands the map. The cyan question mark, compass direction and sky beam all mark the mystery box. Spend 950 points to roll without pausing. The weapon floats above the lid for 12 seconds. Press E or Use to take it, or R or Trade to replace a held gun. With a full bar, Use replaces the current gun. Orange W icons mark nine wall buys, green arrows mark pickups, gold crosses mark defense sites and blue cars are drivable.
 * **E** interacts with the closest marked item. Collecting a duplicate refills it. When all five slots are full a new item replaces the selected slot.
 * A round ends when all spawned and queued enemies are gone. Each break grants 12 seconds, full health, 200 points and a build credit. A barricade takes six hits. A pulse trap slows nearby enemies for 25 seconds. Further builds cost 200 points each.
+* Eight neon machines sell four perks. Press Use twice within three seconds to buy one for the current run. Flash Fizz speeds reloads, Pulse Pop boosts healing, Dash Lime speeds movement, and Knockout cuts shove cooldowns. Weapon drops occur every 10 kills and power-ups every 14.
 * **G** enters or parks a nearby vehicle. In the campaign, taking a traffic vehicle alerts police. Taken cars last for the visit and leave garage ownership unchanged.
 
 Patrols accelerate, turn and search before standing down. An officer in contact for two seconds can issue a citation. Fallen people use joint constraints and floor and wall contacts. The renderer keeps at most 18 fallen bodies at a time. Leaving the district resets transient characters.
@@ -209,7 +210,7 @@ For scripted browser coverage, use scripts/blackout-check.cjs for round transiti
 
 ## Blackout in North County
 
-Follow either northbound road from Briar to Orchard Vale or Northwind Airfield. The M map shows the whole region. The box moves after every third roll among ten locations. The compass and cyan beam follow the active box. Fires, smoke and drifting ash are atmospheric and cause no damage.
+Follow either northbound road from Briar to Orchard Vale or Northwind Airfield. The M map shows the whole region. The box moves after every third roll among thirteen locations. The compass and cyan beam follow the active box. Fires, smoke and drifting ash are atmospheric and cause no damage.
 
 Seven walk-in ground floors are marked on the district map in both modes. The barn and hangar have open bays. In Blackout, doors are open across the district and six of the new interiors contain pickups. The three new fictional weapons are Winterglass, Storm Choir and Sunfall. They are also in the campaign equipment catalog at HQ tiers one through three.
 

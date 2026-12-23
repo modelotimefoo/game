@@ -250,6 +250,7 @@ function cityMap(){
 const MapMarks=(()=>{
  const paths={
   skypark:'M1 14V10H6V6H10V2H15V14Z',
+  perk:'M4 3H12L11 14H5ZM4 6H12M8 7V11M6 9H10',
   boost:'M9 1L3 9H7L6 15L13 6H9Z',
   supply:'M8 1L14 4V9L8 15L2 9V4ZM5 7H11M8 4V10',
   home:'M1 8L8 2L15 8M3 6V14H6V10H10V14H13V6',

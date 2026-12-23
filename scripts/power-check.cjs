@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
    const s=survival,check=(v,m)=>{if(!v)throw Error(m);};
    s.next=t+500;x=0;z=12;
    const tick=(dt=.03)=>{t+=dt;Blackout.step(dt);};
-   for(let i=1;i<=56;i++){s.total=i;Blackout.reward({x:5,z});}
+   for(let i=1;i<=112;i++){s.total=i;Blackout.reward({x:5,z});}
    const order=s.powers.map(q=>q.key);
    check(order.length===8&&new Set(order.slice(0,4)).size===4&&new Set(order.slice(4)).size===4&&order[3]!==order[4],'rotation');
    s.powers=s.powers.slice(0,4);
@@ -25,7 +25,7 @@ const assert=require('node:assert/strict');
    stock.glock=5;mag.glock=2;beginReload();tick();
    check(s.collected===4&&armor===100&&!reload&&mag.glock===20&&stock.glock===40,'refill');
    tick(4);check(s.effects.frost===12&&s.effects.bounty===20,'break');
-   const prior=s.points;s.total=57;Blackout.reward({x:5,z});
+   const prior=s.points;s.total=113;Blackout.reward({x:5,z});
    check(s.points===prior+200&&s.bonus===100,'double');
    const enemy={x:3,z,h:100,stride:0,fx:-1,fz:0,phase:0,stun:0,cool:0,check:t+60};
    s.live=[enemy];s.next=Infinity;tick(.1);const slow=enemy.stride;

@@ -38,8 +38,8 @@ const assert=require('node:assert/strict');
    check(!failures.length,JSON.stringify(failures));
    check(s.count>100000,'rural flood');
    for(const [a,b] of s.boxes)check(!blocked(a,b,.24),'crate blocked '+[a,b]);
-   const old=s.box.x+','+s.box.z;s.points=1800;x=s.box.x;z=s.box.z;
-   for(let j=0;j<3;j++)use();
+   const old=s.box.x+','+s.box.z;s.points=2850;s.next=t+100;x=s.box.x;z=s.box.z;
+   for(let j=0;j<3;j++){use();t+=2;use();}t+=14;Blackout.step(.04);
    check(old!==s.box.x+','+s.box.z&&s.rolls===3,'crate rotation');
    for(const id of Object.keys(Relics.items)){
     const a={x:0,z:11,h:210},b={x:1,z:11,h:220};
