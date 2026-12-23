@@ -250,6 +250,15 @@ const assert=require('node:assert/strict');
    x=0;z=12;
   });
   console.log('Simultaneous rolls and private pickups passed');
+  await a.evaluate(()=>Blackout.roll(survival));
+  await wait(b,()=>survival.rolls===3&&survival.moveAt>t);
+  await b.evaluate(()=>{
+   x=survival.box.x;z=survival.box.z;Blackout.use();
+   if(survival.points!==1050||survival.prize)throw Error('charged during relocation');
+  });
+  await a.evaluate(()=>{survival.moveAt=t-.01;Blackout.step(.04);});
+  await wait(b,()=>!survival.moveAt&&Math.hypot(x-survival.box.x,z-survival.box.z)>5);
+  console.log('Shared relocation countdown and guest purchase lock passed');
   await b.evaluate(()=>{x=1.45;z=12;survival.points=500;});
   await a.evaluate(()=>{survival.next=t;Blackout.step(.04);});
   await wait(b,()=>survival?.wave===1&&survival.live.length===1);

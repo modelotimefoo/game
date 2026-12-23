@@ -273,7 +273,7 @@ export class Room extends DurableObject{
     if(typeof frame.held==='string'&&/^[a-z0-9_]{1,24}$/.test(frame.held))packet.held=frame.held;
     if(Array.isArray(frame.look)&&frame.look.length===9&&frame.look.every(i=>Number.isInteger(i)&&i>=0&&i<64))packet.look=frame.look;
     if(id===this.leader&&this.mode==='night'&&Array.isArray(frame.world)&&frame.world.length>=3&&frame.world.length<=31&&
-       frame.world.every((row,i)=>Array.isArray(row)&&row.length===(i===0?7:i<3?10:11)&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;
+       frame.world.every((row,i)=>Array.isArray(row)&&(i===0?(row.length===7||row.length===8):row.length===(i<3?10:11))&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))packet.world=frame.world;
     if(this.mode==='city'){
      // A fresh boarding request may arrive before a separate exit frame.
      if(Number.isInteger(frame.board)&&frame.board>ticket){ticket=frame.board;this.seats.delete(id);}

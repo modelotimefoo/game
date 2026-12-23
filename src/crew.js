@@ -373,7 +373,7 @@ const Crew=(()=>{
  }
  function snapshot(s){
   const boards=s.sites.filter(q=>q.kind==='build').map(q=>q.hp||-Math.max(0,q.until-t));
-  return [[s.wave,s.total,s.spawnLeft,Number.isFinite(s.next)?Math.max(0,s.next-t):-1,s.box.x,s.box.z,s.rolls||0],boards.slice(0,10),boards.slice(10),
+  return [[s.wave,s.total,s.spawnLeft,Number.isFinite(s.next)?Math.max(0,s.next-t):-1,s.box.x,s.box.z,s.rolls||0,Math.max(0,(s.moveAt||0)-t)],boards.slice(0,10),boards.slice(10),
    ...s.live.filter(b=>!b.dead).map(b=>[b.net??=++serial,+b.x.toFixed(2),+b.z.toFixed(2),b.fx,b.fz,b.h,+b.fast,+b.heavy,b.phase,b.stride,Math.max(0,(b.reach||0)-t)])];
  }
  function capture(s){
@@ -384,14 +384,14 @@ const Crew=(()=>{
  function receive(world){
   if(world.length<3)return;
   lastWorld=performance.now();
-  const s=survival,[[wave,total,left,next,a,b,rolls],first,second,...live]=world;
+  const s=survival,[[wave,total,left,next,a,b,rolls,moveIn=0],first,second,...live]=world;
   capture(s);
   if(wave>s.wave){notice('Round '+wave);if(s.linked)Dispatch.say(wave%5?'waveIncoming':'heavy',2,0);}
   if(next>=0&&!Number.isFinite(s.next)){Dispatch.say('waveCleared',2,0);Blackout.recover(true);s.points+=200;s.kits++;hp=100;Motion.sting(true);}
   if(s.linked)s.points+=Math.max(0,total-s.total)*100;
   s.linked=true;s.wave=wave;s.total=total;s.spawnLeft=left;s.next=next<0?Infinity:t+next;
   if(s.linked&&(s.box.x!==a||s.box.z!==b))s.box.glow=t+1.3;
-  s.box.x=a;s.box.z=b;s.rolls=rolls;
+  s.box.x=a;s.box.z=b;s.rolls=rolls;s.moveAt=moveIn>0?t+moveIn:0;
   const values=first.concat(second);
   s.sites.filter(q=>q.kind==='build').forEach((q,i)=>{q.hp=Math.max(0,values[i]);q.until=values[i]<0?t-values[i]:0;});
   const old=new Map(s.live.map(q=>[q.net,q]));

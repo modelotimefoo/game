@@ -524,7 +524,7 @@ const Blackout=(()=>{
    return q;
   }
   q.label=quote?quote.label:q.kind==='supply'?'Supply station · '+s.points+' pts':q.kind==='drop'?'Pick up '+arms[q.key].name:q.kind==='wall'?arms[q.key].name+' · '+q.price+' pts':
-   q.kind==='crate'?(s.moveAt?'Moving in '+Math.ceil(s.moveAt-t)+'s':'Mystery box · '+q.price+' pts'+((s.rolls||0)%3===2?' · Moves after roll':'')):q.hp?'Barricade · '+q.hp+'/6'+(q.hp<6?' · Repair':''):q.until>t?'Pulse trap · '+Math.ceil(q.until-t)+'s'+(Number.isFinite(s.next)?' paused':''):'Build defense';
+   q.kind==='crate'?(s.moveAt?'Moving in '+Math.max(0,Math.ceil(s.moveAt-t))+'s':'Mystery box · '+q.price+' pts'+((s.rolls||0)%3===2?' · Moves after roll':'')):q.hp?'Barricade · '+q.hp+'/6'+(q.hp<6?' · Repair':''):q.until>t?'Pulse trap · '+Math.ceil(q.until-t)+'s'+(Number.isFinite(s.next)?' paused':''):'Build defense';
   if(q.kind==='drop'&&Number.isFinite(q.until))q.label+=' · '+Math.ceil(q.until-t)+'s';
   if(!s.bar.includes(null)&&['drop','wall'].includes(q.kind)&&!s.bar.includes(q.key))q.label+=' · Swap '+arms[s.bar[slot]].name;
   return q;
