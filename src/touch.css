@@ -63,3 +63,7 @@
  .touch #roomBadge{top:20%;max-width:80vw}
  .touch #crewTray{top:calc(20% + 46px);max-height:66dvh}
 }
+.touch #districtMapHud.expanded{z-index:7;width:min(96vw,82dvh);padding:4px}
+@media(orientation:portrait),(max-width:610px){
+ .touch:has(#touchPad [data-code=KeyN]:not([hidden])) #hud:has(#roundCue:not([hidden])){padding-top:calc(var(--t) + 99px)}
+}

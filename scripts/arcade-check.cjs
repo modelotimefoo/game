@@ -48,7 +48,12 @@ const assert=require('node:assert/strict');
     frame(performance.now());
    }
    check(s.points===4500,'duplicate charge');
-   x=0;z=12;selectSlot(0);mag[held()]=0;beginReload();check(reloadDuration<1,'reload');
+   x=0;z=12;selectSlot(0);mag[held()]=0;
+   // The box can roll a slow rifle. Compare this weapon with and without Flash Fizz.
+   s.perks.flash=false;reload=0;beginReload();const base=reloadDuration;
+   check(reload>t,'base reload');
+   s.perks.flash=true;reload=0;beginReload();
+   check(reload>t&&Math.abs(reloadDuration-base*.65)<.001,'reload');
    reload=0;hp=50;s.lastDamage=t-3.5;s.heal=0;Blackout.step(.01);check(hp===52,'heal');
    keys.add('KeyW');step(.02);keys.clear();check(walking>=3.59,'speed');
    Blackout.shove();check(Math.abs(s.readyAt-t-.44)<.001,'shove');

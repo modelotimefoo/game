@@ -373,3 +373,4 @@ body:has(#modal:not([hidden])) :is(#hud,#districtMapHud,#paybackAlarm,#roomBadge
  #hud #hint:not(:empty){font-size:11px;padding:4px 8px}
  #hud #feed:not(:empty){font-size:11px;padding:4px 7px}
 }
+#districtMapHud.expanded #districtMini{pointer-events:auto;touch-action:none;cursor:pointer}

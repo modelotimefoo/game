@@ -223,6 +223,7 @@ const Blackout=(()=>{
  function refreshCars(){
   for(let i=0;i<N;i++)if(mask[i]===2)mask[i]=0;
   for(const q of Rides.parked)markCar(q);
+  if(survival.pin)survival.pin.end=null;
   survival.root=-1;flow(survival);
  }
  // Build a reverse breadth-first field from a clear cell beside the player.
@@ -952,6 +953,66 @@ const Blackout=(()=>{
   $('stat').textContent=Object.keys(s.perks).map(k=>drinks[k].name).join(' · ');
   $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();ammoBar(s);
  }
+ // Separate from the infected flow field, which can lead to a teammate.
+ const trail=new Int32Array(N),frontier=new Int32Array(N);
+ function destinations(s){
+  const closest=(kind,key)=>s.sites.reduce((best,q)=>q.kind===kind&&(!key||q.drink===key)&&(!best||dist(q)<dist(best))?q:best,null);
+  const wall=closest('wall');
+  return [
+   [s.box,'Mystery box',colors.crate,s.moveAt?'Moving':s.box.price],
+   ...Object.entries(drinks).map(([id,d])=>[closest('perk',id),d.name,d.color,s.perks[id]?'Active':d.price]),
+   [closest('supply'),'Supplies',colors.supply,'300+'],
+   [wall,arms[wall.key].name,colors.wall,wall.price]
+  ];
+ }
+ function pin(i){
+  const s=survival,[q,name,color]=destinations(s)[i];
+  s.pin=i?{q,name,color}:null;
+  $('districtMapHud').classList.remove('expanded');
+  notice(name+' · '+Math.ceil(dist(q))+' m');
+ }
+ function mapKey(k,repeat){
+  if(!/^Digit[1-7]$/.test(k)||!$('districtMapHud').classList.contains('expanded'))return false;
+  if(!repeat)pin(Number(k.slice(-1))-1);
+  return true;
+ }
+ document.addEventListener('pointerdown',e=>{
+  if(mode!=='play'||!survival?.city||e.target!==$('districtMini')||e.button!==0||!$('districtMapHud').classList.contains('expanded'))return;
+  const r=e.target.getBoundingClientRect(),u=(e.clientX-r.left)*496/r.width,v=(e.clientY-r.top)*496/r.height;
+  if(u>=220&&v>=62&&v<412)pin(Math.floor((v-62)/50));
+ });
+ function directions(s,g,X,Z,wide){
+  const p=s.pin;
+  if(!p)return;
+  const q=p.q;
+  if(s.perks[q.drink]){s.pin=null;return;}
+  const end=nearest(q.x,q.z,false);
+  if(end<0||driving)return;
+  if(p.end!==end){
+   p.end=end;trail.fill(-1);trail[end]=end;frontier[0]=end;
+   for(let i=0,n=1;i<n;i++){
+    const k=frontier[i];
+    for(let l=0;l<4;l++){
+     const j=k+offsets[l];
+     if(trail[j]!==-1||mask[j]||j%W<4||j%W>236||j<6*W||j>=(H-4)*W)continue;
+     trail[j]=k;frontier[n++]=j;
+    }
+   }
+  }
+  let k=nearest(x,z,false);
+  if(k<0||trail[k]<0)return;
+  g.save();g.beginPath();g.moveTo(X(x),Z(z));
+  let turn=null;
+  for(let i=0;k!==end&&i<1200;i++){
+   k=trail[k];
+   const [a,b]=point(k);
+   g.lineTo(X(a),Z(b));
+   if(i<16&&line(x,z,a,b))turn={x:a,z:b};
+  }
+  g.lineJoin='round';g.strokeStyle='#041017';g.lineWidth=wide?5:10;g.stroke();
+  g.strokeStyle=p.color;g.lineWidth=wide?2.5:6;g.stroke();g.restore();
+  return dist(q)>2?turn:null;
+ }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
   const scale=wide?c.height/410:c.width/124,center=wide?-120:clamp(z,-260,20);
@@ -960,21 +1021,28 @@ const Blackout=(()=>{
   g.fillStyle='#08141b';g.fillRect(0,0,c.width,c.height);
   const rect=(a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(X(a-w/2),Z(b-h/2),w*scale,h*scale);};
   countyRects(rect);mapRects(rect);
+  const turn=directions(s,g,X,Z,wide);
   if(wide){
-   g.textAlign='left';g.fillStyle='#ffbb89';g.font='bold 15px system-ui';g.fillText('BLACKOUT     /     N ↑',269,35);
-   g.fillStyle='#f5f4e9';g.font='bold 23px system-ui';g.fillText('Round '+Math.max(1,s.wave),269,67);
-   g.font='600 15px system-ui';g.fillStyle='#9fb9bc';g.fillText(s.points+' pts   ·   '+s.total+' cleared',269,91);
-   const legend={crate:'Mystery box',wall:'Wall buy',build:'Defense site',drop:'Pickup',car:'Vehicle',supply:'Field supplies',home:'Open building',boost:'Power-up'};
-   Object.keys(legend).forEach((k,i)=>{
-    MapMarks.draw(g,k,280,121+i*25,17,colors[k]);g.fillStyle='#e3ebe9';g.fillText(legend[k],300,126+i*25);
+   g.textAlign='left';g.fillStyle='#ffbb89';g.font='bold 15px system-ui';
+   g.fillText('ROUND '+Math.max(1,s.wave)+'    /    '+s.points+' PTS',228,24);
+   g.fillStyle='#e3f5f6';g.font='bold 17px system-ui';
+   g.fillText(TouchPad.enabled?'Tap a destination':'Route with keys 1–7',228,49);
+   const left=3-(s.rolls||0)%3;
+   destinations(s).forEach(([q,name,color,price],i)=>{
+    const y=62+i*50,active=(s.pin?.q||s.box)===q;
+    g.fillStyle=active?'#23434e':'#122731';g.fillRect(220,y,268,47);
+    g.fillStyle=color;g.fillRect(220,y,4,47);g.font='bold 17px system-ui';
+    g.fillText((i+1)+'  '+name,232,y+20,177);
+    g.textAlign='right';g.fillText(String(price),478,y+20);g.textAlign='left';
+    g.fillStyle='#c2d8dc';g.font='600 14px system-ui';
+    const info=q.drink?drinks[q.drink].info:i===0?(s.moveAt?'Moves in '+Math.max(0,Math.ceil(s.moveAt-t))+'s':'Moves in '+left+(left===1?' roll':' rolls')):i===5?'Ammo, armor, revive':'Nearest wall buy';
+    g.fillText(Math.ceil(dist(q))+' m  ·  '+info,232,y+39,244);
    });
-   g.fillStyle='#ffa287';g.fillText('●  Infected',270,327);
-   g.fillStyle='#edf7fc';g.fillText('▲  You',270,350);
-   if(Crew.code){g.fillStyle='#ff9680';g.fillText('+  Teammate down',270,370);}
-   g.fillStyle='#a6e4ec';g.fillText('BOX MOVES AFTER',270,385);
-   g.fillStyle='#fff';g.font='bold 19px system-ui';g.fillText(s.moveAt?'Moving soon':(3-(s.rolls||0)%3)+' more roll'+((s.rolls||0)%3===2?'':'s'),270,412);
-   g.font='bold 14px system-ui';g.fillStyle='#ffbf97';g.fillText('M   Close map',270,481);
-   Object.values(drinks).forEach((d,i)=>{g.fillStyle=d.color;g.fillText('✦ '+d.name,270+i%2*106,434+Math.floor(i/2)*20);});
+   g.font='bold 14px system-ui';
+   ['W  Wall buy','+  Defense','↓  Pickup','◆  Power-up','▰  Car','●  Infected'].forEach((label,i)=>{
+    g.fillStyle=[colors.wall,colors.build,colors.drop,colors.boost,colors.car,'#ff9185'][i];
+    g.fillText(label,230+i%2*128,433+Math.floor(i/2)*22);
+   });
    for(const [label,a,b] of [['IRONWOOD',0,-311],['AIRFIELD',0,-201],['ORCHARD VALE',0,-123],['BRIAR',0,-51]]){
     g.fillStyle='#071518e8';g.fillRect(X(a)-62,Z(b)-13,124,21);
     g.fillStyle='#fff';g.textAlign='center';g.fillText(label,X(a),Z(b)+3);
@@ -1019,9 +1087,14 @@ const Blackout=(()=>{
   const size=wide?2.6:scale;
   g.save();g.translate(X(x),Z(z));g.rotate(yaw);g.fillStyle='white';g.strokeStyle='#051118';g.lineWidth=2;
   g.beginPath();g.moveTo(0,-5*size);g.lineTo(3*size,3*size);g.lineTo(0,size);g.lineTo(-3*size,3*size);g.closePath();g.fill();g.stroke();g.restore();
-  const angle=Math.atan2(s.box.x-x,z-s.box.z)-yaw;
+  const target=s.pin?.q||s.box,aim=turn||target;
+  if(s.pin){
+   g.strokeStyle=s.pin.color;g.lineWidth=wide?2:4;g.beginPath();
+   g.arc(X(target.x),Z(target.z),(wide?11:24)+2*Math.sin(t*4),0,7);g.stroke();
+  }
+  const angle=Math.atan2(aim.x-x,z-aim.z)-yaw;
   $('routeCue').removeAttribute('style');
-  $('routeCue').textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]+' Box · '+Math.ceil(dist(s.box))+' m';
+  $('routeCue').textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]+' '+(s.pin?.name||'Box')+' · '+Math.ceil(dist(target))+' m';
  }
  const fires=[
   [13,65,1.6],[-23,46,1.1],[34,67,1.3],[7,15.96,1.45],[13,8.15,1.08],[-13,15.95,1.3],[-22.6,8.04,1.65],
@@ -1121,5 +1194,5 @@ const Blackout=(()=>{
    }
   }
  }
- return {trade,tradeReady,roll,recover,bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
+ return {mapKey,trade,tradeReady,roll,recover,bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
 })();
