@@ -41,6 +41,26 @@ const assert=require('node:assert/strict');
   assert.equal(await p.evaluate(()=>{
    survival.perks.flash=true;Blackout.map();return $('routeCue').textContent.includes('Box');
   }),true);
+  // Inspect the drawn path with a stationary teammate at the center of a fire.
+  await p.evaluate(()=>{
+   x=0;z=12;
+   const c=$('districtMini'),g=c.getContext('2d'),stroke=g.stroke,lineTo=g.lineTo,begin=g.beginPath;
+   const fallen=Crew.fallen;
+   let points=[],route=[];
+   g.beginPath=function(){points=[];return begin.call(this);};
+   g.lineTo=function(u,v){points.push([(u-248)/4,(v-248)/4+z]);return lineTo.call(this,u,v);};
+   g.stroke=function(){if(this.strokeStyle==='#ff756c'&&this.lineWidth===6)route=points;return stroke.call(this);};
+   try{
+    Crew.fallen=()=>({id:2,a:7,b:15.96});
+    Blackout.map();
+    if(!route.length||Math.hypot(route.at(-1)[0]-7,route.at(-1)[1]-15.96)>2.2)throw Error('missing rescue path');
+    for(const [u,v] of route)for(const [a,b,h] of Blackout.fires){
+     if(Math.hypot(u-a,v-b)<.52*h+.4)throw Error('fire on route');
+    }
+   }finally{Crew.fallen=fallen;g.stroke=stroke;g.lineTo=lineTo;g.beginPath=begin;}
+   Blackout.map();
+   if(!$('routeCue').textContent.includes('Box'))throw Error('box route recovery');
+  });
   assert.deepEqual(errors,[]);
   console.log('Touch map, north and city locations, seven shortcuts, slot preservation and perk completion passed');
  }finally{await browser.close();}

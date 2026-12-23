@@ -206,7 +206,7 @@ const Blackout=(()=>{
   const previous=best();
   if(Careers.signedIn)s.career.blackoutBest=Math.max(previous,s.wave);else try{localStorage.setItem('briar-blackout-best',Math.max(previous,s.wave));}catch{}
   $('roundCue').hidden=true;
-  survival=null;s.restore();lastHud="";profile=s.career;if(Careers.signedIn)save();driving=false;driveSpeed=0;session=false;
+  $('routeCue').classList.remove('rescuing');trailOwner=null;survival=null;s.restore();lastHud="";profile=s.career;if(Careers.signedIn)save();driving=false;driveSpeed=0;session=false;
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
   if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>'+s.collected+' power-ups · '+s.bonus+' bonus points</p><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);
@@ -223,7 +223,7 @@ const Blackout=(()=>{
  function refreshCars(){
   for(let i=0;i<N;i++)if(mask[i]===2)mask[i]=0;
   for(const q of Rides.parked)markCar(q);
-  if(survival.pin)survival.pin.end=null;
+  trailOwner=null;
   survival.root=-1;flow(survival);
  }
  // Build a reverse breadth-first field from a clear cell beside the player.
@@ -262,9 +262,12 @@ const Blackout=(()=>{
   }
   s.count=count;
  }
- function line(a,b,u,v){
+ function line(a,b,u,v,avoid){
   const n=Math.ceil(Math.hypot(a-u,b-v)*5);
-  for(let i=1;i<=n;i++)if(mask[idx(a+(u-a)*i/n,b+(v-b)*i/n)])return false;
+  for(let i=1;i<=n;i++){
+   const k=idx(a+(u-a)*i/n,b+(v-b)*i/n);
+   if(mask[k]||avoid?.[k])return false;
+  }
   return true;
  }
  function pursue(b,dt,speed,target){
@@ -918,7 +921,7 @@ const Blackout=(()=>{
    panel.classList.toggle('urgent',seconds<=3||heavy);
    icon.textContent=seconds+'s';
    icon.style.transform='';
-   label.textContent=(heavy?'Heavy round':('Round '+(s.wave+1)))+(seconds>3?' · Hold N to start':' · Get ready');
+   label.textContent=(heavy?'Heavy round':('Round '+(s.wave+1)))+(seconds>3?(TouchPad.enabled?' · Hold Ready':' · Hold N to start'):' · Get ready');
    const fill=s.readyHold?s.readyHold/.75:seconds<=3?(s.next-t)/3:0;
    panel.style.setProperty('--progress',clamp(fill*100,0,100)+'%');
   }else{
@@ -969,7 +972,7 @@ const Blackout=(()=>{
   const s=survival,[q,name,color]=destinations(s)[i];
   s.pin=i?{q,name,color}:null;
   $('districtMapHud').classList.remove('expanded');
-  notice(name+' · '+Math.ceil(dist(q))+' m');
+  notice((Crew.fallen()?'After rescue · ':'')+name+' · '+Math.ceil(dist(q))+' m');
  }
  function mapKey(k,repeat){
   if(!/^Digit[1-7]$/.test(k)||!$('districtMapHud').classList.contains('expanded'))return false;
@@ -981,20 +984,41 @@ const Blackout=(()=>{
   const r=e.target.getBoundingClientRect(),u=(e.clientX-r.left)*496/r.width,v=(e.clientY-r.top)*496/r.height;
   if(u>=220&&v>=62&&v<412)pin(Math.floor((v-62)/50));
  });
- function directions(s,g,X,Z,wide){
-  const p=s.pin;
-  if(!p)return;
-  const q=p.q;
-  if(s.perks[q.drink]){s.pin=null;return;}
-  const end=nearest(q.x,q.z,false);
-  if(end<0||driving)return;
-  if(p.end!==end){
-   p.end=end;trail.fill(-1);trail[end]=end;frontier[0]=end;
-   for(let i=0,n=1;i<n;i++){
+ // Route to safe positions within reach, even when the casualty is in a fire.
+ const hazard=new Uint8Array(N);
+ let trailOwner=null;
+ function routeTarget(s){
+  if(s.perks[s.pin?.q.drink])s.pin=null;
+  const friend=Crew.rescueTarget()||Crew.fallen();
+  if(!friend){s.rescueRoute=null;return s.down?null:s.pin;}
+  if(s.rescueRoute?.id!==friend.id){
+   s.rescueRoute={id:friend.id,name:'Revive P'+friend.id,color:'#ff756c',q:{}};
+  }
+  const p=s.rescueRoute;
+  p.q.x=friend.a;p.q.z=friend.b;
+  return p;
+ }
+ function directions(p,g,X,Z,wide){
+  if(!p||driving)return;
+  const q=p.q,end=p.id?idx(q.x,q.z):nearest(q.x,q.z,false);
+  if(end<0)return;
+  if(trailOwner!==p||p.end!==end){
+   trailOwner=p;p.end=end;trail.fill(-1);
+   let n=0;
+   if(p.id){
+    for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){
+     const k=end+a+b*W;
+     if(mask[k]||hazard[k])continue;
+     const [u,v]=point(k);
+     if(Math.hypot(q.x-u,q.z-v)>2.16||!walkLine(u,v,q.x,q.z))continue;
+     trail[k]=k;frontier[n++]=k;
+    }
+   }else{trail[end]=end;frontier[n++]=end;}
+   for(let i=0;i<n;i++){
     const k=frontier[i];
     for(let l=0;l<4;l++){
      const j=k+offsets[l];
-     if(trail[j]!==-1||mask[j]||j%W<4||j%W>236||j<6*W||j>=(H-4)*W)continue;
+     if(trail[j]!==-1||mask[j]||hazard[j]||j%W<4||j%W>236||j<6*W||j>=(H-4)*W)continue;
      trail[j]=k;frontier[n++]=j;
     }
    }
@@ -1003,11 +1027,11 @@ const Blackout=(()=>{
   if(k<0||trail[k]<0)return;
   g.save();g.beginPath();g.moveTo(X(x),Z(z));
   let turn=null;
-  for(let i=0;k!==end&&i<1200;i++){
+  for(let i=0;k!==trail[k]&&i<1200;i++){
    k=trail[k];
    const [a,b]=point(k);
    g.lineTo(X(a),Z(b));
-   if(i<16&&line(x,z,a,b))turn={x:a,z:b};
+   if(i<16&&line(x,z,a,b,hazard))turn={x:a,z:b};
   }
   g.lineJoin='round';g.strokeStyle='#041017';g.lineWidth=wide?5:10;g.stroke();
   g.strokeStyle=p.color;g.lineWidth=wide?2.5:6;g.stroke();g.restore();
@@ -1021,15 +1045,26 @@ const Blackout=(()=>{
   g.fillStyle='#08141b';g.fillRect(0,0,c.width,c.height);
   const rect=(a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(X(a-w/2),Z(b-h/2),w*scale,h*scale);};
   countyRects(rect);mapRects(rect);
-  const turn=directions(s,g,X,Z,wide);
+  if(!wide){
+   g.save();
+   for(const [a,b,h] of fires){
+    const v=Z(b);
+    if(v< -12||v>c.height+12)continue;
+    const u=X(a),r=scale*(.52*h+.42);
+    g.beginPath();g.arc(u,v,r,0,Math.PI*2);
+    g.fillStyle='#ff572966';g.fill();g.lineWidth=2;g.strokeStyle='#ff9663';g.stroke();
+   }
+   g.restore();
+  }
+  const route=routeTarget(s),turn=directions(route,g,X,Z,wide);
   if(wide){
    g.textAlign='left';g.fillStyle='#ffbb89';g.font='bold 15px system-ui';
    g.fillText('ROUND '+Math.max(1,s.wave)+'    /    '+s.points+' PTS',228,24);
    g.fillStyle='#e3f5f6';g.font='bold 17px system-ui';
-   g.fillText(TouchPad.enabled?'Tap a destination':'Route with keys 1–7',228,49);
+   g.fillText(route?.id?'After rescue · '+(s.pin?.name||'Box'):TouchPad.enabled?'Tap a destination':'Route with keys 1–7',228,49,252);
    const left=3-(s.rolls||0)%3;
    destinations(s).forEach(([q,name,color,price],i)=>{
-    const y=62+i*50,active=(s.pin?.q||s.box)===q;
+    const y=62+i*50,active=!route?.id&&(s.pin?.q||s.box)===q;
     g.fillStyle=active?'#23434e':'#122731';g.fillRect(220,y,268,47);
     g.fillStyle=color;g.fillRect(220,y,4,47);g.font='bold 17px system-ui';
     g.fillText((i+1)+'  '+name,232,y+20,177);
@@ -1087,14 +1122,22 @@ const Blackout=(()=>{
   const size=wide?2.6:scale;
   g.save();g.translate(X(x),Z(z));g.rotate(yaw);g.fillStyle='white';g.strokeStyle='#051118';g.lineWidth=2;
   g.beginPath();g.moveTo(0,-5*size);g.lineTo(3*size,3*size);g.lineTo(0,size);g.lineTo(-3*size,3*size);g.closePath();g.fill();g.stroke();g.restore();
-  const target=s.pin?.q||s.box,aim=turn||target;
-  if(s.pin){
-   g.strokeStyle=s.pin.color;g.lineWidth=wide?2:4;g.beginPath();
+  const target=route?.q||s.box,aim=turn||target;
+  if(route){
+   g.strokeStyle=route.color;g.lineWidth=wide?2:4;g.beginPath();
    g.arc(X(target.x),Z(target.z),(wide?11:24)+2*Math.sin(t*4),0,7);g.stroke();
   }
-  const angle=Math.atan2(aim.x-x,z-aim.z)-yaw;
+  const heading=driving?yaw+Handling.slip*.42+(keys.has('KeyB')?Math.PI:0):yaw+(avatarMode===2?Math.PI:0);
+  const angle=Math.atan2(aim.x-x,z-aim.z)-heading;
   $('routeCue').removeAttribute('style');
-  $('routeCue').textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]+' '+(s.pin?.name||'Box')+' · '+Math.ceil(dist(target))+' m';
+  const cue=$('routeCue'),help=Crew.rescueProgress();
+  cue.classList.toggle('rescuing',!!route?.id||s.down);
+  if(help){cue.textContent=(s.down?'P'+help.by+' helping':'Reviving')+' · '+help.progress+'%';return;}
+  if(s.down){cue.textContent='Await rescue';return;}
+  if(route?.id&&Crew.rescueTarget()){
+   cue.textContent=s.hot?'Leave fire':TouchPad.enabled?'Hold Revive':'Hold E · Revive';return;
+  }
+  cue.textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]+' '+(route?.name||'Box')+' · '+Math.ceil(dist(target))+' m';
  }
  const fires=[
   [13,65,1.6],[-23,46,1.1],[34,67,1.3],[7,15.96,1.45],[13,8.15,1.08],[-13,15.95,1.3],[-22.6,8.04,1.65],
@@ -1103,6 +1146,13 @@ const Blackout=(()=>{
   [-23,-73,1.36],[-30,-106,1.8],[22.05,-101,1.25],[-13,-146,1.3],
   [27,-175,2.12],[45,-184,1.42],[13,-207,1.54],[-30,-166,1.48],[-28,-271,1.6],[24,-265,2.2],[12,-303,1.4]
  ];
+ for(const [a,b,h] of fires){
+  const center=idx(a,b);
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+   const k=center+i*W+j,[u,v]=point(k);
+   if(Math.hypot(a-u,b-v)<.52*h+.42)hazard[k]=1;
+  }
+ }
  function ruins(){
   for(const [a,b,h] of fires){
    const d=Math.hypot(a-x,b-z);

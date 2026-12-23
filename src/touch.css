@@ -67,3 +67,4 @@
 @media(orientation:portrait),(max-width:610px){
  .touch:has(#touchPad [data-code=KeyN]:not([hidden])) #hud:has(#roundCue:not([hidden])){padding-top:calc(var(--t) + 99px)}
 }
+#touchPad button.revive{background:#942832ed;border:2px solid #ffbcb4;color:white;box-shadow:0 0 14px #ff514e88}

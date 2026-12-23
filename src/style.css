@@ -374,3 +374,4 @@ body:has(#modal:not([hidden])) :is(#hud,#districtMapHud,#paybackAlarm,#roomBadge
  #hud #feed:not(:empty){font-size:11px;padding:4px 7px}
 }
 #districtMapHud.expanded #districtMini{pointer-events:auto;touch-action:none;cursor:pointer}
+body #districtMapHud #routeCue.rescuing{color:#ff968d}

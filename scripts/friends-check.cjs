@@ -277,7 +277,18 @@ const assert=require('node:assert/strict');
    if(x!==pos)throw Error('downed movement');
   });
   const beside=p=>p.evaluate(()=>{x=7;z=14.5;t+=1;});
-  await beside(b);await fall(a);
+  await b.evaluate(()=>{
+   x=18;z=-100;
+   $('districtMapHud').classList.add('expanded');Blackout.mapKey('Digit2',false);Blackout.map();
+   if(!$('routeCue').textContent.includes('Flash Fizz'))throw Error('route before rescue');
+  });
+  await fall(a);
+  await wait(b,()=>Crew.fallen());
+  await b.evaluate(()=>{
+   Blackout.map();
+   if(!survival.rescueRoute?.end||!$('routeCue').textContent.includes('Revive P'))throw Error('rescue directions');
+  });
+  await beside(b);
   await wait(b,()=>Blackout.nearby()?.kind==='rescue');
   await b.keyboard.down('e');
   await wait(a,()=>survival.help?.progress>15);
@@ -297,11 +308,18 @@ const assert=require('node:assert/strict');
   await b.keyboard.up('e');await beside(b);
   await wait(b,()=>Crew.rescueTarget());
   await b.evaluate(()=>{TouchPad.update();Crew.mesh();Blackout.map();});
+  assert.equal(await b.locator('[data-code=KeyE]').textContent(),'Revive');
   const use=await b.locator('[data-code=KeyE]').boundingBox();
   const touch=await b.context().newCDPSession(b);
   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:use.x+use.width/2,y:use.y+use.height/2}]});
   await wait(a,()=>!survival.down&&hp===60&&survival.immune>t);
   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await wait(b,()=>!Crew.fallen());
+  await b.evaluate(()=>{
+   Blackout.map();TouchPad.update();
+   if(survival.rescueRoute||!$('routeCue').textContent.includes('Flash Fizz'))throw Error('restore pin');
+  });
+  assert.equal(await b.locator('[data-code=KeyE]').textContent(),'Use');
   await beside(a);await fall(b);
   await wait(a,()=>Crew.rescueTarget());
   await a.evaluate(()=>{survival.live=[];survival.spawnLeft=0;Blackout.step(.04);});

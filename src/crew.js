@@ -264,21 +264,31 @@ const Crew=(()=>{
   }
   return false;
  }
- function fallen(){
+ function fallen(closeOnly=false){
   if(!me||!night||!survival?.city||survival.down)return;
-  return team().filter(q=>q.health===0).sort((a,b)=>Math.hypot(a.a-x,a.b-z)-Math.hypot(b.a-x,b.b-z))[0];
+  let best,range=Infinity;
+  for(const q of team()){
+   if(q.health!==0)continue;
+   const d=Math.hypot(q.a-x,q.b-z);
+   if(d>=range||closeOnly&&(d>=2.45||!walkLine(x,z,q.a,q.b)))continue;
+   best=q;range=d;
+  }
+  return best;
  }
  function rescueTarget(){
-  if(driving)return;
-  const q=fallen();
-  if(q&&Math.hypot(q.a-x,q.b-z)<2.45&&walkLine(x,z,q.a,q.b))return q;
+  if(!driving)return fallen(true);
  }
- function rescueInfo(now){
+ function rescueProgress(){
+  const help=survival?.help;
+  if(!night||!help||performance.now()-help.at>=400)return null;
+  if(survival.down||keys.has('KeyE')&&rescueTarget()?.id===help.helping)return help;
+ }
+ function rescueInfo(){
   const s=survival;if(!s?.city)return '';
-  const help=s.help;
-  if(help&&now-help.at<400&&(s.down||keys.has('KeyE')))return (s.down?'P'+help.by+' helping':'Reviving P'+help.helping)+' · '+help.progress+'%';
+  const help=rescueProgress();
+  if(help)return (s.down?'P'+help.by+' helping':'Reviving P'+help.helping)+' · '+help.progress+'%';
   if(s.down)return 'Down · Await rescue or round clear';
-  const q=fallen();
+  const q=rescueTarget()||fallen();
   return q?'P'+q.id+' down · '+Math.ceil(Math.hypot(q.a-x,q.b-z))+' m':'';
  }
  function advance(next){
@@ -342,9 +352,8 @@ const Crew=(()=>{
   badge.hidden=!room||mode!=='play';
   if(badge.hidden)closeTray();else if(!tray.hidden)roster();
   const active=visible()&&mode==='play';
-  const info=rescueInfo(now)||(job?.task&&Math.hypot(x-job.point[0],z-job.point[1])<5&&cityInfo())||signalHint(now)||(night?(me!==leader&&now-lastWorld>2500?'Host paused':'Blackout'):cityInfo());
-  const help=survival?.help;
-  const progress=night&&help&&now-help.at<400&&(survival.down||keys.has('KeyE'))?help.progress:peers.size&&job?.progress||0;
+  const info=rescueInfo()||(job?.task&&Math.hypot(x-job.point[0],z-job.point[1])<5&&cityInfo())||signalHint(now)||(night?(me!==leader&&now-lastWorld>2500?'Host paused':'Blackout'):cityInfo());
+  const progress=rescueProgress()?.progress??(peers.size&&job?.progress||0);
   if(badge.style.getPropertyValue('--rescue')!==progress+'%')badge.style.setProperty('--rescue',progress+'%');
   const aboard=night?0:playersAboard();
   const seating=rider?' · Riding P'+rider.id:aboard?' · '+aboard+' aboard':'';
@@ -480,12 +489,12 @@ const Crew=(()=>{
     avatarRig(q.x,q.z,briarGround(q.x,q.z),q.yaw,night&&!q.health?'crouch':['idle','walk','run'][q.pose]||'idle',t,o);
    }
    if(night&&!q.health){
-    const h=(car?3:1.9)+.09*Math.sin(t*5);
+    const h=briarGround(q.x,q.z)+(car?3:1.9)+.09*Math.sin(t*5);
     for(const w of [.13,.52])box(q.x,h,q.z,w,w===.13?.52:.13,w,'#ff5544',6);
     continue;
    }
    box(q.x,car?2.8:2.18,q.z,.35,.08,.35,color,6);
   }
  }
- return {vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,caseHint,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,rescueTarget,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
+ return {vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,caseHint,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,fallen,rescueTarget,rescueProgress,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
 })();

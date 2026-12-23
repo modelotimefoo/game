@@ -92,7 +92,7 @@ const TouchPad=(()=>{
    const r=pad.querySelector('[data-code=KeyR]');
    if(r)r.textContent=Blackout.tradeReady()?'Trade':'Reload';
   }
-  if(layout===next)return;
+  if(layout===next){reviveButton();return;}
   // Preserve held pedals and steering as the delivery or wave state changes.
   if(layout&&layout.split('/').slice(0,6).join('/')===next.split('/').slice(0,6).join('/')){
    layout=next;extras(run,wave);return;
@@ -115,6 +115,15 @@ const TouchPad=(()=>{
    pad.querySelector('[data-code=stick]').style.display='none';
   }
   extras(run,wave);
+  reviveButton();
+ }
+ function reviveButton(){
+  if(!survival?.city||driving)return;
+  const btn=pad.querySelector('[data-code=KeyE]');
+  const close=!!Crew.rescueTarget(),help=close&&Crew.rescueProgress();
+  const label=help?help.progress+'%':close?'Revive':'Use';
+  if(btn.textContent!==label)btn.textContent=label;
+  btn.classList.toggle('revive',close);
  }
  function extras(run,wave){
   const r=pad.querySelector('[data-code="KeyR"]');
