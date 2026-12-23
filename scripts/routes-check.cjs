@@ -15,7 +15,9 @@ const assert=require('node:assert/strict');
    frame(performance.now());
   });
   for(const width of [860,390]){
+   await p.evaluate(()=>{window.resized=new Promise(resolve=>addEventListener("resize",()=>resolve(true),{once:true}));});
    await p.setViewportSize({width,height:width===390?844:400});
+   await p.evaluate(()=>window.resized);
    await p.evaluate(()=>{x=0;z=innerWidth===390?-245:12;TouchPad.update();});
    await p.locator('[data-code="KeyM"]').tap();
    await p.evaluate(()=>Blackout.map());
