@@ -184,22 +184,26 @@ function mapRects(rect){
 let miniBase;
 function districtMiniMap(){
  const county=!!Crew.code||z<-47||destination()?.z<-48;
- const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/(county?174:136),X=v=>c.width/2+v*S,Z=v=>c.height/2+(v-(county?clamp(z,-240,0):16))*S;
+ const chase=Patrol.wanted&&!County.air;
+ const span=chase?(driving?92:64):county?174:136;
+ const cx=chase?x:0,cz=chase?z:county?clamp(z,-240,0):16;
+ const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/span;
+ const X=v=>c.width/2+(v-cx)*S,Z=v=>c.height/2+(v-cz)*S;
  const title=z< -224?'IRONWOOD':z>43?'SOUTHBANK':z<-48?'NORTH COUNTY':'BRIAR DISTRICT';
  if(c.previousElementSibling.textContent!==title)c.previousElementSibling.textContent=title;
  // The district backdrop is fixed. Keep route, police and traffic live.
- const key=county?null:c.width+'|'+Number(renovated('wing'))+'|'+Object.keys(cityState().lots).filter(id=>cityState().lots[id]).join(',');
+ const key=county||chase?null:c.width+'|'+Number(renovated('wing'))+'|'+Object.keys(cityState().lots).filter(id=>cityState().lots[id]).join(',');
  if(key&&miniBase?.key===key)ctx.drawImage(miniBase.canvas,0,0);
  else{
-  const canvas=county?c:miniBase?.canvas||document.createElement('canvas');
-  if(!county){canvas.width=c.width;canvas.height=c.height;miniBase={key,canvas};}
+  const canvas=!key?c:miniBase?.canvas||document.createElement('canvas');
+  if(key){canvas.width=c.width;canvas.height=c.height;miniBase={key,canvas};}
   const base=canvas.getContext('2d');
   base.fillStyle='#0c2025';base.fillRect(0,0,c.width,c.height);
   const draw=(a,b,w,h,fill)=>{base.fillStyle=fill;base.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);};
-  if(county)countyRects(draw);
+  if(county||chase&&cz-span/2<-48)countyRects(draw);
   mapRects(draw);
-  for(const p of [...Briar.sites,SkyPark.site,...Object.values(County.sites)])MapMarks.draw(base,p.id,X(p.x),Z(p.z),county?7:8);
-  if(!county)ctx.drawImage(canvas,0,0);
+  for(const p of [...Briar.sites,SkyPark.site,...Object.values(County.sites)])if(!chase||Math.abs(p.x-cx)<span*.55&&Math.abs(p.z-cz)<span*.55)MapMarks.draw(base,p.id,X(p.x),Z(p.z),county?7:8);
+  if(key)ctx.drawImage(canvas,0,0);
  }
  for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),p.crew?12:8,p.crew?'#ffda7d':'#87baff');
  StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);Crew.map(ctx,X,Z);
@@ -249,6 +253,19 @@ function cityMap(){
 // Paths share a 16-unit coordinate system between the full map and the HUD.
 const MapMarks=(()=>{
  const paths={
+  rowwest:'M1 8L8 2L15 8M3 7V14H13V7M7 14V10H9V14M11 4V2',
+  hotel:'M1 13V3M1 10H15V13M3 7H5M8 10V6H12Q15 6 15 10',
+  arcade:'M2 10H14L15 14H1ZM6 10V6M4 4A2 2 0 1 0 8 4A2 2 0 1 0 4 4M11 7H13',
+  foundry:'M1 14V6L8 2L15 6V14ZM5 14V8H11V14M5 11H11',
+  lofts:'M2 14H14M4 14V2H12V14M6 5H7M9 5H10M6 8H7M9 8H10M8 14V11',
+  florist:'M8 9C-2 9 2 2 6 4C6 0 10 0 10 4C14 2 18 9 8 9ZM8 9V15M8 14L4 11M8 14L12 11',
+  quay:'M6 3A2 2 0 1 0 10 3A2 2 0 1 0 6 3M8 5V14M5 7H11M2 10Q3 14 8 14Q13 14 14 10',
+  exchange:'M1 5H14L11 2M15 11H2L5 14',
+  radio:'M5 14L8 6L11 14M6 11H10M5 3Q2 6 5 9M11 3Q14 6 11 9M8 5V6',
+  cinema:'M2 6H14V14H2ZM2 6L1 3L13 1L14 4ZM5 3L7 5M10 2L12 4',
+  bank:'M1 6L8 2L15 6ZM4 8V12M8 8V12M12 8V12M1 14H15',
+  customs:'M3 2H10L13 5V14H3ZM9 2V6H13M5 9L7 11L11 8',
+  terminal:'M2 9L8 7L14 9L12 12M4 12L2 9M4 8V4H12V8M8 4V1M2 14Q5 12 8 14Q11 12 14 14',
   skypark:'M1 14V10H6V6H10V2H15V14Z',
   perk:'M4 3H12L11 14H5ZM4 6H12M8 7V11M6 9H10',
   boost:'M9 1L3 9H7L6 15L13 6H9Z',
@@ -276,7 +293,7 @@ const MapMarks=(()=>{
   wall:'M2 3L5 13L8 6L11 13L14 3',crate:'M4 5Q4 2 8 2Q12 2 12 5Q12 7 8 9V10M8 13V14'
  };
  paths.nightowl='M11 2A6 6 0 1 0 14 11Q6 12 11 2';
- for(const p of Briar.sites)if(p.kind==='row')paths[p.id]='M2 14H14M4 13V2H12V13M6 4V12L11 14V2ZM8 8H9';
+ for(const p of Briar.sites)if(p.kind==='row')paths[p.id]??='M2 14H14M4 13V2H12V13M6 4V12L11 14V2ZM8 8H9';
  const cache={};
  function draw(g,id,a,b,size,col='#c1f4e1'){
   if(!paths[id])return;

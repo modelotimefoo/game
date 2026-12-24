@@ -364,7 +364,7 @@ function markDestination(ctx,X,Z){
  const path=districtTrail(d);
  const guide=$('routeCue');
  if(!path.length){
-  const text=d?'Route unavailable':'Gold: you · Mint: destination';
+  const text=d?'Route unavailable':Patrol.wanted?'Patrol radar':'Gold: you · Mint: destination';
   if(guide.textContent!==text)guide.textContent=text;
   if(guide.hasAttribute('style'))guide.removeAttribute('style');
   if(!d||districtInterior||ofloor)return;

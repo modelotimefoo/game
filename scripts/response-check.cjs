@@ -60,7 +60,16 @@ const assert=require('node:assert/strict');
    check(!gl.getError(),'render');
    districtInterior=null;enterOffice();
    check(!Falls.bodies.size,'cleanup');
-   check(document.createElement('div')&&cityMap().match(/data-mark/g).length===28&&countyMap().match(/data-mark/g).length===4,'markers');
+   for(const [svg,sites] of [[cityMap(),[...Briar.sites,SkyPark.site]],[countyMap(),Object.values(County.sites)]]){
+    const map=document.createElement('div');map.innerHTML=svg;
+    const marks=Array.from(map.querySelectorAll('[data-mark]'));
+    check(marks.length===sites.length,'map count '+marks.length);
+    for(const site of sites){
+     const icon=marks.find(el=>el.dataset.mark===site.id)?.querySelector('path');
+     check(icon?.getAttribute('d')?.startsWith('M')&&icon.getTotalLength()>0,'missing icon '+site.id);
+    }
+    check(new Set(marks.map(el=>el.querySelector('path').getAttribute('d'))).size===sites.length,'duplicate icons');
+   }
    reset(3);mode='play';activeJob={id:2,mission:3,name:'test',title:M.name,price:500};
    const o=field.nodes[0];x=o.x;z=o.z+2;pitch=-.25;yaw=0;avatarMode=0;t+=.9;frame(performance.now());
    check(gameShotRay(base()[2],8).kind==='escort','escort interaction');

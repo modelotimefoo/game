@@ -56,13 +56,13 @@ const Patrol=(()=>{
    if(dispatched||!driving||driveSpeed<3||trail.length<20)return false;
    const p=trail[0],d=distance(p,{x,z});
    if(d<13)return false;
-   if(d>20||!safe(p)||!walkLine(p.x,p.z,x,z)){trail.splice(0,2);return false;}
+   if(d>20||!safe(p)||inSmoke(p.x,p.z,x,z)||!walkLine(p.x,p.z,x,z)){trail.splice(0,2);return false;}
    car={...trail.shift(),speed:5,lastSeen:t};
-   dispatched=true;Dispatch.say('police',1,30000);Motion.dispatch(car);notice('Patrol car behind · Hold B to look back');
+   dispatched=true;Dispatch.say('police',1,30000);Motion.dispatch(car);notice('Patrol car behind · Hold '+(TouchPad.enabled?'Rear':'B')+' to look back');
    return true;
   }
   if(!driving||driveSpeed<-.1)trail=[];
-  if(!driving&&!car.deployed&&gap<22&&walkLine(car.x,car.z,x,z)&&units.every(o=>distance(o,{x,z})>14)){
+  if(!driving&&!car.deployed&&gap<22&&!inSmoke(car.x,car.z,x,z)&&walkLine(car.x,car.z,x,z)&&units.every(o=>distance(o,{x,z})>14)){
    for(const side of [1,-1]){
     const a=car.x+side*1.7*Math.cos(car.yaw),b=car.z+side*1.7*Math.sin(car.yaw);
     if(blocked(a,b,.28)||trafficAt(a,b,.28)||Math.hypot(x-a,z-b)<2)continue;
@@ -144,12 +144,67 @@ const Patrol=(()=>{
   }else{n.stun=t+.78;n.speed=0;heat(6,'Patrol alerted');}
   StreetLife.scatter(n.x,n.z);
  }
+ // Searchers face their last lead. A confirmed target stays tracked until
+ // cover, smoke or distance breaks contact, even during a sharp turn.
+ const halfView=Math.PI/3,viewRange=24;
+ function alertRange(){
+  if(driving)return keys.has('KeyH')?viewRange:Math.abs(driveSpeed)>3?14:6;
+  return stanceY<1.15?2.5:walking?7:4;
+ }
+ function spots(n){
+  if(t<n.stun)return false;
+  const dx=x-n.x,dz=z-n.z,d=Math.hypot(dx,dz);
+  if(d>=viewRange||inSmoke(n.x,n.z,x,z))return false;
+  if(!n.tracking&&d>alertRange()&&dx*Math.sin(n.angle)-dz*Math.cos(n.angle)<d*Math.cos(halfView))return false;
+  return walkLine(n.x,n.z,x,z);
+ }
+ // Clip minimap rays against the same expanded footprints as walkLine.
+ function reach(n,u,v){
+  let end=viewRange;
+  if(smoke){
+   const a=smoke.x-n.x,b=smoke.z-n.z,along=a*u+b*v;
+   const span=2.25**2-(a*v-b*u)**2;
+   if(span>0&&along+Math.sqrt(span)>0)end=Math.min(end,Math.max(0,along-Math.sqrt(span)));
+  }
+  const ix=1/(u||1e-9),iz=1/(v||1e-9);
+  for(const o of sol){
+   const a=(o.l-.22-n.x)*ix,b=(o.r+.22-n.x)*ix;
+   if(Math.min(a,b)>end||Math.max(a,b)<0)continue;
+   const c=(o.f-.22-n.z)*iz,d=(o.k+.22-n.z)*iz;
+   const start=Math.max(0,Math.min(a,b),Math.min(c,d));
+   if(start<Math.min(end,Math.max(a,b),Math.max(c,d)))end=start;
+  }
+  return end;
+ }
+ const scans=new WeakMap();
+ function scan(g,X,Z,n){
+  if(t<n.stun||n.tracking)return;
+  let s=scans.get(n);
+  if(!s||t>=s.until||s.cloud!==smoke||s.scene!==sol){
+   s={until:t+.1,cloud:smoke,scene:sol,rays:[]};
+   for(let i=0;i<36;i++){
+    const angle=n.angle+(i-6)*Math.PI/18,u=Math.sin(angle),v=-Math.cos(angle);
+    s.rays.push([u,v,reach(n,u,v)]);
+   }
+   scans.set(n,s);
+  }
+  // The smaller halo shows the distance at which noise gives you away.
+  const near=alertRange();
+  g.save();g.beginPath();
+  for(let i=0;i<s.rays.length;i++){
+   const [u,v,r]=s.rays[i],d=i<=12?r:Math.min(r,near);
+   g.lineTo(X(n.x+u*d),Z(n.z+v*d));
+  }
+  g.closePath();g.fillStyle='#ff925546';g.fill();
+  g.strokeStyle='#ffb874bc';g.lineWidth=1.25;g.stroke();g.restore();
+ }
  function tick(dt){
   if(!level)return;
   if(!hub||raid||survival){clear();return;}
   const inside=districtInterior||ofloor||cityDefenseArea(x,z)||nearMart()||kioskHere();
   if(inside||County.air){
    contact=0;seen=false;
+   for(const n of units)n.tracking=n.reaching=false;
    fade(dt,true);
    return;
   }
@@ -157,7 +212,8 @@ const Patrol=(()=>{
   // A moving getaway gets a road response. Foot patrols join when it slows.
   const pursuit=driving&&level>=2&&Math.abs(driveSpeed)>3;
   if(delay<=0&&!pursuit&&(!dispatched||seen)&&units.length<level){spawn();delay=1.18;}
-  seen=tail(dt)||units.some(n=>t>=n.stun&&Math.hypot(n.x-x,n.z-z)<24&&!inSmoke(n.x,n.z,x,z)&&walkLine(n.x,n.z,x,z));
+  seen=tail(dt);
+  for(const n of units){n.tracking=spots(n);seen||=n.tracking;}
   if(seen){lead={x,z};searchFor(9+level*2);}
   else{
    if(decoy&&units.some(n=>distance(n,decoy)<14)&&distance(lead,decoy)>.1){
@@ -169,7 +225,7 @@ const Patrol=(()=>{
   for(const n of units){
    if(t<n.stun)continue;
    const d=Math.hypot(n.x-x,n.z-z),direct=(!seen||!inSmoke(n.x,n.z,x,z))&&walkLine(n.x,n.z,lead.x,lead.z);
-   n.reaching=seen&&direct&&d<(driving?3.3:1.32)&&(!driving||Math.abs(driveSpeed)<1.5);
+   n.reaching=n.tracking&&direct&&d<(driving?3.3:1.32)&&(!driving||Math.abs(driveSpeed)<1.5);
    near||=n.reaching;
    const waiting=!seen&&distance(n,lead)<.9;
    if(n.reaching||waiting){
@@ -235,6 +291,7 @@ const Patrol=(()=>{
    g.setLineDash([4,3]);g.stroke();g.restore();
    g.fillStyle='#ffd687';g.fillRect(a-2,b-2,4,4);
   }
+  if(level&&!districtInterior&&!ofloor&&!County.air)for(const n of units)scan(g,X,Z,n);
   for(const car of cars())MapMarks.draw(g,'car',X(car.x),Z(car.z),13,Math.sin(t*10)>0?'#72bcff':'#ff625e');
   for(const n of officers()){
    g.fillStyle=Math.sin(t*10)>0?'#79bdff':'#ff7875';g.beginPath();g.arc(X(n.x),Z(n.z),4,0,Math.PI*2);g.fill();
@@ -247,7 +304,7 @@ const Patrol=(()=>{
   if(seen)return stars+(car?'Cruiser · '+Math.round(distance(car,{x,z}))+' m':'Pursuit');
   if(hiding())return stars+'Lying low · 2× · '+Math.ceil(search/2)+'s';
   if(escapeTime>=1.25)return stars+'Searching · Pulling away 1.5× · '+Math.ceil(search/1.5)+'s';
-  const hint=outside()?(driving?'Keep speed or hide':'Crouch & stop'):'Leave amber circle';
+  const hint=units.length&&!outside()?'Avoid cones':outside()?(driving?'Keep speed or hide':'Crouch & stop'):'Leave amber circle';
   return stars+(!units.length&&!dispatched?'Responding':'Searching')+' · '+Math.ceil(search)+'s'+(districtInterior||ofloor||County.air?'':' · '+hint);
  }
  function display(p){
