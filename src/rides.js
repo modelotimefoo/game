@@ -324,7 +324,61 @@ const Handling=(()=>{
    V[k]=a*c-b*s+(off?0:x);V[k+2]=b*c+a*s+(off?0:z);
   }
  }
- function park(){slip=driveWheel=0;sliding=false;}
+ // Sample tire contact patches instead of switching surfaces at the cabin.
+ function dirtShare(a,b,angle,width,length,bike){
+  const c=Math.cos(angle),s=Math.sin(angle),axle=length*.31,track=bike?0:width*.37;
+  let total=0;
+  for(let end=-1;end<=1;end+=2){
+   const u=a+end*s*axle,v=b-end*c*axle;
+   if(roughGround(u+c*track,v+s*track))total++;
+   if(roughGround(u-c*track,v-s*track))total++;
+  }
+  return total*.25;
+ }
+ // Predict a slow reversing arc under the current steering input. Test the
+ // complete body, including the nose swinging out around a tight corner.
+ let guide=null;
+ function parking(){
+  if(!driving||County.air||Crew.passenger||driveSpeed>.08||
+     !(driveSpeed<-.08||keys.has('KeyS')||keys.has('ArrowDown')||keys.has('KeyB')))return null;
+  const id=Rides.current();
+  if(id==='bike'||!fleetSize[id])return null;
+  if(guide&&guide.id===id&&guide.scene===sol&&t>=guide.at&&t-guide.at<.09&&
+     Math.hypot(x-guide.x,z-guide.z)<.12&&Math.abs(yaw-guide.yaw)<.025&&Math.abs(driveWheel-guide.wheel)<.07)return guide;
+  const [w,,length]=fleetSize[id],body=vehicles[id],edges=[];
+  let a=x,b=z,angle=yaw,clearance=Infinity;
+  for(let i=0;i<=18;i++){
+   if(i){
+    angle-=.2*driveWheel/(length*.67);
+    a-=Math.sin(angle)*.2;b+=Math.cos(angle)*.2;
+    if(!driveClear(a,b,angle,body)){
+     clearance=(i-1)*.2;break;
+    }
+   }
+   const c=Math.cos(angle),s=Math.sin(angle),u=a-s*length*.5,v=b+c*length*.5;
+   edges.push([u,v,c,s]);
+  }
+  return guide={id,scene:sol,x,z,yaw,wheel:driveWheel,at:t,clearance,edges,w};
+ }
+ function drawGuide(){
+  const path=parking();
+  if(!path)return;
+  const {edges,w,clearance}=path;
+  const color=clearance<.6?'#ff5e4b':clearance<1.6?'#ffc15d':'#78f2d3';
+  const point=([u,v,c,s],offset,back=0)=>[u+c*offset-s*back,.065,v+s*offset+c*back];
+  for(let i=1;i<edges.length;i++){
+   const prev=edges[i-1],now=edges[i];
+   for(const side of [-1,1]){
+    const k=side*w*.5;
+    atlasQuad(point(prev,k-.035),point(now,k-.035),point(now,k+.035),point(prev,k+.035),color,6);
+   }
+   if(i%5===0||i===edges.length-1){
+    const r=w*.5;
+    atlasQuad(point(now,-r),point(now,-r,.048),point(now,r,.048),point(now,r),color,6);
+   }
+  }
+ }
+ function park(){guide=null;slip=driveWheel=0;sliding=false;}
  function reset(){rumbleAt=0;park();tracks.length=impacts.length=0;lastHit=lastSkid=hornAt=-10;}
  function impact(speed,dir,length){
   if(speed<2.4||t-lastHit<.4)return;
@@ -381,15 +435,16 @@ const Handling=(()=>{
   let skid=false;
   for(let i=0;i<count;i++){
    const v=Math.abs(driveSpeed),sign=Math.sign(driveSpeed);
-   const dirt=roughGround(x,z),traction=dirt?(id==='pickup'?.88:bike?.74:.62):1;
+   const dirt=dirtShare(x,z,yaw,width,length,bike);
+   const traction=1-dirt*(id==='pickup'?.12:bike?.26:.38);
    const drift=brake&&!bike&&v>3.6&&Math.abs(a)>.2;
    if(brake)driveSpeed=sign*Math.max(0,v-h*traction*(drift?6.6:15));
    else if(f&&sign&&f!==sign)driveSpeed=sign*Math.max(0,v-h*traction*decel);
    else if(f)driveSpeed=clamp(driveSpeed+f*traction*accel*h,-max*.34,max);
    else driveSpeed=sign*Math.max(0,v-h*(.72+.31*v));
    if(dirt){
-    const cap=max*(id==='pickup'?.92:bike?.79:.68)*(driveSpeed<0?.34:1);
-    const resistance=Math.abs(driveSpeed)>cap?accel+2.6:.42;
+    const cap=max*(1-dirt*(id==='pickup'?.08:bike?.21:.32))*(driveSpeed<0?.34:1);
+    const resistance=Math.abs(driveSpeed)>cap?accel+2.6:.42*dirt;
     driveSpeed=Math.sign(driveSpeed)*Math.max(0,Math.abs(driveSpeed)-h*resistance);
    }
    const high=clamp((v-4)/7,0,1);
@@ -398,15 +453,21 @@ const Handling=(()=>{
    driveWheel+=(steering-driveWheel)*(1-Math.exp(-h*response*snap));
    const speed=Math.abs(driveSpeed);
    const turn=driveWheel*Math.sign(driveSpeed)*Math.min(speed/(length*.67),limit)*(drift?1.48:1)*h;
-   if(turn&&driveClear(x,z,yaw+turn,q)){
-    yaw+=turn;slip=clamp(slip-turn,-.58,.58);
-   }
-   slip*=Math.exp(-h*(drift?2.8:grip*traction));
+   // A corner may touch during a stationary rotation but clear as the car
+   // moves away. Test the combined pose and retain a safe partial turn.
+   const decay=Math.exp(-h*(drift?2.8:grip*traction));
    if(speed<.05){slip=0;continue;}
    const ox=x,oz=z;
-   const dir=yaw+slip,dx=Math.sin(dir)*driveSpeed*h,dz=-Math.cos(dir)*driveSpeed*h;
-   if(driveClear(x+dx,z+dz,yaw,q)){x+=dx;z+=dz;}
-   else if(!deflect(dx,dz,dir,h,q,length))break;
+   let dir,dx,dz,advanced=false;
+   for(let delta=turn;;delta=Math.abs(delta)>.001?delta*.5:0){
+    const nextSlip=clamp(slip-delta,-.58,.58)*decay;
+    dir=yaw+delta+nextSlip;dx=Math.sin(dir)*driveSpeed*h;dz=-Math.cos(dir)*driveSpeed*h;
+    if(driveClear(x+dx,z+dz,yaw+delta,q)){
+     x+=dx;z+=dz;yaw+=delta;slip=nextSlip;advanced=true;break;
+    }
+    if(!delta){slip=nextSlip;break;}
+   }
+   if(!advanced&&!deflect(dx,dz,dir,h,q,length))break;
    if(survival?.city&&speed>2)Blackout.bump(id,(x-ox)/h,(z-oz)/h);
    skid||=!bike&&speed>3&&(brake||Math.abs(slip)>.24);
   }
@@ -423,6 +484,7 @@ const Handling=(()=>{
   }
  }
  function draw(){
+  drawGuide();
   while(tracks.length&&t-tracks[0].time>5)tracks.shift();
   let prev;
   for(const m of tracks){
@@ -452,5 +514,5 @@ const Handling=(()=>{
    }
   }
  }
- return {step,draw,reset,park,lamps,braking,horn,get sliding(){return sliding;},get slip(){return slip;}};
+ return {step,draw,reset,park,parking,lamps,braking,horn,get sliding(){return sliding;},get slip(){return slip;}};
 })();

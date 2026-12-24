@@ -33,6 +33,21 @@ const assert=require('node:assert/strict');
     V=[];Handling.lamps();check(id==='bike'||V.length&&V.every(Number.isFinite),'reverse lights');
     keys.add('KeyW');check(Handling.braking(),'counter brake');keys.clear();
    }
+   for(const id of Object.keys(vehicles)){
+    const runs=[];
+    for(const hz of [30,60,120]){
+     setup(id,Math.PI/2);driveSpeed=5;
+     run(hz,1/hz,1,.13);runs.push([x,z,yaw,driveSpeed]);
+    }
+    for(const path of runs)check(path.every((v,i)=>Math.abs(v-runs[0][i])<.12),id+' shoulder frame dependence');
+   }
+   // The rear corner clears the post while rolling, but cannot pivot in place.
+   setup('sedan');driveSpeed=3;driveWheel=1;
+   sol.push({l:x-.97,r:x-.95,f:z+2.345,k:z+2.365});
+   check(!driveClear(x,z,.009,vehicles.sedan),'post setup');
+   run(1,.01,1,1);
+   check(yaw>.008&&z< -65.02,'steer past post');
+   sol.pop();
    const paths=[];
    for(const hz of [30,60,120]){
     setup('coupe');z=-95.2;driveSpeed=10;

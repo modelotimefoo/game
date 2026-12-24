@@ -638,11 +638,14 @@ function drawBar(){Tour.update();StreetLife.status();if(mode==='play')districtCo
  if(driving){
   e.hidden=true;
   const car=County.air?County.fleet[County.air.id]:vehicles[Rides.current()];
-  const gear=Crew.passenger?'RIDER':County.air?Math.round(County.air.h)+' M':keys.has('KeyB')?'REAR':Handling.sliding?'SLIDE':Handling.braking()?'BRAKE':driveSpeed<-.08?'REV':driveSpeed>.08?roughGround(x,z)?'OFF ROAD':'DRIVE':'IDLE';
+  const parking=Handling.parking(),gap=parking?.clearance;
+  const warning=gap<.4?'STOP':gap<3.6?gap.toFixed(1)+' m':'';
+  const gear=warning||(Crew.passenger?'RIDER':County.air?Math.round(County.air.h)+' M':keys.has('KeyB')?'REAR':Handling.sliding?'SLIDE':Handling.braking()?'BRAKE':driveSpeed<-.08?'REV':driveSpeed>.08?roughGround(x,z)?'OFF ROAD':'DRIVE':'IDLE');
   const speed=Math.round(Math.abs(driveSpeed)*3.6);
   const stamp=[car.name,speed,gear].join('|');
   if(indicator.dataset.stamp!==stamp){
    indicator.dataset.stamp=stamp;
+   indicator.dataset.proximity=gap<.6?'stop':gap<1.6?'near':'';
    indicator.innerHTML='<small>'+car.name+'</small><b>'+speed+'</b> KM/H <em>'+gear+'</em>';
    indicator.style.setProperty('--pace',Math.min(100,speed*2)+'%');
   }

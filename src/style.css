@@ -391,3 +391,5 @@ body #districtMapHud #routeCue.rescuing{color:#ff968d}
 #hud #combatMessages #radioCaption[hidden]{display:none}
 @media(max-width:680px){#combatMessages{width:78vw;bottom:100px}}
 @media(max-height:540px){#combatMessages{bottom:88px}#hud #combatMessages :is(#feed,#radioCaption){font-size:11px;padding:3px 6px}}
+#stance.dashboard[data-proximity="near"] em{color:#ffe1a0;background:#614317}
+#stance.dashboard[data-proximity="stop"] em{color:white;background:#b33026}

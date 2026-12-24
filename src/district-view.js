@@ -17,17 +17,20 @@ function districtControls(){
  if($('keys').textContent!==text)$('keys').textContent=text;
 }
 function vehicleView(){
- const heading=yaw+Handling.slip*.42+(keys.has("KeyB")?Math.PI:0);
+ const rear=keys.has('KeyB'),parking=rear&&Handling.parking();
+ const heading=yaw+(parking?0:Handling.slip*.42)+(rear?Math.PI:0);
  const fx=Math.sin(heading),fz=-Math.cos(heading);
  let distance=0;
  for(let n=.25;n<=7.5;n+=.25){
   if(blocked(x-n*fx,z-n*fz,.18))break;
   distance=n;
  }
- distance=cameraBoom(keys.has('KeyB')?'reverse':'chase',distance);
+ // Look over the roof at the rear bumper for low-speed manoeuvres.
+ if(parking)distance=Math.min(distance,.85);
+ distance=cameraBoom(parking?'parking':rear?'reverse':'chase',distance);
  const close=clamp((4-distance)/3,0,1);
- const lift=3.85+1.55*close*close*(3-2*close);
- const tilt=Math.atan2(lift-.85,distance+2.5);
+ const lift=parking?5.8:3.85+1.55*close*close*(3-2*close);
+ const tilt=parking?Math.atan2(lift,distance+3.25):Math.atan2(lift-.85,distance+2.5);
  const c=Math.cos(tilt),s=Math.sin(tilt);
  return {eye:[x-distance*fx,lift,z-distance*fz],r:[-fz,0,fx],u:[fx*s,c,fz*s],f:[fx*c,-s,fz*c]};
 }

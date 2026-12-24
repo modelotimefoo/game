@@ -77,3 +77,6 @@
 @media(orientation:portrait) and (max-height:740px){
  .touch #combatMessages{bottom:55%;width:86vw}
 }
+@media(orientation:landscape) and (min-width:611px){
+ .touch #hud:has(#stance.dashboard:not([hidden])) #combatMessages{bottom:calc(var(--b) + 84px)}
+}
