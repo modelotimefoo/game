@@ -86,6 +86,8 @@ After seven paid contracts, buy the $7,200 ice cream van at Briar Motors. Open *
 
 ## Driving and city life
 
+Set a destination on the map to follow mint arrows on the road. The minimap counts down to your next turn and marks the corner in gold. Brake when the arrows turn orange. Gold county gates are drive-through checkpoints. At a buyer, lose the police and stop in the ring to sell. Check your ledger for the base price and each bonus earned.
+
 Select an owned vehicle at Briar Motors, find an open stretch of street and press **G**. Use **W/S** for throttle and reverse, **A/D** to steer, **Space** to brake and **G** to return to walking. Hold **B** or **Rear** at a stop or while reversing to see the parking view in cars, trucks and vans. Guidelines follow the steering and check up to 3.6 m of travel, including clearance for the front corners. Amber and red warn of nearby obstacles. Distances are estimates for the current steering angle. Park before entering a building or using a business counter. Seven vehicles circulate around the western blocks and yield to the player. Traffic is confined to that circuit. Street lighting and sky color follow the saved district clock.
 
 ## Validation

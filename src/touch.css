@@ -25,6 +25,7 @@
 .touch #districtMapHud:not(.expanded){right:var(--r);top:calc(var(--t) + 50px);width:100px;padding:3px}
 .touch #districtMapHud:not(.expanded) canvas{width:90px;height:90px;margin:0 auto}
 .touch #districtMapHud #routeCue[style]{font-size:10px;padding:1px}
+.touch #districtMapHud #routeCue[style]::before{margin:0 4px 0 1px;font-size:14px}
 .touch #hotbar{pointer-events:auto;bottom:var(--b);width:min(285px,calc(100vw - 378px))}
 .touch #hotbar span{min-height:44px;box-sizing:border-box}
 .touch #hotbar b{font-size:9px}

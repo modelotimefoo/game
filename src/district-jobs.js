@@ -257,7 +257,7 @@ function districtTrail(target){
  const crossCountry=offStreet||driving&&z< -48&&roadMargins.some(([a,b,u,v])=>Math.abs(x-a)<u&&Math.abs(z-b)<v);
  const w=481,h=1601,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
  const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-320];
- if(districtField?.scene!==sol||districtField.id!==target.id||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry||districtField.offStreet!==offStreet){
+ if(districtField?.scene!==sol||districtField.id!==target.id||districtField.goal!==key(target.x,target.z)||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry||districtField.offStreet!==offStreet){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
    const left=Math.max(0,Math.ceil((o.l+60-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+60+clearance)*4));
@@ -280,7 +280,7 @@ function districtTrail(target){
     queue[tail++]=j;next[j]=k;
    }
   }
-  districtField={scene:sol,id:target.id,next,clearance,crossCountry,offStreet};
+  districtField={scene:sol,id:target.id,goal:key(target.x,target.z),next,clearance,crossCountry,offStreet};
  }
  const {next}=districtField;
  const start=key(x,z);
@@ -304,6 +304,61 @@ function districtTrail(target){
  }
  return path;
 }
+// The trail has one point per quarter metre. Ignore short lateral steps
+// leading from the lane to the route, then look for the first real corner.
+function drivingCue(path,d,m){
+ if(!driving||County.air||Crew.passenger||!path.length)return null;
+ const speed=Math.max(0,driveSpeed);
+ const through=d.gate||d.online&&!d.station;
+ const radius=d.gate?3.9:d.vanStop?2.35:3;
+ const distance=d.buyer||d.vanStop?Math.hypot(x-d.x,z-d.z):m;
+ const stopping=speed*.42+speed*speed/(roughGround(x,z)?16:28);
+ if(d.gate&&distance<12)return {text:'Drive through',angle:0};
+ if(!through&&speed>.45&&distance<stopping+radius&&m<stopping+radius+3){
+  return {text:'Brake · '+Math.ceil(distance)+' m',angle:0,brake:true};
+ }
+ if(distance<=radius&&m<radius+2){
+  const action=d.buyer?(Patrol.wanted?'Lose police':'Sell'):d.vanStop?'Trade':d.rush?'Handoff':through?'Regroup':'Park';
+  return {text:action,angle:0};
+ }
+ const limit=Math.min(path.length-1,Math.ceil(4*Math.max(19,3*speed)));
+ let start=0,dx=0,dz=0;
+ for(let i=1;i<=limit;i++){
+  const u=path[i][0]-path[i-1][0],v=path[i][1]-path[i-1][1];
+  if(u===dx&&v===dz)continue;
+  if(i>1&&i-start>=9&&i+7<path.length){
+   const [a,b]=path[i+7],corner=path[i-1];
+   const cross=dx*(b-corner[1])-dz*(a-corner[0]);
+   if(Math.abs(cross)>.36&&dx*Math.sin(yaw)-dz*Math.cos(yaw)>.18){
+    const metres=Math.ceil(Math.hypot(x-path[0][0],z-path[0][1])+(i-1)*.25);
+    const side=cross>0?'Right':'Left';
+    return {text:side+' in '+metres+' m',angle:cross>0?90:-90,corner};
+   }
+  }
+  start=i;dx=u;dz=v;
+ }
+ return null;
+}
+function roadArrows(){
+ if(!driving||County.air||Crew.passenger||keys.has('KeyB')||driveSpeed<-.08)return;
+ const d=destination();
+ if(!d)return;
+ const path=districtTrail(d);
+ if(path.length<17)return;
+ const cue=drivingCue(path,d,trailLength(path));
+ // Anchor the spacing to the destination so arrows stay put as the car advances.
+ for(let i=path.length-9;i>=12;i-=24){
+  if(i>144)continue;
+  const [a,b]=path[i],before=path[i-5],after=path[i+5];
+  const u=after[0]-before[0],v=after[1]-before[1],len=Math.hypot(u,v);
+  if(!len||Math.hypot(a-x,b-z)<3)continue;
+  const color=cue?.brake?'#ff9966':d.gate||cue?.corner&&Math.hypot(a-cue.corner[0],b-cue.corner[1])<4?'#ffcf58':'#78f5d6';
+  const fx=u/len,fz=v/len;
+  for(const side of [-1,1]){
+   atlasBeam([a+.39*fx,.071,b+.39*fz],[a-.33*fx-side*.55*fz,.071,b-.33*fz+side*.55*fx],.105,color,6);
+  }
+ }
+}
 function markDestination(ctx,X,Z){
  const d=destination();
  const path=districtTrail(d);
@@ -320,9 +375,14 @@ function markDestination(ctx,X,Z){
   const deg=Math.round(Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI);
   const here=m<(driving?3:1.6);
   const cue=here&&d.station?(driving?'Park':'Hold Use'):here&&d.online?'Regroup':here&&d.gate?'Drive through':here&&d.buyer?'Buyer':here&&d.rush?'Handoff':here?(driving?(d.vanStop?'Trade':'Park'):'Arrived'):Math.abs(deg)>145?'Turn back':Math.abs(deg)<24?'Ahead':deg>0?'Right':'Left';
-  const text=cue+' · '+Math.ceil(m)+' m';
+  const upcoming=drivingCue(path,d,m);
+  const text=upcoming?.text||cue+' · '+Math.ceil(m)+' m';
+  if(upcoming?.corner){
+   const [a,b]=upcoming.corner;
+   ctx.save();ctx.beginPath();ctx.arc(X(a),Z(b),4,0,Math.PI*2);ctx.strokeStyle='#ffcf58';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  }
   if(guide.textContent!==text)guide.textContent=text;
-  const angle=(here?0:deg)+'deg';
+  const angle=(upcoming?.angle??(here?0:deg))+'deg';
   if(guide.style.getPropertyValue('--bearing')!==angle)guide.style.setProperty('--bearing',angle);
  }
  ctx.save();

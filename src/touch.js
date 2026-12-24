@@ -80,11 +80,15 @@ const TouchPad=(()=>{
  function update(){
   if(!api.enabled)return;
   if(mode!=='play'){if(layout)reset();return;}
-  const run=driving&&Rides.eligible()&&!Rides.buyer(),wave=survival?.city&&Number.isFinite(survival.next);
+  const run=driving&&Rides.runAvailable(),wave=survival?.city&&Number.isFinite(survival.next);
   const next=[Crew.passenger||driving,!!County.air,!!survival,!!raid,hub,!!carry,run,wave].join('/');
   if(Crew.passenger&&layout===next){
    const button=pad.querySelector('[data-code=KeyG]'),text=Math.abs(driveSpeed)>.6?'Stop?':'Exit';
    if(button.textContent!==text)button.textContent=text;
+  }
+  if(driving&&!County.air){
+   const button=pad.querySelector('[data-code=KeyE]'),label=Rides.actionLabel();
+   if(button&&button.textContent!==label)button.textContent=label;
   }
   const action=pad.querySelector('[data-code=KeyF]');
   if(action)action.textContent=carry?'Place':utility[held()]?'Use item':'Fire';
@@ -102,7 +106,7 @@ const TouchPad=(()=>{
   const button=([code,label])=>'<button type="button" data-code="'+code+'">'+label+'</button>';
   const top=[['pause','Pause'],['KeyM','Map'],['KeyB',driving?'Rear':'View'],['KeyT','End tour'],['KeyN','Ready'],['KeyJ','Greet'],['KeyX','Pack']];
   const left=driving?[['KeyH','Horn'],['KeyG','Exit']]:[['KeyC','Crouch'],['Space','Jump'],['KeyH','Shove']];
-  const right=County.air?[['KeyS','Slow'],['KeyW','Thrust'],['KeyE','Drop']]:driving?[['KeyR','Run'],['KeyE','Use'],['KeyS','Reverse'],['Space','Brake'],['KeyW','Gas']]:
+  const right=County.air?[['KeyS','Slow'],['KeyW','Thrust'],['KeyE','Drop']]:driving?[['KeyR','Run'],['KeyE',Rides.actionLabel()],['KeyS','Reverse'],['Space','Brake'],['KeyW','Gas']]:
    [['KeyR',carry?'Rotate':survival?.city&&Blackout.tradeReady()?'Trade':backupSlot()>=0?'Swap':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':utility[held()]?'Use item':'Fire']];
   pad.innerHTML='<div class="padTop">'+top.map(button).join('')+'</div><div class="padLeft">'+left.map(button).join('')+'</div><div data-code="stick" aria-label="Movement stick"><i></i></div><div class="padRight">'+right.map(button).join('')+'</div>';
   stick=pad.querySelector('i');pad.hidden=false;
@@ -142,7 +146,7 @@ const TouchPad=(()=>{
   const text=goal.textContent.replace('E interact · V place décor · X move décor','Tap Use to interact').replace('M district map · E interact','Map · Use').replace('V place · Q/R rotate 22.5° · X pick up','Place · Rotate · Pack').replace('Hold B to look back · Space to brake · G to park','Steer left · Hold Gas · Exit to park').replace('E interact','Tap Use').replace('E · Drop','Tap Drop').replace('G to land','Exit to land');
   if(text!==goal.textContent)goal.textContent=text;
   const el=$('hint'),s=el.textContent;
-  if(s.includes('[')||s.includes('Space'))el.textContent=s.replaceAll('[E]','Use ·').replaceAll('[G]',Crew.passenger?'':'Ride ·').replaceAll('[R]','Run ·').replace('Space · Brake','Brake');
+  if(s.includes('[')||s.includes('Space'))el.textContent=s.replace('[E] Local ·','Local ·').replace('[E] Sell for','Sell for').replace('[R] County run','Run').replaceAll('[E]',driving?Rides.actionLabel()+' ·':'Use ·').replaceAll('[G]',Crew.passenger?'':'Ride ·').replaceAll('[R]','Run ·').replace('Space · Brake','Brake');
  }
  return api;
 })();

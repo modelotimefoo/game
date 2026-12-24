@@ -143,7 +143,7 @@ const Rides=(()=>{
   }else if(parked.includes(q))parked.splice(parked.indexOf(q),1);
   active=q;x=q.x;z=q.z;yaw=q.yaw;pitch=0;driving=true;driveSpeed=driveWheel=0;
   scoped=trigger=false;land();if(survival?.city)Blackout.refreshCars();tactile('engine');
-  notice(vehicles[q.id].name+(eligible()&&!buyer()?' · E Local · R County run':' · G to park'));return true;
+  notice(vehicles[q.id].name+(TouchPad.enabled?'':eligible()&&!buyer()?' · E Local'+(runAvailable()?' · R County run':''):' · G to park'));return true;
  }
  // A deal belongs to the stolen vehicle, never to the garage or the model ID.
  const rates={pickup:240,coupe:310,luxury:380};
@@ -172,6 +172,7 @@ const Rides=(()=>{
  }
  // One clock per stolen car, even after cancelling or parking.
  function canRun(deal){return deal.source.mill?z<=-224:z>=-48;}
+ function runAvailable(){return eligible()&&!active.theft.drop&&canRun(active.theft);}
  function countyRun(){
   if(!eligible()||buyer())return;
   const deal=active.theft,south=deal.source.mill,side=x<0?-1:1;
@@ -195,9 +196,24 @@ const Rides=(()=>{
   notice(d.name+' clear · '+(deal.drop.gate?'Keep moving':'Deliver to '+deal.drop.name));
  }
  function clock(deal){return t<deal.deadline?'$180 bonus · '+Math.ceil(deal.deadline-t)+'s':'Time bonus expired';}
- function quote(run=active.theft.run){
+ function breakdown(run=active.theft.run){
   const deal=active.theft;
-  return rates[active.id]+(deal.clean?90:0)+(run?320+(t<(deal.deadline??Infinity)?180:0):0);
+  const parts=[['Base',rates[active.id]]];
+  if(run)parts.push(['County',320]);
+  if(deal.clean)parts.push(['Clean',90]);
+  if(run&&t<(deal.deadline??Infinity))parts.push(['On time',180]);
+  return parts;
+ }
+ function quote(run=active.theft.run){
+  return breakdown(run).reduce((total,[,amount])=>total+amount,0);
+ }
+ function actionLabel(){
+  if(!driving||County.air||survival||Crew.passenger)return 'Use';
+  if(!stolen())return biz().businessMissions?.active?.vanRoute?'Trade':'Use';
+  if(!eligible())return 'Use';
+  const d=buyer();
+  if(!d)return 'Local';
+  return !d.gate&&!Patrol.wanted&&Math.hypot(x-d.x,z-d.z)<=3&&Math.abs(driveSpeed)<=.45?'Sell':'Use';
  }
  function saleCue(){
   if(Crew.passenger)return Crew.rideHint();
@@ -224,12 +240,13 @@ const Rides=(()=>{
   if(Math.hypot(x-d.x,z-d.z)>3)return notice('Follow the mint route to '+d.name);
   if(Patrol.wanted||Math.abs(driveSpeed)>.45)return;
   const total=quote(),name=vehicles[active.id].name;
+  const receipt=breakdown().map(([label,amount])=>label+' '+dollars(amount)).join(' + ');
   // The buyer takes the car. Use the same safe exit check as normal parking.
   if(!leaveVehicle(true))return;
   deal.source.returnAt=t+12;
   biz().nextSaleAt=now()+120000;
   Handling.park();biz().carsSold=(biz().carsSold||0)+1;
-  cash(total,'Stolen vehicle · '+name);Dispatch.say('sale');
+  cash(total,'Stolen vehicle · '+name+' · '+receipt);Dispatch.say('sale');
   notice('Sold · +'+dollars(total)+(deal.run&&t<deal.deadline?' · On time':'')+(deal.clean?' · Clean delivery':''));
   animateAction('pickup',.52,'cash');
  }
@@ -238,7 +255,7 @@ const Rides=(()=>{
   return d.name+' · '+distance+' m · '+dollars(quote())+(d.gate?'':Patrol.wanted?' · Lose police':active.theft.clean?' · Clean':'');
  }
  function saleMap(d){
-  const reward=active.theft.clean?'Includes a $90 bonus. Avoid hard crashes and citations.':'Base offer · Clean bonus lost';
+  const reward=breakdown().map(([label,amount])=>label+' '+dollars(amount)).join(' + ');
   const deal=active.theft;
   const detail=deal.run?'<p>County run to '+deal.run.at(-1).name+' · $320 extra. '+(d.gate?'Drive through the gold gates. ':'')+(t<deal.deadline?'Offer includes $180 for delivery within '+Math.ceil(deal.deadline-t)+'s.':'Time bonus expired.')+'</p>':'';
   let map=deal.run||z< -48?countyMap():cityMap();
@@ -281,7 +298,7 @@ const Rides=(()=>{
   const tag=q.car||q.theft?(!Object.hasOwn(rates,q.id)?' · No buyer':cooldown()?' · Buyer in '+cooldown():' · Sellable'):'';
   return '[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name+tag;
  }
- return {stolen,cooldown,sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
+ return {actionLabel,runAvailable,stolen,cooldown,sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
 })();
 
 // Road handling uses metres and seconds. Steering turns the chassis before
