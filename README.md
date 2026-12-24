@@ -12,6 +12,8 @@ This repository contains the source for the browser-based city and business simu
 
 The sight widens with spread and tightens as your aim settles. An amber tick warns of low ammo, red marks an empty magazine, and the mint ring shows reload progress. Press **R** or tap **Reload** to reload early. With no rounds left in the gun or its reserves, **R** or **Swap** selects the next loaded weapon in your belt. A live mystery box trade takes priority while you are beside the prize.
 
+To check the sight and reload controls against a running local build, set `GAME_URL` to its address and run `node scripts/sight-check.cjs` with Playwright installed. The check covers touch and keyboard swaps, shot spread, reload cancellation and caption placement.
+
 ## Run locally
 
 The project is static and does not require a package install. From the repository root, start a local web server:
