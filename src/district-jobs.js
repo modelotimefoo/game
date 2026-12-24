@@ -209,6 +209,62 @@ function districtDirectory(group=""){
   profile.recentStops=[id,...(profile.recentStops||[]).filter(q=>q!==id)].slice(0,4);
   save();play();
  }
+ // Touch search spans both regions. The destination list uses the same pin
+ // handler as the map, including recent stops and automatic return to play.
+ if(TouchPad.enabled){
+  const guide=$('text').querySelector('.district-guide'),list=guide.lastElementChild;
+  guide.classList.add('place-picker');
+  const title=$('title'),heading=list.querySelector('p'),grid=list.querySelector('.pin-grid');
+  title.textContent=groups[group]?group:county?'North County':'District map';
+  heading.textContent=groups[group]?'Choose a stop':'Quick stops';
+  const toggle=document.createElement('button');
+  toggle.type='button';toggle.className='map-toggle';toggle.textContent='Map';
+  title.append(toggle);
+  const search=document.createElement('input');
+  search.type='search';search.placeholder='Find a place';search.autocomplete='off';
+  search.setAttribute('aria-label','Find a place');search.enterKeyHint='search';
+  list.prepend(search);
+  const matches=document.createElement('div');
+  matches.className='pin-grid search-pins';matches.hidden=true;grid.after(matches);
+  const names={home:'hq headquarters office',field:'airport planes helicopter',skypark:'parkour',motors:'car dealer garage',mart:'market groceries',farm:'growing crops'};
+  const places=Object.values(lookup).map(p=>({
+   p,terms:[p.name,p.id,names[p.id]||'',...Object.keys(groups).filter(k=>groups[k].some(q=>q.id===p.id))].join(' ').toLowerCase(),
+   distance:Math.hypot(x-p.x,z-p.z)
+  })).sort((a,b)=>a.distance-b.distance);
+  const original=heading.textContent;
+  search.oninput=()=>{
+   const query=search.value.trim().toLowerCase(),words=query.split(/\s+/);
+   grid.hidden=!!query;matches.hidden=!query;matches.replaceChildren();list.scrollTop=0;
+   if(!query){heading.textContent=original;return;}
+   for(const {p,terms} of places){
+    if(!words.every(word=>terms.includes(word)))continue;
+    const b=document.createElement('button');b.type='button';b.dataset.pin=p.id;
+    b.textContent=p.id==='home'?'Headquarters':p.name;
+    b.insertAdjacentHTML('beforeend',detail(p));b.onclick=()=>pin(p.id);matches.append(b);
+   }
+   const n=matches.childElementCount;
+   heading.textContent=n?n+' nearby match'+(n===1?'':'es'):'No matches · Try another name';
+  };
+  search.onkeydown=e=>{
+   e.stopPropagation();
+   if(e.key==='Enter'&&!e.isComposing){
+    e.preventDefault();
+    if(matches.childElementCount===1)matches.firstElementChild.click();
+    else search.blur();
+   }else if(e.key==='Escape'){search.value='';search.oninput();search.blur();}
+  };
+  toggle.onclick=()=>{
+   const map=guide.classList.toggle('show-map');
+   toggle.textContent=map?'Places':'Map';
+   toggle.setAttribute('aria-pressed',String(map));
+  };
+  if(groups[group])grid.prepend(grid.querySelector('[data-group]'));
+  else{
+   const label=document.createElement('strong');label.textContent='Browse by category';
+   grid.querySelector('[data-group]').before(label);
+  }
+  grid.querySelectorAll('[data-group]').forEach(b=>b.textContent=b.dataset.group?b.dataset.group+' ›':'‹ All places');
+ }
  document.querySelectorAll('[data-pin]').forEach(el=>{
   el.setAttribute('aria-label',el.firstChild.textContent);
   el.setAttribute('aria-description',el.querySelector('small').textContent);
@@ -222,8 +278,8 @@ function districtDirectory(group=""){
  document.querySelectorAll('[data-site]').forEach(el=>{
   el.setAttribute('tabindex','0');el.setAttribute('role','button');
   const heading=document.querySelector('.district-guide>div>p'),original=heading.textContent;
-  el.onmouseenter=el.onfocus=()=>{heading.textContent=lookup[el.dataset.site].name;};
-  el.onmouseleave=el.onblur=()=>{heading.textContent=original;};
+  if(!TouchPad.enabled)el.onmouseenter=el.onfocus=()=>{heading.textContent=lookup[el.dataset.site].name;};
+  if(!TouchPad.enabled)el.onmouseleave=el.onblur=()=>{heading.textContent=original;};
   el.onclick=()=>pin(el.dataset.site);
   el.onkeydown=e=>{
    if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();pin(el.dataset.site);}

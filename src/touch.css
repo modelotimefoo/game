@@ -121,3 +121,32 @@
  .touch #vitals{transform:scale(.76)}
  .touch #hud #goal{max-width:56vw!important}
 }
+
+/* The close action stays reachable while browsing long destination lists. */
+.touch #districtMapHud:not(.expanded) #districtMini{pointer-events:auto;touch-action:manipulation}
+.touch #modal[data-screen=directory] article{
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;
+ height:min(650px,calc(100dvh - var(--t) - var(--b)));padding:12px;overflow:hidden
+}
+.touch #modal[data-screen=directory] :is(.stationbar,#tag){display:none}
+.touch #modal[data-screen=directory] #title{margin:0;display:flex;align-items:center;justify-content:space-between;gap:6px;font:650 19px/1.15 system-ui;letter-spacing:-.02em}
+.touch #modal[data-screen=directory] #text{min-height:0;overflow:auto;margin:0}
+.touch #modal[data-screen=directory] #buttons{margin:0;padding:0;display:flex;gap:6px;flex-wrap:nowrap}
+.touch #modal[data-screen=directory] #buttons button{margin:0;padding:6px;flex:1 1 0;width:auto;min-width:0;font:650 12px/1.15 system-ui;text-align:center}
+.touch #modal[data-screen=directory] .district-guide{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,1fr);gap:10px;grid-template-rows:minmax(0,1fr)}
+.touch #modal[data-screen=directory] .city-map{width:100%;max-width:none;min-height:0;height:100%;max-height:none}
+.touch #modal[data-screen=directory] .district-guide>div{min-height:0;height:100%;overflow-y:auto;overscroll-behavior:contain;padding:0 3px 4px}
+.touch #modal .place-picker input{box-sizing:border-box;width:100%;min-height:44px;background:#071e22;color:#fff;border:1px solid #638784;border-radius:10px;padding:6px 12px;margin:0}
+.touch #modal .place-picker input::placeholder{color:#b8ceca}
+.touch #modal .place-picker :is(p,strong){grid-column:1/-1;font:650 12px system-ui;color:#b1d9ce;margin:8px 0 4px}
+.touch #modal .place-picker .pin-grid{gap:6px}
+.touch #modal .place-picker .pin-grid[hidden],.touch #modal .map-toggle{display:none}
+.touch #modal .place-picker .pin-grid button{min-height:46px;font:600 13px/1.2 system-ui;padding:8px;letter-spacing:0;overflow-wrap:anywhere}
+.touch #modal .place-picker [data-group]{color:#f4d59a}
+@media(orientation:portrait),(max-width:540px){
+ .touch #modal[data-screen=directory] .district-guide{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ .touch #modal[data-screen=directory] .place-picker{grid-template-rows:minmax(0,1fr)}
+ .touch #modal[data-screen=directory] .place-picker:not(.show-map) .city-map,
+ .touch #modal .place-picker.show-map>div{display:none}
+ .touch #modal .map-toggle{display:block;min-width:80px;width:auto;margin:0;padding:6px 10px;font:650 14px system-ui}
+}

@@ -14,6 +14,11 @@ const TouchPad=(()=>{
   root.classList.add('touch');
   document.body.append(pad);
   bar=document.getElementById('hotbar');
+  const mini=document.getElementById('districtMini');
+  mini.addEventListener('click',e=>{
+   if(mode!=='play'||!hub||County.air||survival||raid||SkyPark.active||e.button!==0)return;
+   e.preventDefault();key('KeyM',true);key('KeyM',false);
+  });
   document.addEventListener('pointerdown',press);
   document.addEventListener('pointermove',move);
   for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>release(e.pointerId,type==='pointerup'));

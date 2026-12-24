@@ -264,7 +264,7 @@ const Rides=(()=>{
    map=map.replace('</svg>',marks+'</svg>');
   }
   panel(deal.run?'COUNTY RUN':'STOLEN VEHICLE',d.name,
-   '<div class="district-guide">'+map+'<div><section class="route-card"><small>'+vehicles[active.id].name+'</small><h3>'+dollars(quote())+' offer</h3><p>'+reward+'</p>'+detail+'</section><p>Lose the police. Stop in the mint ring and press E to sell.</p><p>Park with G to keep the deal on this car during your session.</p></div></div>',
+   '<div class="district-guide">'+map+'<div><section class="route-card"><small>'+vehicles[active.id].name+'</small><h3>'+dollars(quote())+' offer</h3><p>'+reward+'</p>'+detail+'</section><p>Lose the police. Stop in the mint ring and '+(TouchPad.enabled?'tap Sell':'press E to sell')+'.</p><p>'+(TouchPad.enabled?'Tap Exit':'Park with G')+' to keep the deal on this car during your session.</p></div></div>',
    [['Keep driving',()=>play()],['Cancel route',()=>{if(buyer()===d){delete deal.drop;delete deal.run;}play();}]]);
   $('modal').dataset.screen='directory';
  }
@@ -516,7 +516,9 @@ const Handling=(()=>{
     const age=t-m.time;
     if(m.dirt&&age>=0&&age<.32){
      const size=.045+.11*Math.sin(age*9);
-     box(a+side*.8*age,.08+age*.93,b+Math.sin(m.time*19)*age,size,size*.72,size,'#ad9268',40);
+     // Emit dust from this wheel's track, in the car's local frame.
+     const [px,,pz]=point(side*.8*age,Math.sin(m.time*19)*age);
+     box(px,.08+age*.93,pz,size,size*.72,size,'#ad9268',40);
     }
     edges.push(pair);
    }
