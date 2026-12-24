@@ -12,7 +12,18 @@ if(readFileSync('src/briar-fleet.js','utf8')!==packed)throw Error('Regenerate ve
 const out = fileURLToPath(new URL('../dist/', import.meta.url));
 const html = readFileSync('index.html', 'utf8');
 const files = new Map([['index.html',html]]);
+// PNG exports of the in-game monogram for iOS and Android launchers.
+const icons=JSON.parse(readFileSync('scripts/home-icons.json','utf8'));
+for(const n of [180,192,512]){
+ const file='cc-'+n+'.png',png=Buffer.from(icons[file],'base64');
+ if(png.toString('ascii',1,4)!=='PNG'||png.readUInt32BE(16)!==n||png.readUInt32BE(20)!==n)throw Error('Invalid launcher icon');
+ files.set(file,png);
+}
+const manifest=readFileSync('manifest.webmanifest','utf8');
+for(const icon of JSON.parse(manifest).icons)if(!files.has(icon.src.slice(1)))throw Error('Missing launcher icon');
+files.set('manifest.webmanifest',manifest);
 for(const [,path] of html.matchAll(/(?:src|href)="([^"]+)"/g)){
+  if(files.has(path))continue;
   if(!/^src\/[\w-]+\.(css|js)$/.test(path)) throw Error('Unexpected asset reference: '+path);
   const source = readFileSync(path,'utf8');
   if(path.endsWith('.js')) new Script(source,{filename:path});

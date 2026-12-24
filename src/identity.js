@@ -22,6 +22,7 @@ const Identity=(()=>{
   $('ccHead')?.remove();
   modal.classList.toggle('workstation',!!pcApp);
   if(title){
+   HomeScreen.tip();
    $('title').innerHTML=mark+'<span>Corsones <small>Consulting</small></span>';
    return;
   }
@@ -42,4 +43,50 @@ const Identity=(()=>{
   modal.querySelector('article').prepend(head);deliveryStatus();
  }
  return {render};
+})();
+const HomeScreen=(()=>{
+ const key='corsones-home-tip-v1';
+ const standalone=()=>window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+ const mobile=()=>TouchPad.enabled||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ const android=()=>/Android/i.test(navigator.userAgent);
+ let dismissed=false;
+ function dismiss(){
+  dismissed=true;
+  document.getElementById('homeTip')?.remove();
+  try{localStorage.setItem(key,'1');}catch{}
+ }
+ function guide(){
+  const dialog=document.createElement('dialog');
+  dialog.id='homeGuide';dialog.setAttribute('aria-labelledby','installTitle');
+  dialog.innerHTML='<button class="tipClose" aria-label="Close guide">×</button><small>QUICK TIP</small>'+
+   '<h2 id="installTitle">Add to Home Screen</h2>'+
+   '<div class="tipPlatform"><button>iPhone &amp; iPad</button><button>Android</button></div>'+
+   '<ol></ol><p>Use the icon to open the game online. Sign in to keep your career across browsers.</p>'+
+   '<button class="tipDone">Got it</button>';
+  const tabs=dialog.querySelectorAll('.tipPlatform button');
+  function platform(droid){
+   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(droid))));
+   dialog.querySelector('ol').innerHTML=droid?
+    '<li>Open this page in <b>Chrome</b> and tap <b>⋮</b>.</li><li>Choose <b>Install app</b>, <b>Install and create shortcut</b> or <b>Add to Home screen</b>.</li><li>Choose the app or shortcut and confirm with <b>Install</b> or <b>Add</b>.</li>':
+    '<li>Open this page in <b>Safari</b>. Tap <b>Share</b> in the toolbar or page menu.</li><li>Scroll to <b>Add to Home Screen</b>. If missing, check <b>Edit Actions</b>.</li><li>Turn on <b>Open as Web App</b> if available, then tap <b>Add</b>.</li>';
+  }
+  platform(android());
+  tabs.forEach((b,i)=>b.onclick=()=>platform(i===1));
+  dialog.querySelectorAll('.tipClose,.tipDone').forEach(b=>b.onclick=()=>dialog.close());
+  dialog.onclose=()=>{dialog.remove();dismiss();};
+  dialog.onkeydown=e=>e.stopPropagation();
+  document.body.append(dialog);dialog.showModal();
+ }
+ function tip(){
+  if(!mobile()||standalone()||dismissed)return;
+  try{if(localStorage.getItem(key))return;}catch{}
+  const card=document.createElement('aside');
+  card.id='homeTip';
+  card.innerHTML='<button class="tipOpen"><img src="cc-180.png" width="38" height="38" alt=""><span><small>QUICK TIP</small>Add the game to your Home Screen</span><b>How ›</b></button><button class="tipClose" aria-label="Dismiss Home Screen tip">×</button>';
+  card.querySelector('.tipOpen').onclick=guide;
+  card.querySelector('.tipClose').onclick=dismiss;
+  $('text').append(card);
+ }
+ window.addEventListener('appinstalled',dismiss);
+ return {tip,guide,mobile};
 })();

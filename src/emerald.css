@@ -91,3 +91,33 @@
 .trialTimes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0 0}
 .trialTimes span{font-size:12px;color:#b5d6c9}
 .trialTimes strong{display:block;font-size:17px}
+
+#modal.title-screen #homeTip,#homeGuide{
+ color:#faf1dc;background:#102e2a;border:1px solid #a58e60;border-radius:14px;
+ box-shadow:0 8px 32px #0004;font:500 14px/1.4 system-ui;text-align:left
+}
+#modal.title-screen #homeTip{display:flex;align-items:center;margin:0 0 12px;animation:tipIn .22s ease-out}
+#modal.title-screen #homeTip button,#homeGuide button{
+ margin:0;padding:8px;min-height:44px;min-width:44px;border:0;box-shadow:none;
+ background:none;color:inherit;font:600 13px/1.2 system-ui;letter-spacing:0;text-transform:none
+}
+#modal.title-screen #homeTip .tipOpen{display:flex;align-items:center;gap:9px;text-align:left;flex:1}
+#homeTip img{border-radius:9px;border:1px solid #dec59455}
+#homeTip span{flex:1}
+#modal.title-screen #homeTip small,#homeGuide small{display:block;color:#ebcd94;font:700 10px/1.6 system-ui;letter-spacing:.13em}
+#homeTip b{color:#f0d599;white-space:nowrap}
+#modal.title-screen #homeTip .tipClose,#homeGuide .tipClose{width:44px;font-size:24px;color:#bdd1c8}
+#homeGuide{width:min(380px,92vw);max-height:88dvh;padding:20px;overflow:auto;overscroll-behavior:contain}
+#homeGuide::backdrop{background:#020d0cee}
+#homeGuide .tipClose{position:absolute;top:4px;right:4px}
+#homeGuide h2{margin:6px 12px 16px 0;font:normal 25px Georgia}
+#homeGuide button{text-align:center}
+#homeGuide .tipPlatform{display:flex;border-radius:9px;background:#061e1b;padding:3px}
+#homeGuide .tipPlatform button{flex:1}
+#homeGuide button[aria-pressed=true],#homeGuide .tipDone{background:#e5c58e;color:#102e2a;border-radius:7px}
+#homeGuide ol{padding-left:21px}
+#homeGuide li{margin:12px 0;padding-left:4px}
+#homeGuide li::marker{color:#ebcd94;font-weight:800}
+#homeGuide p{font-size:12px;color:#c3d7cf}
+#homeGuide .tipDone{width:100%}
+@media(prefers-reduced-motion:no-preference){@keyframes tipIn{from{opacity:0;transform:translateY(6px)}}}

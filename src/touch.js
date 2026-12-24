@@ -183,7 +183,7 @@ const TouchPad=(()=>{
   const street=$('streetStatus'),goal=$('goal');
   const showGreet=!street.hidden&&street.textContent.includes('Greet');
   if(showGreet)street.textContent=street.textContent.replace('J Greet · H Shove','Greet · Shove');
-  const showPack=hub&&!raid&&!survival&&!driving&&biz().deco?.some(o=>o.f===ofloor&&Math.hypot(o.x-x,o.z-z)<1.8);
+  const showPack=decorAvailable()&&biz().deco?.some(o=>o.f===ofloor&&Math.hypot(o.x-x,o.z-z)<1.8);
   if(greet&&greet.hidden===showGreet)greet.hidden=!showGreet;
   if(pack&&pack.hidden===showPack)pack.hidden=!showPack;
   const text=goal.textContent.replace(' · M district map · E interact','').replace('E interact · V place décor · X move décor','Tap Use to interact').replace('M district map · E interact','Map · Use').replace('V place · Q/R rotate 22.5° · X pick up','Place · Rotate · Pack').replace('Hold B to look back · Space to brake · G to park','Steer left · Hold Gas · Exit to park').replace('E interact','Tap Use').replace('E · Drop','Tap Drop').replace('G to land','Exit to land');
