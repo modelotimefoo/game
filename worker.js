@@ -1,3 +1,4 @@
+import { shareAmmo } from './room-ammo.mjs';
 import { StreetEvents } from './room-streets.mjs';
 import { StreetFleet } from './room-traffic.mjs';
 import { DurableObject } from 'cloudflare:workers';
@@ -253,6 +254,7 @@ export class Room extends DurableObject{
    this.breach=-1;this.holdAt=0;this.peers.set(id,ws);
    this.send(id,{welcome:id,mode:this.mode,leader:this.leader});
    if(this.mode==='city'){this.route(id);this.send(id,{traffic:this.traffic.snapshot()});this.streets.join(this,id);}
+   const ammo={seq:0,next:0,ticket:0};
    let last=0,ticket=0,stopAt=0,pingAt=0;
    ws.addEventListener('message',event=>{
     if(this.peers.get(id)!==ws||typeof event.data!=='string'||event.data.length>(this.mode==='city'?4500:id===this.leader?20000:2500))return;
@@ -266,6 +268,7 @@ export class Room extends DurableObject{
      this.rescue(id,p,frame.aid,now);
     }
     const packet={id,p};
+    if(this.mode==='night')shareAmmo(this,id,frame,this.states.get(id),now,packet,ammo);
     if(p[6]&&frame.fire===true&&!p[3])packet.fire=true;
     if(p[6]&&now>=pingAt&&['meet','help','danger','ride'].includes(frame.signal)){
      packet.signal=frame.signal;pingAt=now+1800;

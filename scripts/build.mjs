@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import './smoke-check.mjs';
+import './ammo-check.mjs';
 import { packed } from './pack-cars.mjs';
 if(readFileSync('src/briar-fleet.js','utf8')!==packed)throw Error('Regenerate vehicle meshes with node scripts/pack-cars.mjs');
 

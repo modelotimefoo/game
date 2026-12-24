@@ -78,10 +78,72 @@ const Crew=(()=>{
  tray.id='crewTray';tray.hidden=true;tray.setAttribute('aria-label','Crew controls');
  tray.innerHTML='<header><strong></strong><button type="button" aria-label="Close crew controls">×</button></header><div id="crewRoster"></div><div id="crewCalls">'+
   Object.entries(signals).map(([key,label])=>'<button data-call="'+key+'">'+label+'</button>').join('')+
-  '</div><footer><button id="crewCopy">Copy link</button><button id="crewShare">Share invite</button></footer>';
+  '<button id="askAmmo" hidden>Need ammo</button><button id="giveAmmo" hidden></button></div><footer><button id="crewCopy">Copy link</button><button id="crewShare">Share invite</button></footer>';
  document.body.append(tray);
  badge.setAttribute('aria-controls','crewTray');
  let outgoing='',nextSignal=0;
+ // Sharing is opt-in on both sides. Keep Use free for revives and pickups.
+ let ammoNeed=null,parcel=null,ammoSeq=0,ammoReady=0;
+ const shareable=()=>night&&me&&survival?.city&&!survival.down&&!driving&&mode==='play';
+ function amount(key){
+  return Math.max(0,Math.min(arms[key].mag,arms[key].pack-(stock[key]||0)));
+ }
+ function askAmmo(){
+  closeTray();
+  if(ammoNeed){ammoNeed=null;return notice('Ammo request cancelled');}
+  if(!shareable()||!selected())return notice('Equip a gun on foot first');
+  if(!peers.size)return notice('Invite a teammate first');
+  const key=selected(),now=performance.now();
+  if(!amount(key))return notice('Reserves full');
+  if(now<ammoReady)return notice('Wait a moment before requesting again');
+  ammoReady=now+2000;
+  ammoNeed={key,seq:++ammoSeq,until:now+15000};
+  notice('Requested '+arms[key].name+' ammo · 15s');
+ }
+ function offer(){
+  if(!shareable()||parcel)return;
+  let best,range=3.01;
+  for(const q of team()){
+   if(!q.need||!q.health||q.car||performance.now()-q.at>900)continue;
+   const {key,seq,count}=q.need,d=Math.hypot(x-q.a,z-q.b);
+   if(d>=range||d>3||!survival.bar.includes(key)||!stock[key]||!walkLine(x,z,q.a,q.b))continue;
+   best={to:q.id,key,seq,count:Math.min(count,stock[key],arms[key].mag)};
+   range=d;
+  }
+  return best;
+ }
+ function giveAmmo(){
+  const gift=offer();
+  closeTray();
+  if(!gift)return notice('Stand within 3 m with matching spare ammo');
+  stock[gift.key]-=gift.count;
+  parcel={...gift,ticket:++ammoSeq};
+ }
+ function settle(count){
+  if(!parcel)return;
+  const {key,to,count:sent}=parcel;
+  parcel=null;
+  if(!survival?.city)return;
+  if(count<sent&&survival.bar.includes(key))stock[key]=Math.min(arms[key].pack,stock[key]+sent-count);
+  notice(count?'P'+to+' received '+count+' rounds':'Handoff cancelled');
+  if(count)tactile('metal');
+ }
+ function ammoFrame(data,now){
+  if(ammoNeed){
+   const {key,seq,until}=ammoNeed;
+   if(!shareable()||selected()!==key||now>=until||!amount(key))ammoNeed=null;
+   else data.need={key,seq,count:amount(key)};
+  }
+  if(parcel)data.give=parcel;
+ }
+ function ammoHint(){
+  if(!shareable())return '';
+  const gift=offer();
+  if(gift)return (TouchPad.enabled?'Tap Crew':'L')+' · Give '+gift.count+' '+arms[gift.key].name+' to P'+gift.to;
+  const q=team().find(q=>q.need);
+  if(q)return 'P'+q.id+' needs '+arms[q.need.key].name+' · '+Math.ceil(Math.hypot(x-q.a,z-q.b))+' m';
+  return ammoNeed?'Requesting '+arms[ammoNeed.key].name+' · '+Math.max(0,Math.ceil((ammoNeed.until-performance.now())/1000))+'s':'';
+ }
  function closeTray(){tray.hidden=true;badge.setAttribute('aria-expanded','false');}
  function roster(){
   const list=[me,...peers.keys()].sort((a,b)=>a-b).map(id=>{
@@ -89,6 +151,14 @@ const Crew=(()=>{
    const role=job?.partner?(id===leader?'Vault':'Relay')+' · ':'';const status=!q?'You':!q.active?'Away':night&&!q.health?'Down':distance+' m'+(q.stars?' · '+'★'.repeat(q.stars):'');
    return '<div style="--crew-color:'+colors[id]+'"><b>P'+id+(id===leader?' ★':'')+'</b><span>'+role+status+'</span></div>';
   }).join('');
+  const ask=$('askAmmo'),give=$('giveAmmo'),gift=offer();
+  ask.hidden=!night;give.hidden=!gift;
+  const label=ammoNeed?'Cancel request':'Need ammo';
+  if(ask.textContent!==label)ask.textContent=label;
+  if(gift){
+   const text='Give P'+gift.to+' · '+gift.count+' '+arms[gift.key].name+' rounds';
+   if(give.textContent!==text)give.textContent=text;
+  }
   const el=$('crewRoster');
   if(el.dataset.snapshot!==list){el.innerHTML=list;el.dataset.snapshot=list;}
  }
@@ -114,6 +184,8 @@ const Crew=(()=>{
   try{await navigator.clipboard.writeText(link());notice('Invite link copied');}
   catch{notice('Share room code '+room);}
  }
+ document.getElementById('askAmmo').onclick=askAmmo;
+ document.getElementById('giveAmmo').onclick=giveAmmo;
  badge.onclick=()=>{
   if(!tray.hidden)return closeTray();
   if(!me||mode!=='play')return;
@@ -135,6 +207,8 @@ const Crew=(()=>{
  });
  document.addEventListener('keydown',e=>{
   if(!me||mode!=='play'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(night&&e.code==='KeyK')return askAmmo();
+  if(night&&e.code==='KeyL')return giveAmmo();
   const call={KeyP:'meet',KeyO:'help',KeyI:'danger',KeyK:'ride'}[e.code];
   if(call&&(!night||call!=='ride'))sendSignal(call);
  });
@@ -146,7 +220,7 @@ const Crew=(()=>{
   $('joinCode').value=match[1].toUpperCase();
  }
  function leave(){
-  closeTray();outgoing='';nextSignal=0;request=0;if(rider)dismount(true);
+  settle(0);ammoNeed=null;ammoReady=0;closeTray();outgoing='';nextSignal=0;request=0;if(rider)dismount(true);
   fired=false;
   if(me&&!night){Rides.offline();StreetNet.leave();}
   const old=socket;socket=null;me=0;room='';job=null;actions=[];peers.clear();badge.hidden=true;
@@ -154,7 +228,7 @@ const Crew=(()=>{
  }
  function menu(message='',code=''){
   panel('FRIENDS / 2–4 PLAYERS','Private room',
-   '<p><b>'+(Careers.signedIn?'Saved character':'Guest character')+'</b> · '+outfit().jacket[1]+' · '+outfit().hat[1]+'</p><p>'+(TouchPad.enabled?'Tap Crew to invite friends or signal your location.':'P regroup · O help · I danger · K pickup')+'</p><p>City has seven crew jobs and shared cars. Blackout starts everyone with a pistol.</p><label>Room code <input id="joinCode" maxlength="512" autocapitalize="characters" enterkeyhint="go" spellcheck="false" autocomplete="off" placeholder="Code or invite link"></label><p id="joinMessage" role="status"></p>',
+   '<p><b>'+(Careers.signedIn?'Saved character':'Guest character')+'</b> · '+outfit().jacket[1]+' · '+outfit().hat[1]+'</p><p>'+(TouchPad.enabled?'Tap Crew to invite friends or signal your location.':'P regroup · O help · I danger · K city pickup · K request ammo in Blackout · L give ammo')+'</p><p>City has seven crew jobs and shared cars. Blackout starts everyone with a pistol.</p><label>Room code <input id="joinCode" maxlength="512" autocapitalize="characters" enterkeyhint="go" spellcheck="false" autocomplete="off" placeholder="Code or invite link"></label><p id="joinMessage" role="status"></p>',
    [['Join room',()=>connect('join',$('joinCode').value.trim().toUpperCase())],['Host city',()=>connect('city')],['Host Blackout',()=>connect('night')],['Your character',()=>{const saved=$('joinCode').value;characterRoom(()=>menu(message,saved));}],['Back',main]]);
   $('joinCode').value=code;
   $('joinCode').oninput=e=>{
@@ -225,6 +299,18 @@ const Crew=(()=>{
     if(survival)survival.help=null;
     return;
    }
+   if(msg.receipt){
+    if(parcel?.ticket===msg.receipt)settle(msg.count);
+    return;
+   }
+   if(msg.delivery){
+    const {key,seq,from,count}=msg.delivery;
+    if(!night||!survival?.city||!Object.hasOwn(arms,key)||!survival.bar.includes(key))return;
+    if(ammoNeed?.seq===seq)ammoNeed=null;
+    stock[key]=Math.min(arms[key].pack,stock[key]+count);
+    notice('P'+from+' sent '+count+' '+arms[key].name+' rounds');tactile('metal');
+    return;
+   }
    if(msg.stop){notice('P'+msg.stop+' requested a stop');tone(495,660,.16,.05,'sine');return;}
    if(msg.seat!==undefined){seat(msg);return;}
    if(msg.left){if(!night)StreetNet.leave(msg.left);peers.delete(msg.left);notice('P'+msg.left+' left');return;}
@@ -233,6 +319,13 @@ const Crew=(()=>{
    let q=peers.get(msg.id);
    if(!q){peers.set(msg.id,q={id:msg.id,x:a,z:b,yaw:angle});notice('P'+msg.id+' joined');}
    Object.assign(q,{a,b,angle,car,pose,health,active,hot,ride:msg.ride||0,speed:msg.speed||0,at:performance.now()});
+   if(night){
+    const need=msg.need;
+    if(need&&Object.hasOwn(arms,need.key)){
+     if(q.need?.seq!==need.seq){notice('P'+q.id+' needs '+arms[need.key].name+' ammo');tone(540,820,.1,.035,'sine');}
+     q.need=need;
+    }else q.need=null;
+   }
    if(!night){q.stars=msg.stars||0;StreetNet.receive(msg);}
    if(msg.fire&&active&&visible()&&mode==='play'&&Object.hasOwn(arms,msg.held)){
     q.flash=t+.11;
@@ -352,7 +445,7 @@ const Crew=(()=>{
   badge.hidden=!room||mode!=='play';
   if(badge.hidden)closeTray();else if(!tray.hidden)roster();
   const active=visible()&&mode==='play';
-  const info=rescueInfo()||(job?.task&&Math.hypot(x-job.point[0],z-job.point[1])<5&&cityInfo())||signalHint(now)||(night?(me!==leader&&now-lastWorld>2500?'Host paused':'Blackout'):cityInfo());
+  const info=rescueInfo()||ammoHint()||(job?.task&&Math.hypot(x-job.point[0],z-job.point[1])<5&&cityInfo())||signalHint(now)||(night?(me!==leader&&now-lastWorld>2500?'Host paused':'Blackout'):cityInfo());
   const progress=rescueProgress()?.progress??(peers.size&&job?.progress||0);
   if(badge.style.getPropertyValue('--rescue')!==progress+'%')badge.style.setProperty('--rescue',progress+'%');
   const aboard=night?0:playersAboard();
@@ -372,6 +465,7 @@ const Crew=(()=>{
    data.speed=driveSpeed;data.ride=rider?.id||request;
    if(data.ride)data.p[3]=0;
   }
+  if(night)ammoFrame(data,now);
   if(night&&active&&keys.has('KeyE')&&!trigger&&!keys.has('KeyF')&&t-survival.lastDamage>.4)data.aid=rescueTarget()?.id;
   if(me===leader){
    if(night&&survival?.city&&active)data.world=snapshot(survival);
@@ -448,6 +542,9 @@ const Crew=(()=>{
   }
   for(const q of team()){
    const u=X(q.x),v=clamp(Z(q.z),12,g.canvas.height-12);
+   if(night&&q.need){
+    g.beginPath();g.arc(u,v,15+2*Math.sin(t*5),0,Math.PI*2);g.strokeStyle='#ffdc75';g.lineWidth=4;g.stroke();
+   }
    if(night){
     g.fillStyle='#07171e';g.fillRect(u-13,v-12,26,7);
     if(q.health>0){
@@ -482,6 +579,12 @@ const Crew=(()=>{
   for(const q of team()){
    if(q.ride||q.id===rider?.id||Math.hypot(x-q.x,z-q.z)>62)continue;
    const car=fleet[q.car-1],color=colors[q.id];
+   if(night&&q.need&&q.health>0){
+    const h=briarGround(q.x,q.z)+2.48+.06*Math.sin(t*5);
+    for(const offset of [-.105,0,.105]){
+     box(q.x+offset*Math.cos(yaw),h,q.z+offset*Math.sin(yaw),.071,.23,.071,'#ffd466',6);
+    }
+   }
    if(car)movingVehicle(car,q.x,q.z,q.yaw,false);
    else{
     const o=q.outfit||castMember(q.id,color,'crew');
