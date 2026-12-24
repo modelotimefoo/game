@@ -206,7 +206,7 @@ function districtMiniMap(){
   if(key)ctx.drawImage(canvas,0,0);
  }
  for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),p.crew?12:8,p.crew?'#ffda7d':'#87baff');
- StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);Crew.map(ctx,X,Z);
+ StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);gadgetMap(ctx,X,Z);Crew.map(ctx,X,Z);
  if(County.air){
   const q=County.air,goal=q.seen||q.returning?q.home:[-35,-107];
   ctx.beginPath();ctx.arc(X(goal[0]),Z(goal[1]),9,0,Math.PI*2);

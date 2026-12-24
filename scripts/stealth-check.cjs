@@ -53,7 +53,7 @@ const assert=require('node:assert/strict');
    return hidden;
   });
   if(process.env.CAPTURE)await p.screenshot({path:'/tmp/stealth.jpg'});
-  assert.equal(await p.evaluate(()=>{Patrol.clear();districtMiniMap();return $('routeCue').textContent;}),'Gold: you · Mint: destination');
+  assert.equal(await p.evaluate(()=>{Patrol.clear();districtMiniMap();return $('routeCue').textContent;}),'');
   console.log('Sight, smoke, cover, map clipping, footsteps, horn and concealment passed',result);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}

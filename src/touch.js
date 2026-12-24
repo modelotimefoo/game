@@ -3,8 +3,8 @@ const TouchPad=(()=>{
  const root=document.documentElement;
  const enabled=matchMedia('(pointer: coarse)').matches;
  const api={enabled,forward:0,side:0,sprint:false,reset,update,hints,
-  help:'<p>Drag the left stick to move. Push to the rim to sprint. Swipe to look, or drag Fire to aim while firing. Tap a slot to equip. In cars, steer with the stick and hold Gas or Reverse.</p>',
-  tour:['Drag the stick to move. Swipe to look.','Tap View to switch cameras.','Face the door by the phone. Tap Use.','Walk out onto Briar Street.','Tap Map, then Shops and Milepost Market.','Follow the mint route. Tap Use at the counter.']};
+  help:'<p>Drag the left stick to move. Push to the rim to sprint. Swipe to look, or drag Fire to aim while firing. Tap a slot to equip. Drag Throw to aim and release to toss. In cars, steer with the stick and hold Gas or Reverse.</p>',
+  tour:['Drag the stick to move. Swipe to look.','Tap the camera icon to switch views.','Face the door by the phone. Tap Use.','Walk out onto Briar Street.','Tap the map icon, then Shops and Milepost Market.','Follow the mint route. Tap Use at the counter.']};
  const pad=document.createElement('div');
  pad.id='touchPad';pad.hidden=true;
  const pointers=new Map();
@@ -16,7 +16,7 @@ const TouchPad=(()=>{
   bar=document.getElementById('hotbar');
   document.addEventListener('pointerdown',press);
   document.addEventListener('pointermove',move);
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>release(e.pointerId));
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>release(e.pointerId,type==='pointerup'));
   window.addEventListener('blur',reset);
   window.addEventListener('resize',reset);
   document.addEventListener('visibilitychange',reset);
@@ -29,9 +29,13 @@ const TouchPad=(()=>{
  function key(code,on){
   document.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,bubbles:true,cancelable:true}));
  }
- function release(id){
+ function release(id,commit=false){
   const p=pointers.get(id);if(!p)return;
   pointers.delete(id);p.el.classList.remove('held');
+  if(p.gadget){
+   if(commit&&mode==='play'&&!driving&&slot===p.slot&&held()===p.gadget){key('KeyF',true);key('KeyF',false);}
+   return;
+  }
   if(p.code==='stick'){
    api.forward=api.side=0;api.sprint=false;stick.style.transform='';
   }else if(p.code==='aim')scoped=false;
@@ -61,6 +65,7 @@ const TouchPad=(()=>{
   if(code==='stick'){
    const r=el.getBoundingClientRect();p.r=r.width*.36;p.x=r.left+r.width/2;p.y=r.top+r.height/2;move(e);
   }else if(code==='aim')scoped=true;
+  else if(code==='KeyF'&&throwable(held())){p.gadget=held();p.slot=slot;}
   else if(code!=='look')key(code,true);
  }
  function move(e){
@@ -77,6 +82,38 @@ const TouchPad=(()=>{
    yaw=(yaw+dx*k)%(Math.PI*2);pitch=clamp(pitch-dy*k,-1.48,1.48);p.x=e.clientX;p.y=e.clientY;
   }
  }
+ const icons={
+  pause:'M8 5v14M16 5v14',
+  KeyM:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',
+  KeyB:'M3 8h4l2-3h6l2 3h4v12H3zM16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  aim:'M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+  Jump:'M12 20V4M5 11l7-7 7 7',
+  Crouch:'M5 10l7 7 7-7M5 21h14M12 3v13'
+ };
+ function button([code,label]){
+  const path=icons[label]||(code==='KeyB'&&driving?null:icons[code]);
+  const svg=path?'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>':'';
+  return '<button type="button" data-code="'+code+'"'+(svg?' aria-label="'+label+'" title="'+label+'"':'')+'>'+(svg||label)+'</button>';
+ }
+ function contextual(){
+  function show(code,visible){
+   const el=pad.querySelector('[data-code="'+code+'"]');
+   if(el&&el.hidden===!!visible&&!el.classList.contains('held'))el.hidden=!visible;
+  }
+  if(County.air){show('KeyM',false);show('KeyB',false);return;}
+  if(Crew.passenger)return;
+  if(driving){
+   show('KeyE',Rides.actionLabel()!=='Use');
+   return;
+  }
+  const gun=selected(),k=held();
+  show('aim',gun&&!carry);
+  show('KeyR',carry||survival?.city&&Blackout.tradeReady()||gun&&(backupSlot()>=0||mag[gun]<arms[gun].mag&&stock[gun]>0));
+  show('KeyF',carry||gun||utility[k]);
+  show('KeyH',raid||survival?.city||StreetLife.canShove());
+  show('KeyG',hub&&!raid&&!ofloor&&!districtInterior&&!carry&&
+   (Crew.city||Rides.hint()||!survival&&vehicleState().active&&!cityDefenseArea(x,z)&&!nearMart()));
+ }
  function update(){
   if(!api.enabled)return;
   if(mode!=='play'){if(layout)reset();return;}
@@ -91,27 +128,27 @@ const TouchPad=(()=>{
    if(button&&button.textContent!==label)button.textContent=label;
   }
   const action=pad.querySelector('[data-code=KeyF]');
-  if(action)action.textContent=carry?'Place':utility[held()]?'Use item':'Fire';
+  const primary=carry?'Place':throwable(held())?'Throw':utility[held()]?'Use item':'Fire';
+  if(action&&action.textContent!==primary)action.textContent=primary;
   if(!driving&&!carry){
    const r=pad.querySelector('[data-code=KeyR]');
    const label=survival?.city&&Blackout.tradeReady()?'Trade':backupSlot()>=0?'Swap':'Reload';
    if(r&&r.textContent!==label)r.textContent=label;
   }
-  if(layout===next){reviveButton();return;}
+  if(layout===next){contextual();reviveButton();return;}
   // Preserve held pedals and steering as the delivery or wave state changes.
   if(layout&&layout.split('/').slice(0,6).join('/')===next.split('/').slice(0,6).join('/')){
-   layout=next;extras(run,wave);return;
+   layout=next;extras(run,wave);contextual();return;
   }
   reset();layout=next;
-  const button=([code,label])=>'<button type="button" data-code="'+code+'">'+label+'</button>';
-  const top=[['pause','Pause'],['KeyM','Map'],['KeyB',driving?'Rear':'View'],['KeyT','End tour'],['KeyN','Ready'],['KeyJ','Greet'],['KeyX','Pack']];
-  const left=driving?[['KeyH','Horn'],['KeyG','Exit']]:[['KeyC','Crouch'],['Space','Jump'],['KeyH','Shove']];
+  const top=[['pause','Pause'],['KeyM','Map'],['KeyB',driving?'Rear':'View'],['KeyT','End tour'],['KeyN','Ready']];
+  const left=driving?[['KeyH','Horn'],['KeyG','Exit']]:[['KeyC','Crouch'],['Space','Jump'],['KeyH','Shove'],['KeyJ','Greet'],['KeyX','Pack']];
   const right=County.air?[['KeyS','Slow'],['KeyW','Thrust'],['KeyE','Drop']]:driving?[['KeyR','Run'],['KeyE',Rides.actionLabel()],['KeyS','Reverse'],['Space','Brake'],['KeyW','Gas']]:
-   [['KeyR',carry?'Rotate':survival?.city&&Blackout.tradeReady()?'Trade':backupSlot()>=0?'Swap':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':utility[held()]?'Use item':'Fire']];
+   [['KeyR',carry?'Rotate':survival?.city&&Blackout.tradeReady()?'Trade':backupSlot()>=0?'Swap':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':throwable(held())?'Throw':utility[held()]?'Use item':'Fire']];
   pad.innerHTML='<div class="padTop">'+top.map(button).join('')+'</div><div class="padLeft">'+left.map(button).join('')+'</div><div data-code="stick" aria-label="Movement stick"><i></i></div><div class="padRight">'+right.map(button).join('')+'</div>';
   stick=pad.querySelector('i');pad.hidden=false;
   pad.classList.toggle('wheel',driving);
-  pad.querySelector('[data-code=KeyJ]').hidden=pad.querySelector('[data-code=KeyX]').hidden=true;
+  if(!driving)pad.querySelector('[data-code=KeyJ]').hidden=pad.querySelector('[data-code=KeyX]').hidden=true;
   const hide=(k,v)=>{pad.querySelector('[data-code="'+k+'"]').hidden=v;};
   hide('KeyG',!driving&&(!hub||!!raid||!!survival&&!survival.city));
   if(County.air||Crew.passenger)hide('KeyH',true);
@@ -119,7 +156,7 @@ const TouchPad=(()=>{
    pad.querySelector('.padRight').style.display='none';
    pad.querySelector('[data-code=stick]').style.display='none';
   }
-  extras(run,wave);
+  extras(run,wave);contextual();
   reviveButton();
  }
  function reviveButton(){
@@ -140,11 +177,13 @@ const TouchPad=(()=>{
   const greet=pad.querySelector('[data-code="KeyJ"]'),pack=pad.querySelector('[data-code="KeyX"]');
   const street=$('streetStatus'),goal=$('goal');
   const showGreet=!street.hidden&&street.textContent.includes('Greet');
+  if(showGreet)street.textContent=street.textContent.replace('J Greet · H Shove','Greet · Shove');
   const showPack=hub&&!raid&&!survival&&!driving&&biz().deco?.some(o=>o.f===ofloor&&Math.hypot(o.x-x,o.z-z)<1.8);
-  if(greet.hidden===showGreet)greet.hidden=!showGreet;
-  if(pack.hidden===showPack)pack.hidden=!showPack;
-  const text=goal.textContent.replace('E interact · V place décor · X move décor','Tap Use to interact').replace('M district map · E interact','Map · Use').replace('V place · Q/R rotate 22.5° · X pick up','Place · Rotate · Pack').replace('Hold B to look back · Space to brake · G to park','Steer left · Hold Gas · Exit to park').replace('E interact','Tap Use').replace('E · Drop','Tap Drop').replace('G to land','Exit to land');
-  if(text!==goal.textContent)goal.textContent=text;
+  if(greet&&greet.hidden===showGreet)greet.hidden=!showGreet;
+  if(pack&&pack.hidden===showPack)pack.hidden=!showPack;
+  const text=goal.textContent.replace(' · M district map · E interact','').replace('E interact · V place décor · X move décor','Tap Use to interact').replace('M district map · E interact','Map · Use').replace('V place · Q/R rotate 22.5° · X pick up','Place · Rotate · Pack').replace('Hold B to look back · Space to brake · G to park','Steer left · Hold Gas · Exit to park').replace('E interact','Tap Use').replace('E · Drop','Tap Drop').replace('G to land','Exit to land');
+  const brief=text===$('zone').textContent?'':text;
+  if(brief!==goal.textContent)goal.textContent=brief;
   const el=$('hint'),s=el.textContent;
   if(s.includes('[')||s.includes('Space'))el.textContent=s.replace('[E] Local ·','Local ·').replace('[E] Sell for','Sell for').replace('[R] County run','Run').replaceAll('[E]',driving?Rides.actionLabel()+' ·':'Use ·').replaceAll('[G]',Crew.passenger?'':'Ride ·').replaceAll('[R]','Run ·').replace('Space · Brake','Brake');
  }

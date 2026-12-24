@@ -166,6 +166,8 @@ Choose Guided tutorial on the title screen to practice moving, switching views, 
 
 Police appear on foot in free roam following a street incident. Patrol stars are separate from the store streak. A citation deducts $45 per patrol level up to the available balance and forfeits pending getaway cash. Patrol units are transient.
 
+Equip a smoke canister or sound decoy to preview the arc and landing ring. Look down for a shorter toss. Press F or click to throw. On touchscreens, drag Throw to aim and release to toss. A blocked throw keeps the item. The spent slot counts down the effect. On the street, mint marks smoke and the dashed gold ring shows how far a decoy can attract searching officers.
+
 When police lose sight of you, the minimap shows each searching officer’s view in orange. Slip behind them and crouch to shrink the detection halo. Moving vehicles and horns draw attention from farther away. Break sight with cover or smoke, then leave the dashed amber circle and crouch still or park quietly to clear the search twice as fast.
 
 The Web Audio score uses original programmed melodies, bass, chords and percussion with separate location arrangements. Engines, tyre sounds, footsteps and sirens use the master channel. Music volume is adjustable separately. All sound starts after a user interaction.

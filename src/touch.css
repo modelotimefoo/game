@@ -81,3 +81,43 @@
 @media(orientation:landscape) and (min-width:611px){
  .touch #hud:has(#stance.dashboard:not([hidden])) #combatMessages{bottom:calc(var(--b) + 84px)}
 }
+
+/* Keep thumb targets anchored when a contextual action disappears. */
+#touchPad button{display:grid;place-items:center;box-sizing:border-box;text-align:center;background:#071a22a6;border-color:#d8f6ff60}
+#touchPad button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#touchPad .padTop{gap:2px;padding:0 2px;background:#081923b8;border-radius:15px}
+#touchPad .padTop button{background:none;border:0;box-shadow:none;width:44px}
+#touchPad .padTop button.held{background:#73f6d93b}
+#touchPad .padRight{grid-template-rows:repeat(2,var(--btn))}
+#touchPad .padRight button:nth-child(1){grid-area:1/1}
+#touchPad .padRight button:nth-child(2){grid-area:1/2}
+#touchPad .padRight button:nth-child(3){grid-area:1/3}
+#touchPad .padRight button:nth-child(4){grid-area:2/2}
+#touchPad .padRight button:last-child{grid-area:2/3;background:#125f54dc;color:#eefffb;border-color:#9dfcec}
+#touchPad .padLeft{flex-wrap:wrap-reverse;max-width:calc(3 * var(--btn) + 12px)}
+#touchPad .padLeft :is([data-code=KeyJ],[data-code=KeyX]){border-radius:14px}
+.touch #hud #hotbar [data-empty]{opacity:.45}
+.touch #hud #hotbar [data-empty] b{font-size:0}
+.touch #hud #hotbar [data-empty] b:after{content:'–';font-size:11px}
+.touch #districtMapHud:not(.expanded) #routeCue:empty{display:none}
+@media(orientation:portrait),(max-width:610px){
+ #touchPad .padTop{max-width:140px}
+ .touch #hud:not(:has(#vitals:not([hidden]))) #stat{max-width:calc(100vw - 166px)!important;text-align:right}
+ .touch #hud #stat{max-width:55vw!important}
+}
+
+@media(orientation:landscape) and (max-width:610px){
+ #touchPad .padLeft{bottom:calc(var(--b) + 119px)}
+ #touchPad [data-code=stick]{bottom:calc(var(--b) + 4px);width:102px;height:102px}
+ #touchPad .padRight{bottom:calc(var(--b) + 4px)}
+ .touch #hotbar{width:224px}
+ .touch #combatMessages{bottom:calc(var(--b) + 54px);width:41vw}
+ .touch #hud:has(#stance.dashboard:not([hidden])) #combatMessages{bottom:calc(var(--b) + 83px)}
+ .touch #hint{max-width:43vw}
+ .touch #districtMapHud:not(.expanded) canvas{width:70px;height:70px}
+ .touch #districtMapHud:not(.expanded){width:80px}
+}
+@media(orientation:portrait) and (max-width:355px){
+ .touch #vitals{transform:scale(.76)}
+ .touch #hud #goal{max-width:56vw!important}
+}

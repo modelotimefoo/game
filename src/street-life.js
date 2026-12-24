@@ -224,5 +224,5 @@ const StreetLife=(()=>{
    (nearby.person?.[0]||'Resident')+(duration?'  /  H Shove':'  /  J Greet · H Shove'):duration?'Street disturbance · −20% demand for '+duration+' game min':'';
   if(msg){e.hidden=false;e.textContent=msg;}
  }
- return {route,reset,scatter,residents,injured,greet,shove,react,pose,reach,affected,status};
+ return {canShove:()=>outside()&&!!target(true),route,reset,scatter,residents,injured,greet,shove,react,pose,reach,affected,status};
 })();

@@ -136,11 +136,24 @@ const Blackout=(()=>{
  }
  function best(){if(Careers.signedIn)return (survival?.career||profile).blackoutBest||0;try{return +localStorage.getItem('briar-blackout-best')||0;}catch{return 0;}}
  function help(){
+  if(TouchPad.enabled)return panel('BLACKOUT / ENDLESS','Briar After Dark',
+   '<p>Survive endless rounds with a separate loadout. Your campaign save stays safe.</p>'+
+   '<p>Drag Fire to aim and shoot. Tap Use to pick up gear. Hold Ready to start the next round early.</p>'+
+   '<details><summary>Weapons, perks and defenses</summary>'+legend()+
+   '<p>Follow the cyan beam. Spend 950 points on a roll, then tap Use for an open slot or Trade to replace your weapon within 12 seconds. The box moves every third roll.</p>'+
+   '<p>Tap Use twice at neon machines for perks. Gold sites give you one free build per round. Purple shields mark supplies. Walk over glowing drops to collect them.</p></details>'+
+   '<p>Best round <b>'+best()+'</b></p>',[['Start survival',start],['Back',main]]);
   panel('BLACKOUT / ENDLESS','Briar After Dark','<div class="survive-lead">No extraction. Survive one more round.</div><p>WASD to move · H to shove · E to interact · G to drive · M for the map</p>'+legend()+'<p>Hit infected head-on at speed. Heavy infected can stop your car. Drive north to Orchard Vale and Northwind Airfield. The cyan beam marks the mystery box. Roll for 950 pts. Use again to take your weapon within 12 seconds, or trade with R. The box moves every third roll. Neon machines sell perks that last this run. Press Use twice to buy. Gold markers are defense sites. Earn a free build each round. Traps pause between waves. Purple shields mark indoor supplies. Walk over glowing power-ups for ammo, armor, double points or slower infected. Avoid fires.</p><p>Best round <b>'+best()+'</b> · Campaign save stays separate.</p>',[['Start survival',start],['Back',main]]);
  }
  function legend(){return '<div class="survive-key">'+Object.entries({crate:'Mystery box',wall:'Wall buy',drop:'Pickup',build:'Build',car:'Car',supply:'Supply',perk:'Perk machine',boost:'Power-up'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
  function pauseMenu(err){
-  panel('BLACKOUT / PAUSED','Round '+survival.wave,legend()+'<p>E to interact · G to drive · R to reload · H to shove · M to expand map</p><p>Wall racks refill owned weapons for up to 150 points. Duplicate pickups add ammo without switching weapons.</p><p>Hold N between rounds to shorten the break. The last three infected pulse on the map.</p><p>'+survival.total+' cleared · '+survival.points+' points</p>',[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]]);
+  const actions=[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]];
+  if(TouchPad.enabled)return panel('BLACKOUT / PAUSED','Round '+survival.wave,
+   '<p>'+survival.total+' cleared · '+survival.points+' points</p>'+
+   '<p>Tap the map icon to expand. Watch for the final three infected pulsing on the map.</p>'+
+   '<details><summary>Map key and controls</summary>'+legend()+
+   '<p>Tap Ride near a vehicle. Tap Use at a wall rack to refill for up to 150 points. Hold Ready between rounds to shorten the break.</p></details>',actions);
+  panel('BLACKOUT / PAUSED','Round '+survival.wave,legend()+'<p>E to interact · G to drive · R to reload · H to shove · M to expand map</p><p>Wall racks refill owned weapons for up to 150 points. Duplicate pickups add ammo without switching weapons.</p><p>Hold N between rounds to shorten the break. The last three infected pulse on the map.</p><p>'+survival.total+' cleared · '+survival.points+' points</p>',actions);
  }
  function start(){
   if(survival)return;
@@ -188,7 +201,7 @@ const Blackout=(()=>{
    s.drops.push({kind:'drop',x:p.x,z:p.z,key,until:Infinity});
   }
   s.drops.push({kind:'drop',key:'mp5',x:0,z:-282,until:Infinity});
-  play();Dispatch.say('night');notice('Briar After Dark · E to pick up · M for map');hud();
+  play();Dispatch.say('night');notice(TouchPad.enabled?'Tap Use to pick up gear · Tap the map icon to expand':'Briar After Dark · E to pick up · M for map');hud();
  }
  function roll(s){
   s.rolls=(s.rolls||0)+1;
