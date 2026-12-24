@@ -69,3 +69,11 @@
 }
 #touchPad button.revive{background:#942832ed;border:2px solid #ffbcb4;color:white;box-shadow:0 0 14px #ff514e88}
 #crewTray #giveAmmo{grid-column:1/-1;color:#ffe3a0;border-color:#ebbc5f;background:#392e1b}
+.touch #combatMessages{bottom:calc(var(--b) + 65px);width:min(45vw,calc(100vw - 390px))}
+.touch #hud #combatMessages :is(#feed,#radioCaption){font-size:11px;padding:3px 6px}
+@media(orientation:portrait),(max-width:610px){
+ .touch #combatMessages{bottom:calc(var(--b) + 248px);width:88vw}
+}
+@media(orientation:portrait) and (max-height:740px){
+ .touch #combatMessages{bottom:55%;width:86vw}
+}

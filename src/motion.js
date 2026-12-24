@@ -310,7 +310,23 @@ const CombatHUD=(()=>{
   sync();
   confirmation={target,critical,device,at:t};
  }
- function draw(heading){
+ function sight(projection){
+  const el=$('cross'),id=selected();
+  const armed=!!(id&&!driving&&!survival?.down&&!survival?.swing);
+  el.classList.toggle('armed',armed);
+  if(!armed)return;
+  const loading=reloadId===id&&reload>t;
+  const gap=Math.round(clamp((scoped?3:5)+shotSpread(arms[id])*projection*innerHeight*.5,3,28));
+  const state=loading?'loading':!mag[id]?'dry':mag[id]<=Math.floor(arms[id].mag*.2)?'low':'ready';
+  const progress=loading?Math.round(360*clamp(1-(reload-t)/Math.max(.01,reloadDuration),0,1)):0;
+  const stamp=state+'|'+gap+'|'+progress;
+  if(el.dataset.stamp===stamp)return;
+  el.dataset.stamp=stamp;el.dataset.ammo=state;
+  el.style.setProperty('--gap',gap+'px');
+  el.style.setProperty('--sweep',progress+'deg');
+ }
+ function draw(heading,projection=1){
+  if(mode==='play')sight(projection);
   sync();
   const show=mode==='play';
   const arcs=$('incoming').children;
@@ -328,6 +344,10 @@ const CombatHUD=(()=>{
   if(!q||!show||t-q.at>.29){marker.hidden=true;return;}
   const down=!q.device&&(q.target.dead||q.target.h<=0||Falls.dead(q.target));
   const age=t-q.at;
+  if(down&&!q.confirmed){
+   q.confirmed=true;
+   tone(q.critical?1240:820,q.critical?820:490,.085,.036,'sine');
+  }
   marker.hidden=false;
   marker.classList.toggle('critical',q.critical);
   marker.classList.toggle('down',down);
@@ -350,7 +370,8 @@ function combatReadout(){
  const low=!!(gun&&!loading&&rounds<=Math.max(1,Math.floor(gun.mag*.2)));
  const remaining=loading?Math.ceil((reload-t)*10):0;
  const percent=loading?Math.round(100*clamp(1-(reload-t)/Math.max(.01,reloadDuration),0,1)):0;
- const stamp=[hp,armor,id,rounds,reserve,remaining,percent].join('|');
+ const spare=low?backupSlot():-1,trade=!!(low&&survival?.city&&Blackout.tradeReady());
+ const stamp=[hp,armor,id,rounds,reserve,remaining,percent,spare,trade,TouchPad.enabled].join('|');
  if(panel.dataset.state===stamp)return;
  panel.dataset.state=stamp;
  panel.classList.toggle('critical',hp<=30);
@@ -365,6 +386,6 @@ function combatReadout(){
  $('magValue').textContent=rounds;
  $('reserveValue').textContent=reserve===Infinity?'∞':reserve;
  $('gunState').textContent=loading?'Reload '+(remaining/10).toFixed(1)+'s':
-  low?(reserve?'R · Reload':rounds?'Low ammo':'Empty'):gun.name;
+  low?(trade?'Trade':reserve?(TouchPad.enabled?'Tap Reload':'R · Reload'):rounds?'Low ammo':spare>=0?(TouchPad.enabled?'Tap Swap':'R · Swap'):'Empty'):gun.name;
  panel.style.setProperty('--loaded',(loading?percent:100*clamp(rounds/gun.mag,0,1))+'%');
 }

@@ -88,9 +88,10 @@ const TouchPad=(()=>{
   }
   const action=pad.querySelector('[data-code=KeyF]');
   if(action)action.textContent=carry?'Place':utility[held()]?'Use item':'Fire';
-  if(survival?.city&&!driving){
+  if(!driving&&!carry){
    const r=pad.querySelector('[data-code=KeyR]');
-   if(r)r.textContent=Blackout.tradeReady()?'Trade':'Reload';
+   const label=survival?.city&&Blackout.tradeReady()?'Trade':backupSlot()>=0?'Swap':'Reload';
+   if(r&&r.textContent!==label)r.textContent=label;
   }
   if(layout===next){reviveButton();return;}
   // Preserve held pedals and steering as the delivery or wave state changes.
@@ -102,7 +103,7 @@ const TouchPad=(()=>{
   const top=[['pause','Pause'],['KeyM','Map'],['KeyB',driving?'Rear':'View'],['KeyT','End tour'],['KeyN','Ready'],['KeyJ','Greet'],['KeyX','Pack']];
   const left=driving?[['KeyH','Horn'],['KeyG','Exit']]:[['KeyC','Crouch'],['Space','Jump'],['KeyH','Shove']];
   const right=County.air?[['KeyS','Slow'],['KeyW','Thrust'],['KeyE','Drop']]:driving?[['KeyR','Run'],['KeyE','Use'],['KeyS','Reverse'],['Space','Brake'],['KeyW','Gas']]:
-   [['KeyR',carry?'Rotate':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':utility[held()]?'Use item':'Fire']];
+   [['KeyR',carry?'Rotate':survival?.city&&Blackout.tradeReady()?'Trade':backupSlot()>=0?'Swap':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':utility[held()]?'Use item':'Fire']];
   pad.innerHTML='<div class="padTop">'+top.map(button).join('')+'</div><div class="padLeft">'+left.map(button).join('')+'</div><div data-code="stick" aria-label="Movement stick"><i></i></div><div class="padRight">'+right.map(button).join('')+'</div>';
   stick=pad.querySelector('i');pad.hidden=false;
   pad.classList.toggle('wheel',driving);

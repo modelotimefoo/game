@@ -8,6 +8,10 @@ Azzurro Batic recorded the eight announcer clips in [AAron – Aussie Announcer]
 
 This repository contains the source for the browser-based city and business simulation.
 
+## Combat controls
+
+The sight widens with spread and tightens as your aim settles. An amber tick warns of low ammo, red marks an empty magazine, and the mint ring shows reload progress. Press **R** or tap **Reload** to reload early. With no rounds left in the gun or its reserves, **R** or **Swap** selects the next loaded weapon in your belt. A live mystery box trade takes priority while you are beside the prize.
+
 ## Run locally
 
 The project is static and does not require a package install. From the repository root, start a local web server:
