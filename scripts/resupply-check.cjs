@@ -34,7 +34,7 @@ const assert=require('node:assert/strict');
    mag.mp5=stock.mp5=0;Blackout.hud();check(key(1).state==='empty','empty warning');
    s.points=150;visit(rack);Blackout.use();$('buttons').firstChild.click();
    check(!s.points&&stock.mp5===60&&mag.mp5===30,'full refill');
-   s.rolls=2;check(visit(s.box).includes('Moves after roll'),'box prompt');
+   s.rolls=2;check(visit(s.box).includes('15% move chance'),'box prompt');
    return {slots:s.bar,points:s.points};
   }));
   assert.deepEqual(errors,[]);

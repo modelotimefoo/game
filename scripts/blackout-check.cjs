@@ -27,6 +27,7 @@ const assert=require('node:assert/strict');
     check(playerClear(x,z)&&Blackout.nearby()===o,'inaccessible '+JSON.stringify(o));
    }
    const visit=o=>{x=o.x;z=o.z;use();};
+   check(!s.drops.length,'free weapons');s.drops.push({kind:'drop',key:'usp',x:3,z:12,until:t+32});
    visit(s.drops[0]);check(held()==='usp','pickup');
    visit(s.box);check(s.points===500&&!s.prize,'cost');
    s.points=950;visit(s.box);check(s.rolls===1&&!s.points&&s.prize&&mode==='play','box');

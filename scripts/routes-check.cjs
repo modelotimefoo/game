@@ -23,19 +23,19 @@ const assert=require('node:assert/strict');
    await p.evaluate(()=>Blackout.map());
    const r=await p.locator('#districtMini').boundingBox();
    if(process.env.CAPTURE)await p.screenshot({path:'/tmp/routes'+width+'.jpg'});
-   await p.touchscreen.tap(r.x+r.width*.72,r.y+r.height*187/496);
+   await p.touchscreen.tap(r.x+r.width*.72,r.y+r.height*267/496);
    assert.deepEqual(await p.evaluate(()=>{
     Blackout.map();
     return [survival.pin?.name,survival.pin?.q.z< -100,survival.pin?.end>=0,$('districtMapHud').classList.contains('expanded')];
    }),['Pulse Pop',width===390,true,false]);
   }
-  for(const key of ['2','3','4','5','6','7','1']){
+  for(const key of ['2','3','4','5','1']){
    await p.keyboard.press('m');await p.keyboard.press(key);
    const result=await p.evaluate(()=>{
     Blackout.map();
     return [slot,survival.pin?.q.kind||'crate',survival.pin?survival.pin.end>=0:true,survival.points];
    });
-   assert.deepEqual(result,[0,({1:'crate',6:'supply',7:'wall'})[key]||'perk',true,6000]);
+   assert.deepEqual(result,[0,key==='1'?'crate':'perk',true,6000]);
   }
   await p.keyboard.press('m');await p.keyboard.press('2');
   assert.equal(await p.evaluate(()=>{
@@ -62,6 +62,6 @@ const assert=require('node:assert/strict');
    if(!$('routeCue').textContent.includes('Box'))throw Error('box route recovery');
   });
   assert.deepEqual(errors,[]);
-  console.log('Touch map, north and city locations, seven shortcuts, slot preservation and perk completion passed');
+  console.log('Touch map, north and city locations, five shortcuts, slot preservation and perk completion passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

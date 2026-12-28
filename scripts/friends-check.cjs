@@ -260,8 +260,10 @@ const assert=require('node:assert/strict');
   await wait(b,()=>stock.glock===20&&!Crew.team()[0]?.need);
   for(const p of [a,b])await p.evaluate(()=>{stock.glock=40;});
   console.log('Touch and keyboard handoffs, full reserves, distance and duplicate input passed');
+  await a.evaluate(()=>{window.originalRandom=Math.random;Math.random=()=>.6;});
   await Promise.all([a,b].map(p=>p.evaluate(()=>{x=survival.box.x;z=survival.box.z;survival.points=2000;Blackout.use();})));
   await wait(a,()=>survival.rolls===2);
+  await a.evaluate(()=>{Math.random=originalRandom;delete window.originalRandom;});
   await wait(b,()=>survival.rolls===2);
   for(const p of [a,b])await p.evaluate(()=>{
    const prize=survival.prize;
@@ -271,7 +273,10 @@ const assert=require('node:assert/strict');
    x=0;z=12;
   });
   console.log('Simultaneous rolls and private pickups passed');
-  await a.evaluate(()=>Blackout.roll(survival));
+  await a.evaluate(()=>{
+   const random=Math.random;
+   try{Math.random=()=>.1;Blackout.roll(survival);}finally{Math.random=random;}
+  });
   await wait(b,()=>survival.rolls===3&&survival.moveAt>t);
   await b.evaluate(()=>{
    x=survival.box.x;z=survival.box.z;Blackout.use();

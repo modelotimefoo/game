@@ -12,10 +12,16 @@ const assert=require('node:assert/strict');
    pointerFallback=true;main();Blackout.start();survival.next=t+300;
    x=survival.box.x;z=survival.box.z+1.8;yaw=0;pitch=-.18;
    survival.points=6000;
+   // Exercise trades and expiry repeatedly at one location.
+   const roll=Blackout.use;
+   window.stay=()=>{const random=Math.random;try{Math.random=()=>.5;roll();}finally{Math.random=random;}};
+
    frame(performance.now());
   });
   const tap=code=>p.locator('[data-code="'+code+'"]').tap();
+  await p.evaluate(()=>{window.originalRandom=Math.random;Math.random=()=>.5;});
   await tap('KeyE');
+  await p.evaluate(()=>{Math.random=window.originalRandom;});
   await p.evaluate(()=>{
    const s=survival;use();
    if(!s.prize||s.points!==5050||s.bar.filter(Boolean).length!==1||mode!=='play')throw Error('spin');
@@ -28,9 +34,9 @@ const assert=require('node:assert/strict');
   await p.evaluate(()=>{
    const s=survival,check=(v,m)=>{if(!v)throw Error(m);};
    check(!s.prize&&held()!=='glock'&&slot===0&&s.drops.some(d=>d.key==='glock'&&d.ammo[0]===20),'trade');
-   selectSlot(3);use();const k=s.prize.key;t+=2;use();check(slot===3&&held()===k,'empty');
+   selectSlot(3);stay();const k=s.prize.key;t+=2;use();check(slot===3&&held()===k,'empty');
    for(let i=0;i<5;i++)if(!s.bar[i]){s.bar[i]=Object.keys(arms).find(id=>!s.bar.includes(id));ensureAmmo(s.bar[i]);}
-   selectSlot(2);const old=held();use();const prize=s.prize.key;t+=2;use();
+   selectSlot(2);const old=held();stay();const prize=s.prize.key;t+=2;use();
    check(slot===2&&held()===prize&&s.drops.some(d=>d.key===old),'full');
    t+=14;Blackout.step(.01);x=s.box.x;z=s.box.z;use();const bar=s.bar.join();
    t+=14;Blackout.step(.01);check(!s.prize&&s.bar.join()===bar,'expiry');
@@ -58,7 +64,7 @@ const assert=require('node:assert/strict');
    keys.add('KeyW');step(.02);keys.clear();check(walking>=3.59,'speed');
    Blackout.shove();check(Math.abs(s.readyAt-t-.44)<.001,'shove');
    check(!gl.getError(),'gl');
-   Blackout.end(false);Blackout.start();check(!Object.keys(survival.perks).length&&survival.drops.length===5,'reset');
+   Blackout.end(false);Blackout.start();check(!Object.keys(survival.perks).length&&survival.drops.length===0,'reset');
    return 'Spin, trade, selected empty slot, full swap, expiry, vending, four perks and reset passed';
   }));
   assert.deepEqual(errors,[]);
