@@ -105,7 +105,7 @@ const County=(()=>{
    }]),leaveLocal
   ],south?'Coral Keys':'North County');
  }
- const slips=Object.values(CoralKeys.sites).slice(0,3);
+ const slips=CoralKeys.islands.map(p=>CoralKeys.sites[p.id]);
  const pads={heli:[[32,-154],[-12,265]],plane:[[49,-201],[2,308]]};
  const buoys=[[49,102],[48,161],[47,230]];
  function parked(id){return pads[id][state().base?.[id]===1?1:0];}
@@ -121,11 +121,28 @@ const County=(()=>{
   else if(id)hangar();
   return !!(p||id);
  }
+ function yard(){
+  const vehicle=Rides.current(),wear=vehicle&&Crashes.damage();
+  localPanel('Wrecker Cay',vehicle?vehicles[vehicle].name+' · '+(wear?wear+'% damage · Salvage parts at half price':'No repairs needed'):'Select a vehicle at Briar Motors to use the lift.',[
+   wear&&['Repair vehicle · '+dollars(wear),()=>fitConfirm('Vehicle repair',wear,yard,()=>{
+    if(Rides.current()!==vehicle||Crashes.damage()!==wear||profile.bank<wear)return false;
+    cash(-wear,'Wrecker Cay repair');Crashes.repair();return true;
+   },'Restore full engine performance with salvaged parts.')],
+   leaveLocal
+  ],'Coral Keys');
+ }
+ const channel=[[49,146],[59,173],[47,202],[58,230],[49,257]];
+ const limit=20;
+ function gate(q){return q.job==='sprint'&&q.course[q.stage];}
+ function clock(q){return q.elapsed<=limit?'Bonus '+Math.ceil(limit-q.elapsed)+'s':'Base pay';}
  function marina(p){
   const destination=p===slips[2]?slips[0]:slips[2];
   localPanel(p.name,'Take a speedboat along the east coast. Slow down beside any marina and dock to step ashore.',[
    ['Pilot speedboat',()=>launch('boat','free',p)],
    ['Run contraband to '+destination.name+' · $480',()=>launch('boat','cargo',p,destination)],
+   p!==slips[1]&&['Reef Runner · Up to $950',()=>localPanel('Reef Runner','Smuggle a shipment through five lit gates in order. Dock at '+destination.name+' for $650. Beat 20 seconds for an extra $300. Dock elsewhere to quit.',[
+    ['Start run',()=>launch('boat','sprint',p,destination)],['Back',()=>marina(p)]
+   ],'Coral Keys')],
    leaveLocal
   ],'Coral Keys');
  }
@@ -137,12 +154,13 @@ const County=(()=>{
   }
   const home=boat?[41,port.z]:pads[id][+south];
   air={id,job,home,h:0,south,port,to,stage:0,returning:false,seen:false,elapsed:0,bank:0,final:false};
+  if(job==='sprint')air.course=port===slips[0]?channel:channel.slice().reverse();
   [x,z]=home;driving=true;driveSpeed=0;driveWheel=0;yaw=south&&!boat||boat&&port===slips[2]?0:Math.PI;pitch=0;scoped=false;
   districtPin=null;play();notice(instruction());
  }
  function nearestDock(){return slips.reduce((a,b)=>Math.abs(z-a.z)<Math.abs(z-b.z)?a:b);}
  function goal(){
-  if(air.id==='boat')return [41,(air.to||nearestDock()).z];
+  if(air.id==='boat')return gate(air)||[41,(air.to||nearestDock()).z];
   if(air.returning)return air.home;
   if(air.job==='keys'&&!air.seen)return buoys[air.stage];
   if(air.job==='art'&&!air.seen)return [-35,-107];
@@ -154,10 +172,11 @@ const County=(()=>{
    const p=nearestDock();
    if(Math.hypot(x-41,z-p.z)>7)return notice('Approach the boat at a marina first');
    if(Math.abs(driveSpeed)>4)return notice('Slow below 14 km/h to dock');
-   const paid=air.to===p;
+   if(air.to===p&&gate(air))return notice('Missed gate '+(air.stage+1)+' · Turn back');
+   const sprint=air.job==='sprint',paid=air.to===p?(sprint?(air.elapsed<=limit?950:650):480):0;
    air=null;driving=false;driveSpeed=0;x=p.x;z=p.z;yaw=-Math.PI/2;
-   if(paid){cash(480,'Keys · Contraband charter');heat(4);}
-   notice(paid?'Charter delivered · +$480':'Docked at '+p.name);return;
+   if(paid){cash(paid,sprint?'Keys · Reef Runner':'Keys · Contraband charter');heat(4);}
+   notice(paid?'Delivered · +'+dollars(paid):'Docked at '+p.name);return;
   }
   const q=air;
   q.south=q.job==='art'?false:q.job==='keys'&&q.seen||z>50;
@@ -168,7 +187,18 @@ const County=(()=>{
   yaw+=a*dt*(1.25+Math.min(1,Math.abs(driveSpeed)/10)*.32);
   driveSpeed+=(f*(f<0?6:22)-driveSpeed)*Math.min(1,dt*(f?1.8:3.2));
   const X=x+Math.sin(yaw)*driveSpeed*dt,Z=z-Math.cos(yaw)*driveSpeed*dt;
-  if(CoralKeys.wet(X,Z)){x=X;z=Z;}else driveSpeed=0;
+  if(CoralKeys.wet(X,Z)){x=X;z=Z;}
+  else if(CoralKeys.wet(x,Z)){z=Z;driveSpeed*=.8;}
+  else if(CoralKeys.wet(X,z)){x=X;driveSpeed*=.8;}
+  else driveSpeed=0;
+  if(q.job==='sprint'){
+   q.elapsed+=dt;
+   const target=gate(q);
+   if(target&&Math.hypot(x-target[0],z-target[1])<6){
+    q.stage++;tactile('cash',null,.48);
+    notice(gate(q)?'Gate '+q.stage+' / 5':'All clear · Dock at '+q.to.name);
+   }
+  }
  }
  function flight(dt,f,a){
   const q=air,heli=q.id==='heli';
@@ -223,6 +253,7 @@ const County=(()=>{
  }
  function cue(){
   const q=air;
+  if(q.job==='sprint')return q.stage+'/5 · '+clock(q);
   if(q.id==='boat')return q.to?q.to.name:'G · Dock at a marina';
   if(q.returning)return q.south?'Conch approach':'Northwind approach';
   if(q.job==='free')return 'G · Land nearby';
@@ -234,7 +265,8 @@ const County=(()=>{
   if(q.returning)return 'Autopilot · '+cue();
   const [a,b]=goal(),dx=a-x,dz=b-z,d=Math.ceil(Math.hypot(dx,dz)),ang=Math.atan2(dx,-dz)-yaw;
   const steer=d+' m · '+(Math.cos(ang)>.98?'Straight ahead':Math.cos(ang)<-.94?'Turn around':Math.sin(ang)>0?'Turn right':'Turn left');
-  if(q.id==='boat')return Math.hypot(x-41,z-nearestDock().z)<7&&(!q.to||q.to===nearestDock())?'Slow down · G to dock':(q.to||nearestDock()).name+' · '+steer;
+  if(gate(q))return 'Gate '+(q.stage+1)+' · '+steer;
+  if(q.id==='boat')return Math.hypot(x-41,z-nearestDock().z)<7&&(!q.to||q.to===nearestDock())?(Math.abs(driveSpeed)>4?'Slow below 14 km/h':TouchPad.enabled?'Tap Dock':'G to dock'):(q.to||nearestDock()).name+' · '+steer;
   if(q.seen)return 'Drops complete · G to land and collect';
   if(q.job==='free')return (q.south?'Northwind':'Conch Point')+' · '+steer+' · G to land nearby';
   if(inZone())return 'E · Drop now';
@@ -258,7 +290,7 @@ const County=(()=>{
   const id=stand();
   if(id)return {kind:'county',id:'pad',label:(state().owned[id]?'Pilot ':'Buy ')+fleet[id].name};
   if(z>80){
-   for(const p of Object.values(CoralKeys.sites))if(Math.hypot(x-p.x,z-p.z)<2.7)return {kind:'county',id:p.id,label:p.name+(p.id==='strip'?' · Flights':' · Speedboats')};
+   for(const p of Object.values(CoralKeys.sites))if(Math.hypot(x-p.x,z-p.z)<2.7)return {kind:'county',id:p.id,label:p.name+' · '+(p.service||'Speedboats')};
    return;
   }
   if(z>-48)return;
@@ -273,6 +305,7 @@ const County=(()=>{
   if(id==='pad')return board();
   if(CoralKeys.sites[id]){
    districtPin=null;
+   if(id==='wrecker')return yard();
    return id==='strip'?hangar():marina(CoralKeys.sites[id]);
   }
   if(!sites[id]){

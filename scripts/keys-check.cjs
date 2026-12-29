@@ -81,6 +81,54 @@ const assert=require('node:assert/strict');
    if(driving||aim()?.id!=='field'||profile.bank!==51930)throw Error('return');
    x=32;z=-154;driveToggle();if(County.air?.job!=='free')throw Error('direct boarding');
   });
+  await run(()=>{
+   County.reset();driving=false;driveSpeed=0;x=-50;z=186;yaw=0;
+   for(let a=-54;a<15;a+=.25){
+    if(!vehicleClear(a,192,-Math.PI/2,vehicles.pickup))throw Error('Bridge blocked at '+a);
+   }
+   if(vehicleClear(-35,189,0,vehicles.sedan))throw Error('Missing bridge rail');
+   Crashes.wall(9);use();
+  });
+  await click('Repair vehicle');
+  await click('No, go back');
+  const price=await run(()=>Crashes.damage());
+  assert.ok(price>0);
+  await click('Repair vehicle');await click('Yes, buy');
+  assert.deepEqual(await run(()=>[Crashes.damage(),profile.bank]),[0,51930-price]);
+  await run(()=>{play();});
+  await snap('salvage');
+  async function launch(port){
+   await p.evaluate(b=>{x=34;z=b;use();},port);
+   await click('Reef Runner');await click('Start run');
+  }
+  await launch(124);
+  await snap('runner');
+  await run(()=>{
+   x=41;z=279;driveToggle();
+   if(!County.air||County.air.stage!==0)throw Error('Skipped gates');
+   z=192;driveToggle();
+   if(driving)throw Error('Cannot abandon');
+  });
+  assert.equal(await run(()=>profile.bank),51930-price);
+  for(const port of [124,279]){
+   await launch(port);
+   const result=await run(()=>{
+    const q=County.air,bank=profile.bank;
+    if(z>200)for(let i=0;i<525;i++)driveStep(.04,0,0);
+    // Steer with normal inputs and brake on approach, without snapping to gates.
+    for(let i=0;i<800;i++){
+     const [a,b]=County.goal(),dx=a-x,dz=b-z,d=Math.hypot(dx,dz);
+     const ang=Math.atan2(dx,-dz)-yaw;
+     const turn=clamp(4*Math.atan2(Math.sin(ang),Math.cos(ang)),-1,1);
+     if(q.stage===5&&d<6&&driveSpeed<4)break;
+     driveStep(.04,q.stage===5&&d<10?0:Math.cos(ang)>.85?.7:.3,turn);
+    }
+    driveToggle();
+    return [q.stage,driving,profile.bank-bank,q.elapsed,x,z];
+   });
+   assert.deepEqual(result.slice(0,3),[5,false,port===124?950:650],JSON.stringify(result));
+   console.log('Reef Runner',port,result);
+  }
   assert.deepEqual(errors,[]);console.log('Island paths, speedboat, offshore drops, flight and landing passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

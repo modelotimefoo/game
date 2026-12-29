@@ -85,7 +85,21 @@ function countyMotion(){
   const b=CoralKeys.sites[p.id].z;
   if(Math.abs(z-b)<90&&!Crew.team().some(q=>q.craft?.[0]==='boat'&&Math.hypot(q.x-41,q.z-b)<10)&&(County.air?.id!=='boat'||County.air.port.id!==p.id&&Math.hypot(x-41,z-b)>12))speedboat(41,b,Math.PI,false);
  }
- if(County.air?.id==='boat'){speedboat(x,z,yaw,true);return;}
+ if(County.air?.id==='boat'){
+  const q=County.air;
+  if(q.course)for(let i=q.stage;i<Math.min(q.stage+2,q.course.length);i++){
+   const [a,b]=q.course[i],active=i===q.stage,color=active?'#70ffe3':'#fbb657';
+   for(const side of [-1,1]){
+    const u=a+side*6,h=.12*Math.sin(t*3+u);
+    atlasLathe(u,b,[[h-.65,.56],[h+.06,.43],[h+.34,.19]],'#dc5c32',4,8);
+    box(u,h+.92,b,.14,1.34,.14,'#fff4d5',4);
+    box(u,h+1.74,b,.38,.48,.38,color,6);
+    if(active)box(u,h+3.4,b,.08,3,.08,color,6);
+   }
+   if(active)for(let j=-4;j<=4;j++)box(a+j*.28,3.2+Math.abs(j)*.22+Math.sin(t*4)*.15,b,.3,.25,.23,color,6);
+  }
+  speedboat(x,z,yaw,true);return;
+ }
  const load=Scores.activeCargo();
  if(load&&Math.hypot(x-load.x,z-load.z)<38){
   // The middle storage box in each shed already blocks the player.

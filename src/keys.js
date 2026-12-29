@@ -7,7 +7,8 @@ const CoralKeys=(()=>{
   {id:'conch',name:'Conch Point',l:-28,f:242,k:316,tint:'#efc467'}
  ];
  const sites=Object.fromEntries(islands.map(p=>[p.id,{id:p.id,name:p.name,x:34,z:(p.f+p.k)/2,road:(p.f+p.k)/2}]));
- sites.strip={id:'strip',name:'Conch Airstrip',x:-9,z:278,road:278};
+ sites.wrecker={id:'wrecker',name:'Wrecker Cay',x:-50,z:186,road:192,parkX:-49,service:'Repairs'};
+ sites.strip={id:'strip',name:'Conch Airstrip',service:'Aircraft',x:-9,z:278,road:278};
  const cream='#f4edcf',deep='#234855',light='#86fff0';
  function palm(a,b,h){
   const tip=[a+.58,h,b+.22];
@@ -37,7 +38,50 @@ const CoralKeys=(()=>{
    atlasTri([a+s*3.5,3.44,b-3.6],[a+s*3.5,4.83,b],[a+s*3.5,3.44,b+3.6],c,32);
   }
  }
+ // The yard road continues straight across Beacon's west shore.
+ function salvage(batch,flat){
+  batch(-45,192,33,()=>{
+   box(-50,-.58,192,18,1,32,'#edd69e',35);
+   flat(-50,192,16,30,-.064,'#918779',31);
+   flat(-49,192,16,7,-.047,'#62676a',30);
+   box(-35.5,-.44,192,11,.76,8.4,'#957050',34);
+   for(let n=0;n<31;n++)box(-30.18-n*.355,-.067,192,.34,.07,8.3,n%3?'#b29070':'#997452',34);
+   boundary(-59,192,.18,32);
+   for(const s of [-1,1]){
+    boundary(-50,192+s*16,18,.18);
+    boundary(-41,192+s*10, .18,12);
+    box(-35.5,.32,192+s*4.1,11,.74,.2,cream,35,true);
+    for(let j=0;j<=5;j++){
+     const a=-30.25-j*2.1;
+     box(a,-.08,192+s*4.1,.31,2.08,.31,deep,34);
+     box(a,1,192+s*4.1,.32,.12,.32,'#ffd385',6);
+    }
+    palm(-56,192+s*12,5);
+    palm(-44,192+s*13,4.5);
+    for(let j=0;j<7;j++)box(-57+j*2,-.13,192+s*15.8,1.6,.6,.82,'#bcab8a',35,true);
+   }
+   // Open service shed, twin lift columns and a suspended work light.
+   for(const a of [-54,-46])for(const b of [180,187])box(a,1.95,b,.36,3.9,.36,deep,4,true);
+   box(-50,3.97,183.5,9,.28,8.3,'#b44732',46);
+   box(-50,1.9,180,8,3.8,.25,'#72a6a4',32,true);
+   box(-50,3.6,187.6,8.65,1,.24,deep,4);
+   atlasText('WRECKER CAY',-50,3.59,187.74,.135,'#ffdc88');
+   box(-50,3.72,184,3,.12,.34,light,6);
+   for(const s of [-1,1]){
+    box(-50+s*1.9,1.35,184,.4,2.7,.48,'#eeab31',4,true);
+    box(-50+s*1.45,.17,184,1.18,.34,.48,deep,4,true);
+   }
+   box(-50,.58,181,4,1.16,1,'#c3513e',4,true);
+   for(let i=0;i<4;i++)box(-50,.3+i*.23,181.52,3.5,.05,.07,cream);
+   for(let i=0;i<3;i++){
+    const a=-54+i*4;
+    box(a,1.25,201,3.3,2.5,7,['#338082','#c67a44','#46657c'][i],46,true);
+    for(const s of [-1,1])box(a+s*.84,1.25,197.44,.09,2.28,.1,cream,4);
+   }
+  });
+ }
  function build(batch,flat){
+  salvage(batch,flat);
   batch(0,200,300,()=>{
    flat(0,250,500,340,-.68,'#168595',48);
    flat(18,198,7.6,236,-.046,'#62676a',30);
@@ -92,7 +136,10 @@ const CoralKeys=(()=>{
     boundary((p.l+13)/2,edge,13-p.l,.15);
     boundary(29.5,edge,13,.15);
    }
-   boundary(p.l,b,.18,d);boundary(36,b,.18,d);
+   if(p.id==='beacon'){
+    for(const s of [-1,1])boundary(p.l,b+s*11,.18,14);
+   }else boundary(p.l,b,.18,d);
+   boundary(36,b,.18,d);
    if(i===2)boundary(18,p.k,10,.15);
    for(const s of [-1,1]){
     cottage(28,b+s*9,p.tint);
@@ -135,6 +182,7 @@ const CoralKeys=(()=>{
    draw((36+p.l)/2,b,36-p.l,p.k-p.f,'#91ae79');
    draw((36+p.l)/2,b,36-p.l,6,'#ddcf9f');
   }
+  draw(-50,192,18,32,'#b3a07f');draw(-40,192,32,8,'#ddcf9f');
   draw(18,198,8,236,'#ecdcad');draw(2,279,12,70,'#52606a');
  }
  function map(goal=destination()){
@@ -146,8 +194,9 @@ const CoralKeys=(()=>{
    if(path.length)h+='<polyline points="'+path.join(' ')+'" stroke="#70ffe3" stroke-width="2.4" stroke-linejoin="round" fill="none"/>';
   }
   for(const p of Object.values(sites)){
-   const u=p.x<0?-64:70;
-   h+='<g data-site="'+p.id+'"><rect x="'+(u-36)+'" y="'+(p.z-7)+'" width="72" height="14" rx="3" fill="#14272e"/><text x="'+u+'" y="'+(p.z+2)+'" text-anchor="middle" font-size="6" fill="white">'+p.name+'</text><circle cx="'+p.x+'" cy="'+p.z+'" r="3" fill="#ffc874"/></g>';
+   const u=p.x<0?-64:70,v=p.id==='wrecker'?163:p.z;
+   if(v!==p.z)h+='<path d="M'+u+' '+v+' L'+p.x+' '+p.z+'" stroke="#ffc874"/>';
+   h+='<g data-site="'+p.id+'"><rect x="'+(u-36)+'" y="'+(v-7)+'" width="72" height="14" rx="3" fill="#14272e"/><text x="'+u+'" y="'+(v+2)+'" text-anchor="middle" font-size="6" fill="white">'+p.name+'</text><circle cx="'+p.x+'" cy="'+p.z+'" r="3" fill="#ffc874"/></g>';
   }
   if(marked)h+='<circle cx="'+goal.x+'" cy="'+goal.z+'" r="5" stroke="#70ffe3" stroke-width="2" fill="none" pointer-events="none"/>';
   return h+'<text x="-90" y="78" fill="white" font-size="7">↑ SOUTHBANK</text><circle cx="'+x+'" cy="'+z+'" r="3" fill="#ffcd67"/></svg>';

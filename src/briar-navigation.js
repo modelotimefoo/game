@@ -32,7 +32,7 @@ const pavements=(()=>{
  return city;
 })();
 function roughGround(a,b){
- if(b>80)return Math.abs(a-18)>3.55&&!Object.values(CoralKeys.sites).some(p=>Math.abs(b-p.z)<3.3);
+ if(b>80)return Math.abs(a-18)>3.55&&!Object.values(CoralKeys.sites).some(p=>Math.abs(b-p.road)<3.3);
  if(b>=-48||Math.abs(Math.abs(a)-18)<3.55)return false;
  if(Math.abs(b+100)<3.55||Math.abs(b+170)<3.55||Math.abs(b+244)<3.55||Math.abs(b+292)<3.55)return false;
  if(b< -244&&b> -292&&(Math.abs(Math.abs(a)-48)<3.55||Math.abs(a)<13.5||Math.abs(Math.abs(a)-33)<10.5))return false;
@@ -314,7 +314,7 @@ const MapMarks=(()=>{
   wall:'M2 3L5 13L8 6L11 13L14 3',crate:'M4 5Q4 2 8 2Q12 2 12 5Q12 7 8 9V10M8 13V14'
  };
  paths.nightowl='M11 2A6 6 0 1 0 14 11Q6 12 11 2';
- for(const id of Object.keys(CoralKeys.sites))paths[id]=id==='strip'?'M8 1V14M1 9L8 5L15 9M5 15L8 13L11 15':'M1 8L8 6L15 8L12 13H4ZM5 7V3H11V7M2 15H14';
+ for(const id of Object.keys(CoralKeys.sites))paths[id]=id==='wrecker'?'M1 7L8 1L15 7V15H1ZM5 15V9H11V15':id==='strip'?'M8 1V14M1 9L8 5L15 9M5 15L8 13L11 15':'M1 8L8 6L15 8L12 13H4ZM5 7V3H11V7M2 15H14';
  for(const p of Briar.sites)if(p.kind==='row')paths[p.id]??='M2 14H14M4 13V2H12V13M6 4V12L11 14V2ZM8 8H9';
  const cache={};
  function draw(g,id,a,b,size,col='#c1f4e1'){

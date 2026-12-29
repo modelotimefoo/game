@@ -182,7 +182,7 @@ function districtDirectory(group=""){
  const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,SkyPark.site,...recent.map(id=>lookup[id])];
  function detail(p){
   const owned=cityState().lots[p.id];
-  const status=CoralKeys.sites[p.id]?(p.id==='strip'?'Aircraft':'Speedboats'):p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':p.id==='mill'||p.id==='depot'?'Ironwood jobs':'';
+  const status=CoralKeys.sites[p.id]?(p.service||'Speedboats'):p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':p.id==='mill'||p.id==='depot'?'Ironwood jobs':'';
   const tag=p.kind==='row'?StreetJobs.vaultTag(p.id):status|| (owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':''));
   return '<small>'+(tag?tag+' · ':'')+Math.ceil(Math.hypot(x-p.x,z-p.z))+' m</small>';
  }
@@ -309,7 +309,7 @@ function districtTrail(target){
   const site=Briar.byId[target.id];
   const front=site?Briar.door(site):target;
   const z=target.road??Briar.south.reduce((best,v)=>Math.abs(front.z-v)<Math.abs(front.z-best)?v:best);
-  target={...target,x:CoralKeys.sites[target.id]?18:front.x,z};
+  target={...target,x:CoralKeys.sites[target.id]?(target.parkX??18):front.x,z};
  }
  const clearance=driving?2.82:.31;
  // Keep turn-by-turn routes on roads until the driver deliberately leaves them.
