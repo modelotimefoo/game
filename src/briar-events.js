@@ -61,6 +61,7 @@ const Patrol=(()=>{
    dispatched=true;Dispatch.say('police',1,30000);Motion.dispatch(car);notice('Patrol car behind · Hold '+(TouchPad.enabled?'Rear':'B')+' to look back');
    return true;
   }
+  if(car.drift&&Math.hypot(...car.drift)>.24)return true;
   if(!driving||driveSpeed<-.1)trail=[];
   if(!driving&&!car.deployed&&gap<22&&!inSmoke(car.x,car.z,x,z)&&walkLine(car.x,car.z,x,z)&&units.every(o=>distance(o,{x,z})>14)){
    for(const side of [1,-1]){
@@ -133,14 +134,14 @@ const Patrol=(()=>{
   else{n.stun=t+.78;n.speed=0;n.reaching=false;}
   notice('Crew intervened · Move now');
  }
- function hurt(n,lethal=true,damage=100){
+ function hurt(n,lethal=true,damage=100,impulse){
   if(n.owner)return StreetNet.hit(n,lethal?damage:0);
   if(lethal){n.vital=Math.max(0,(n.vital??35)-damage);lethal=!n.vital;}
   if(!units.includes(n))return;
   Dispatch.local((lethal?'death':'damage')+(n.id%2?'F':'M'),n);
   contact=0;report(3);
   if(lethal){
-   StreetNet.lost(n.id);Falls.fall(n);units=units.filter(q=>q!==n);delay=2.8;
+   StreetNet.lost(n.id);Falls.fall(n,impulse);units=units.filter(q=>q!==n);delay=2.8;
    heat(20,'Officer down · Backup incoming');
   }else{n.stun=t+.78;n.speed=0;heat(6,'Patrol alerted');}
   StreetLife.scatter(n.x,n.z);
@@ -224,6 +225,7 @@ const Patrol=(()=>{
   }
   let near=!!car&&driving&&Math.abs(driveSpeed)<1.5&&distance(car,{x,z})<7.6&&t-car.lastSeen<.12;
   for(const n of units){
+   if(n.getUp&&Crashes.recover(n))continue;
    if(t<n.stun)continue;
    const d=Math.hypot(n.x-x,n.z-z),direct=(!seen||!inSmoke(n.x,n.z,x,z))&&walkLine(n.x,n.z,lead.x,lead.z);
    n.reaching=n.tracking&&direct&&d<(driving?3.3:1.32)&&(!driving||Math.abs(driveSpeed)<1.5);

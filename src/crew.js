@@ -318,6 +318,12 @@ const Crew=(()=>{
    const [a,b,angle,car,pose,health,active,hot]=msg.p;
    let q=peers.get(msg.id);
    if(!q){peers.set(msg.id,q={id:msg.id,x:a,z:b,yaw:angle});notice('P'+msg.id+' joined');}
+   if(!night&&q.pose===3&&(pose!==3||!active))Falls.revive(q);
+   if(!night&&active&&!car&&pose===3&&q.pose!==3&&q.outfit&&Residents.state.ready){
+    const dx=a-q.x,dz=b-q.z,k=Math.min(9,5/Math.max(.1,Math.hypot(dx,dz)));
+    Falls.remember(q,{px:q.x,pz:q.z,y:0,ang:q.yaw,motion:'idle',clock:t,o:q.outfit,index:q.outfit.index||0,reach:0});
+    Falls.fall(q,[dx*k,2.6,dz*k]);
+   }
    Object.assign(q,{a,b,angle,car,pose,health,active,hot,ride:msg.ride||0,speed:msg.speed||0,at:performance.now()});
    if(night){
     const need=msg.need;
@@ -454,7 +460,7 @@ const Crew=(()=>{
   if(badge.textContent!==text)badge.textContent=text;
   if(now-packetAt<100||socket.bufferedAmount>64000)return;
   packetAt=now;
-  const data={held:selected(),look:characterCodes(),p:[+x.toFixed(2),+z.toFixed(2),+yaw.toFixed(3),driving?fleet.indexOf(Rides.current())+1:0,walking>4?2:walking?1:0,hp,+active,+Patrol.wanted]};
+  const data={held:selected(),look:characterCodes(),p:[+x.toFixed(2),+z.toFixed(2),+yaw.toFixed(3),driving?fleet.indexOf(Rides.current())+1:0,Crashes.down?3:walking>4?2:walking?1:0,hp,+active,+Patrol.wanted]};
   if(fired){if(active)data.fire=true;fired=false;}
   if(outgoing){if(active)data.signal=outgoing;outgoing='';}
   if(!night){
@@ -599,5 +605,5 @@ const Crew=(()=>{
    box(q.x,car?2.8:2.18,q.z,.35,.08,.35,color,6);
   }
  }
- return {vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,caseHint,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,fallen,rescueTarget,rescueProgress,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
+ return {model:q=>fleet[q.car-1],vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,caseHint,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,fallen,rescueTarget,rescueProgress,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
 })();

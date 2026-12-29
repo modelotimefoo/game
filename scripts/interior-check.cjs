@@ -26,6 +26,25 @@ const assert=require('node:assert/strict');
   }
   console.log(await p.evaluate(()=>{
    const check=(v,m)=>{if(!v)throw Error(m);};
+   ofloor=0;officeBuild();cityState().lots.print=1;
+   const click=label=>{
+    const el=[...$('buttons').children].find(b=>b.textContent.startsWith(label));
+    check(el,'No '+label+' in '+$('buttons').textContent);el.click();
+   };
+   x=-7.04;z=.35;yaw=Math.PI;pitch=0;
+   check(aim()?.kind==='bizMissions','jobs focus');
+   use();click(cityLots.find(q=>q.id==='print').name);click('Back');click('Properties');
+   click(cityLots.find(q=>q.id==='print').name);click('Back to properties');click('Leave');
+   x=-8.76;check(aim()?.kind==='cityLots','properties focus');
+   x=-6.32;z=-7.43;
+   check(blocked(x,-6.48,.12),'pallet');
+   cityRear=true;officeBuild();check(walkLine(cityDoorX,-7,cityDoorX,-4),'rear door');
+   const bar=profile.bar.slice();profile.bar.fill('smoke');
+   biz().orders.push({k:'toolchest',ready:now()-10});fitLastTick=-1000;fitPoll();
+   V=[];deliveryParcels();check(V.length&&biz().orders.length===1,'waiting parcel');
+   profile.bar[4]=null;fitLastTick=-1000;fitPoll();
+   check(profile.bar[4]==='toolchest'&&!biz().orders.length,'automatic delivery');
+   profile.bar=bar;ofloor=1;officeBuild();
    const keys=Object.keys(goods);
    x=2;z=4;yaw=0;pitch=0;profile.bar[4]='toolchest';selectSlot(4);rotate=.5;
    check(placementOK(carry,...placement()),'open loft');

@@ -222,17 +222,18 @@ function neighborhoodCounter(){
   ...actions,StreetJobs.offer(d.id,neighborhoodCounter),['Leave store',leaveDistrictInterior,'back']
  ]);
 }
-function propertyCounter(id){
+function propertyCounter(id,fromBoard=false){
+ const exit=fromBoard?['Back to properties',lotsDirectory,'back']:leaveLocal;
  const lot=cityLots.find(l=>l.id===id);if(!lot)return play();
- const c=cityState(),n=c.lots[id]||0,back=()=>propertyCounter(id),price=n?Math.round(lot.cost*.65):lot.cost;
+ const c=cityState(),n=c.lots[id]||0,back=()=>propertyCounter(id,fromBoard),price=n?Math.round(lot.cost*.65):lot.cost;
  const buyer=fitBuyers[id],stock=buyer&&fitState().loot[buyer.kind];
  const purchase=()=>fitConfirm(lot.name,price,back,()=>cityBuyLot(lot),n?'Double this property’s rent.':'Unlock this business and its local jobs.');
  const deal=stock>0&&['Sell '+buyer.item.toLowerCase()+' · '+stock+' held',()=>fitTrade(id)];
  if(!n)return localPanel(lot.name,(c.tier<lot.tier?'Requires HQ tier '+lot.tier:'For sale · '+dollars(price))+' · '+dollars(profile.bank)+' available'+propertySummary(lot,n),[
-  deal,c.tier>=lot.tier&&profile.bank>=price&&['Buy property',purchase],leaveLocal
+  deal,c.tier>=lot.tier&&profile.bank>=price&&['Buy property',purchase],exit
  ]);
  const state=businessMissionState(),active=state.active;
- const board=(!active||active.id===id)&&['Mission board',()=>businessMissionPanel(id)];
+ const board=(!active||active.id===id)&&['Mission board',()=>localJobs(id,back)];
  economyTick();const r=economyRec(id);
  localPanel(lot.name,dollars(r.stash)+' in safe · '+dollars(profile.bank)+' available'+propertySummary(lot,n),[
   Scores.action(id),board,deal,['Business safe',()=>businessSafePanel(id)],['Manage property',()=>{
@@ -244,7 +245,7 @@ function propertyCounter(id){
     L.rivalPressure[id]>0&&profile.bank>=450&&['Retain customers · $450',()=>purchasePrompt('Customer campaign',450,back,'Reduce rival pressure by 18.',()=>launchLoyaltyCampaign(id))],
     ['Back',back,'back']
    ],'Property management');
-  }],leaveLocal
+  }],exit
  ]);
 }
 function dealerPanel(){
@@ -256,13 +257,18 @@ function dealerPanel(){
    ids.length>3&&['More vehicles',()=>cars(owned,page+3>=ids.length?0:page+3)],['Back',dealerPanel,'back']
   ],'Briar Motors');
  }
+ const repair=v.active&&Crashes.damage();
  const available=all.some(id=>!v.owned[id]&&biz().jobs>=vehicles[id].jobs);
  localPanel('Briar Motors',dollars(profile.bank)+' · '+(vehicles[v.active]?.name||'On foot'),[
+  repair&&['Repair '+vehicles[v.active].name+' · '+dollars(repair*2),()=>fitConfirm('Vehicle repair',repair*2,dealerPanel,()=>{
+   if(Crashes.damage()!==repair||profile.bank<repair*2)return false;
+   cash(-repair*2,'Briar Motors repair');Crashes.repair();return true;
+  },'Restore full engine performance.')],
   available&&['Browse vehicles',()=>cars(false)],all.some(id=>v.owned[id])&&['Your garage',()=>cars(true)],
   v.owned.icecream&&['Business missions',()=>businessMissionPanel('icecream')],leaveLocal
  ]);
 }
-function localJobs(id){
+function localJobs(id,back){
  const van=id==='icecream',lot=cityLots.find(q=>q.id===id),state=businessMissionState();
  const owned=van?vehicleState().owned.icecream:cityState().lots[id];
  if(!owned)return play();
@@ -292,7 +298,7 @@ function localJobs(id){
   actions.push(['Replay score',()=>startBusinessMission(id,i,true)]);
  }
  if(van&&vanIncome())actions.push(['Collect van income · '+dollars(vanIncome()),()=>{collectVanIncome();localJobs(id);}]);
- localPanel(name,info,[...actions,leaveLocal],'Mission board');
+ localPanel(name,info,[...actions,back?['Back',back,'back']:leaveLocal],'Mission board');
 }
 function localSafe(id){
  const l=cityLots.find(q=>q.id===id);if(!l||!cityState().lots[id])return play();
@@ -316,19 +322,12 @@ function localSafe(id){
 }
 function lotsDirectory(){
  const c=cityState(),income=cityRent();
- function list(owned){
-  localPanel(owned?'Owned properties':'Available properties',dollars(profile.bank)+' available',[
-   ...cityLots.filter(l=>!!c.lots[l.id]===owned&&(owned||l.tier<=c.tier)).map(l=>[
-    l.name+' · '+(owned?dollars(l.rent*c.lots[l.id])+'/min':dollars(l.cost)),()=>propertyCounter(l.id)
-   ]),['Back',lotsDirectory,'back']
-  ]);
- }
- localPanel('Property office',dollars(profile.bank)+' available',[
+ const rows=cityLots.slice().sort((a,b)=>(!!c.lots[b.id]-!!c.lots[a.id])||a.tier-b.tier||a.cost-b.cost);
+ localPanel('Properties',dollars(profile.bank)+' available · Select a listing to inspect it.',[
   income>0&&['Collect rent · '+dollars(income),()=>{cityCollect();lotsDirectory();}],
-  cityLots.some(l=>c.lots[l.id])&&['Owned properties',()=>list(true)],
-  cityLots.some(l=>!c.lots[l.id]&&l.tier<=c.tier)&&['Available properties',()=>list(false)],
-  leaveLocal
- ]);
+  ...rows.map(l=>[l.name+' · '+(c.lots[l.id]?dollars(l.rent*c.lots[l.id])+'/min':l.tier>c.tier?'HQ tier '+l.tier:dollars(l.cost)),()=>propertyCounter(l.id,true)]),
+  ['Jobs',businessMissionHub],leaveLocal
+ ],'Corsones Consulting');
 }
 
 document.addEventListener('keydown',e=>{

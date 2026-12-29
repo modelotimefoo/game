@@ -18,7 +18,7 @@ function carBody(a,b,angle,q){
 }
 function vehicleClear(a,b,angle,q){
  const intersects=carBody(a,b,angle,q);
- if(Math.abs(a)>57.8||b>77.8||b< -317)return false;
+ if(Math.abs(a)>57.8||b>315||b< -317)return false;
  // Paving is traversable. The same oriented hull hits actual street
  // furniture, buildings, fences and trees on either side of the curb.
  return !sol.some(o=>intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
@@ -32,6 +32,7 @@ const pavements=(()=>{
  return city;
 })();
 function roughGround(a,b){
+ if(b>80)return Math.abs(a-18)>3.55&&!Object.values(CoralKeys.sites).some(p=>Math.abs(b-p.z)<3.3);
  if(b>=-48||Math.abs(Math.abs(a)-18)<3.55)return false;
  if(Math.abs(b+100)<3.55||Math.abs(b+170)<3.55||Math.abs(b+244)<3.55||Math.abs(b+292)<3.55)return false;
  if(b< -244&&b> -292&&(Math.abs(Math.abs(a)-48)<3.55||Math.abs(a)<13.5||Math.abs(Math.abs(a)-33)<10.5))return false;
@@ -48,7 +49,8 @@ const roadMargins=(()=>{
  return mill.concat(bands([-18,18],60).flatMap(([a,w])=>rows.map(([l,r])=>[a,(l+r)/2,w,(r-l)/2])));
 })();
 
-const {districtCars,trafficPoint,lanePoint,lapLength,millLap}=makeTrafficLanes(Briar);
+const {districtCars,trafficPoint:lanePose,lanePoint,lapLength,millLap}=makeTrafficLanes(Briar);
+function trafficPoint(car,offset=0){return Crashes.offset(car,lanePose(car,offset));}
 // Refill a sold traffic slot only when a distant stretch of its lane is clear.
 function returnTraffic(car){
  if(!(t>=car.returnAt))return;
@@ -64,24 +66,31 @@ function returnTraffic(car){
  }
 }
 function trafficStep(dt){
+ Crashes.tick(dt);
  if(Crew.city)return Rides.moveTraffic(dt);
  for(const car of districtCars){
   if(car.mill?z> -155:z< -135)continue;
   if(car.taken){returnTraffic(car);continue;}
+  const fast=Crashes.steering(car,dt);
+  if(car.shift)continue;
   const length=car.length;
   const p=trafficPoint(car),near=trafficPoint(car,3.8);
   const obstructed=point=>{
    const q=vehicles[car.id],{x:a,z:b,yaw:angle}=point;
-   return (driving&&!County.air?carsOverlap(a,b,angle,q,{x,z,yaw},Rides.current()):Math.hypot(a-x,b-z)<3.05)||
+   return (!County.air&&!Crashes.down&&(driving?carsOverlap(a,b,angle,q,{x,z,yaw},Rides.current()):Math.hypot(a-x,b-z)<3.05))||
     (Patrol.cruiser&&carsOverlap(a,b,angle,q,Patrol.cruiser,'sedan'))||
     Rides.parked.some(o=>carsOverlap(a,b,angle,q,o));
   };
-  const wait=obstructed(near)||
-   districtCars.some(q=>!q.taken&&q!==car&&q.east===car.east&&q.mill===car.mill&&q.waterfront===car.waterfront&&(q.at-car.at+length)%length<7.1);
-  car.speed=clamp(car.speed+(wait?-10:2.3)*dt,0,4.4);
+  const wait=!fast&&(obstructed(near)||
+   districtCars.some(q=>!q.taken&&q!==car&&q.east===car.east&&q.mill===car.mill&&q.waterfront===car.waterfront&&(q.at-car.at+length)%length<7.1));
+  const cap=(fast?12.6:4.4)*(1-(car.wear||0)*.003);
+  car.speed=clamp(car.speed+(wait?-10:fast?5:2.3)*dt,0,cap);
   const at=(car.at+car.speed*dt)%length,next=trafficPoint(car,car.speed*dt);
+  if((fast||car.weave)&&(!vehicleClear(next.x,next.z,next.yaw,vehicles[car.id])||
+    districtCars.some(o=>o!==car&&!o.taken&&carsOverlap(next.x,next.z,next.yaw,vehicles[car.id],trafficPoint(o),o.id)))){car.speed=0;continue;}
+  if(Crashes.traffic(car,next))continue;
   const swept=carBody(next.x,next.z,next.yaw,vehicles[car.id]);
-  const conflict=n=>!n.dead&&(Math.hypot(next.x-n.x,next.z-n.z)<2.99||swept(n.x,n.z,.35,.35));
+  const conflict=n=>!n.dead&&!n.getUp&&(Math.hypot(next.x-n.x,next.z-n.z)<2.99||swept(n.x,n.z,.35,.35));
   if(!obstructed(next)&&!Patrol.units.some(conflict)&&!streetNPCs.some(n=>n.mood&&conflict(n)))car.at=at;
   else car.speed=0;
  }
@@ -113,7 +122,8 @@ function driveClear(a,b,angle,q){
  if(survival?.city)return Blackout.inside(a,b);
  if(Crew.vehicleBlocked(a,b,angle,q))return false;
  const hit=carBody(a,b,angle,q);
- return !streetNPCs.some(n=>!n.dead&&hit(n.x,n.z,.28,.28))&&
+ return !streetNPCs.some(n=>!n.dead&&!n.getUp&&hit(n.x,n.z,.28,.28))&&
+  !Patrol.units.some(n=>!n.getUp&&hit(n.x,n.z,.28,.28))&&
   !Patrol.cars.some(o=>carsOverlap(a,b,angle,q,o,'sedan'))&&
   !districtCars.some(o=>!o.taken&&carsOverlap(a,b,angle,q,trafficPoint(o),o.id));
 }
@@ -124,7 +134,7 @@ function playerClear(a,b){
  if(!hub||raid||survival||ofloor||districtInterior)return true;
  if(trafficAt(a,b,.31))return false;
  return ![...streetNPCs,...Patrol.units].some(n=>{
-  if(n.dead)return false;
+  if(n.dead||n.getUp)return false;
   const d=Math.hypot(a-n.x,b-n.z);
   return d<.58&&d<Math.hypot(x-n.x,z-n.z);
  });
@@ -144,6 +154,7 @@ function resetStreetNPCs(){
   for(const z of [f+1.22,k-1.22])add([[l+1.24,z],[r-1.24,z]]);
   for(const x of [l+1.21,r-1.21])add([[x,f+2.4],[x,k-2.4]]);
  }
+ for(const p of CoralKeys.islands)for(const side of [-1,1])add([[22,CoralKeys.sites[p.id].z+side*4],[32,CoralKeys.sites[p.id].z+side*4]]);
  for(const z of [-44.61,44.69])add([[-54,z],[54,z]]);
  for(const [a,b,u,v] of [[-41,-249,-25,-249],[-33,-272,-33,-285],[33,-253,33,-284],[25,-297,41,-297],[-9,-265,9,-265],[12,-272,12,-285]]){
   add([[a,b],[u,v]]);
@@ -153,6 +164,7 @@ function cityLifeTick(dt){
  if(!hub||raid||survival||districtInterior||ofloor)return;
  trafficStep(dt);
  for(const n of streetNPCs){
+  if(n.getUp&&Crashes.recover(n))continue;
   if(n.mirror&&StreetNet.walk(n,dt))continue;
   if(!n.mood&&Math.abs(n.z-z)>135)continue;
   if(StreetLife.react(n,dt))continue;
@@ -183,16 +195,17 @@ function mapRects(rect){
 }
 let miniBase;
 function districtMiniMap(){
+ const keysMap=z>65||!!County.air||destination()?.z>80;
  const county=!!Crew.code||z<-47||destination()?.z<-48;
  const chase=Patrol.wanted&&!County.air;
- const span=chase?(driving?92:64):county?174:136;
- const cx=chase?x:0,cz=chase?z:county?clamp(z,-240,0):16;
+ const span=keysMap?150:chase?(driving?92:64):county?174:136;
+ const cx=chase?x:0,cz=keysMap?clamp(z,-245,260):chase?z:county?clamp(z,-240,0):16;
  const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/span;
  const X=v=>c.width/2+(v-cx)*S,Z=v=>c.height/2+(v-cz)*S;
- const title=z< -224?'IRONWOOD':z>43?'SOUTHBANK':z<-48?'NORTH COUNTY':'BRIAR DISTRICT';
+ const title=z>80?'CORAL KEYS':z< -224?'IRONWOOD':z>43?'SOUTHBANK':z<-48?'NORTH COUNTY':'BRIAR DISTRICT';
  if(c.previousElementSibling.textContent!==title)c.previousElementSibling.textContent=title;
  // The district backdrop is fixed. Keep route, police and traffic live.
- const key=county||chase?null:c.width+'|'+Number(renovated('wing'))+'|'+Object.keys(cityState().lots).filter(id=>cityState().lots[id]).join(',');
+ const key=keysMap||county||chase?null:c.width+'|'+Number(renovated('wing'))+'|'+Object.keys(cityState().lots).filter(id=>cityState().lots[id]).join(',');
  if(key&&miniBase?.key===key)ctx.drawImage(miniBase.canvas,0,0);
  else{
   const canvas=!key?c:miniBase?.canvas||document.createElement('canvas');
@@ -200,19 +213,20 @@ function districtMiniMap(){
   const base=canvas.getContext('2d');
   base.fillStyle='#0c2025';base.fillRect(0,0,c.width,c.height);
   const draw=(a,b,w,h,fill)=>{base.fillStyle=fill;base.fillRect(X(a-w/2),Z(b-h/2),w*S,h*S);};
+  if(keysMap)CoralKeys.chart(draw);
   if(county||chase&&cz-span/2<-48)countyRects(draw);
   mapRects(draw);
-  for(const p of [...Briar.sites,SkyPark.site,...Object.values(County.sites)])if(!chase||Math.abs(p.x-cx)<span*.55&&Math.abs(p.z-cz)<span*.55)MapMarks.draw(base,p.id,X(p.x),Z(p.z),county?7:8);
+  for(const p of [...Briar.sites,SkyPark.site,...Object.values(CoralKeys.sites),...Object.values(County.sites)])if(!chase||Math.abs(p.x-cx)<span*.55&&Math.abs(p.z-cz)<span*.55)MapMarks.draw(base,p.id,X(p.x),Z(p.z),county?7:8);
   if(key)ctx.drawImage(canvas,0,0);
  }
  for(const p of Rides.parked)MapMarks.draw(ctx,'car',X(p.x),Z(p.z),p.crew?12:8,p.crew?'#ffda7d':'#87baff');
  StreetJobs.zone(ctx,X,Z);Patrol.map(ctx,X,Z);gadgetMap(ctx,X,Z);Crew.map(ctx,X,Z);
  if(County.air){
-  const q=County.air,goal=q.seen||q.returning?q.home:[-35,-107];
+  const q=County.air,goal=County.goal();
   ctx.beginPath();ctx.arc(X(goal[0]),Z(goal[1]),9,0,Math.PI*2);
   ctx.strokeStyle='#ffdc8c';ctx.lineWidth=2;ctx.stroke();
   ctx.beginPath();ctx.moveTo(X(x),Z(z));ctx.lineTo(X(goal[0]),Z(goal[1]));ctx.stroke();
-  $('routeCue').removeAttribute('style');$('routeCue').textContent=q.seen||q.returning?'G · Return to base':'Drop stolen cargo';
+  $('routeCue').removeAttribute('style');$('routeCue').textContent=County.cue();
  }else markDestination(ctx,X,Z);
  for(const n of streetNPCs)if(n.mood==='defend'||n.mood==='flee'){
   ctx.fillStyle=n.mood==='defend'?'#ff7159':'#b1d0d3';
@@ -300,6 +314,7 @@ const MapMarks=(()=>{
   wall:'M2 3L5 13L8 6L11 13L14 3',crate:'M4 5Q4 2 8 2Q12 2 12 5Q12 7 8 9V10M8 13V14'
  };
  paths.nightowl='M11 2A6 6 0 1 0 14 11Q6 12 11 2';
+ for(const id of Object.keys(CoralKeys.sites))paths[id]=id==='strip'?'M8 1V14M1 9L8 5L15 9M5 15L8 13L11 15':'M1 8L8 6L15 8L12 13H4ZM5 7V3H11V7M2 15H14';
  for(const p of Briar.sites)if(p.kind==='row')paths[p.id]??='M2 14H14M4 13V2H12V13M6 4V12L11 14V2ZM8 8H9';
  const cache={};
  function draw(g,id,a,b,size,col='#c1f4e1'){

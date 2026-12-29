@@ -4,7 +4,7 @@ const Rides=(()=>{
  const current=()=>Crew.passenger||active?.id||vehicleState().active;
  function reset(){
   pending=release=null;
-  Handling.reset();active=null;parked=[];
+  Crashes.reset();Handling.reset();active=null;parked=[];
   for(const q of districtCars){q.taken=false;delete q.returnAt;}
  }
  // Park on the shoulder nearest the counter and leave the centre lane clear.
@@ -116,7 +116,7 @@ const Rides=(()=>{
     if(!selling)release.push(x,z,yaw);
    }
    if(!selling){
-    const q={id:active.id,x,z,yaw,crew:active.crew,theft:active.theft};
+    const q={id:active.id,x,z,yaw,wear:Crashes.damage(),crew:active.crew,theft:active.theft};
     if(release){q.slot=active.slot;q.rev=active.rev+1;}
     parked.push(q);
    }
@@ -298,7 +298,7 @@ const Rides=(()=>{
   const tag=q.car||q.theft?(!Object.hasOwn(rates,q.id)?' · No buyer':cooldown()?' · Buyer in '+cooldown():' · Sellable'):'';
   return '[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name+tag;
  }
- return {actionLabel,runAvailable,stolen,cooldown,sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
+ return {actionLabel,runAvailable,stolen,cooldown,sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,body:()=>active?.car||active?.theft?.source||active,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
 })();
 
 // Road handling uses metres and seconds. Steering turns the chassis before
@@ -397,9 +397,9 @@ const Handling=(()=>{
  }
  function park(){guide=null;slip=driveWheel=0;sliding=false;}
  function reset(){rumbleAt=0;park();tracks.length=impacts.length=0;lastHit=lastSkid=hornAt=-10;}
- function impact(speed,dir,length){
+ function impact(speed,dir,length,vehicle=false){
   if(speed<2.4||t-lastHit<.4)return;
-  lastHit=t;if(speed>=4.5)Rides.loseBonus();
+  lastHit=t;if(!vehicle)Crashes.wall(speed);if(speed>=4.5)Rides.loseBonus();
   const gain=Math.min(1,speed/10);
   tone(134,40,.24,.16*gain,'triangle');
   grit(.25,.23*gain,1280);grit(.09,.15*gain,4600,.2,.034);
@@ -410,6 +410,8 @@ const Handling=(()=>{
  // vehicles can meet at any angle, not just parallel to the street grid.
  function deflect(dx,dz,dir,h,q,length){
   const travel=Math.hypot(dx,dz),speed=travel/h;
+  const hit=Crashes.contact(x+dx,z+dz,dir);
+  if(hit){impact(hit,dir,length,true);return false;}
   const axes=[0,Math.PI/2];
   const consider=o=>{
    if(Math.hypot(o.x-x,o.z-z)<6){axes.push(o.yaw,o.yaw+Math.PI/2);}
@@ -445,12 +447,13 @@ const Handling=(()=>{
  }
  function step(dt,f,a,id){
   const q=vehicles[id],bike=id==='bike',brake=keys.has('Space');
-  const max=(bike?7.2:q.kind==='van'?8.1:q.kind==='truck'?8.7:10.2)*q.speed/2.1;
+  const max=(1-Crashes.damage()*.003)*(bike?7.2:q.kind==='van'?8.1:q.kind==='truck'?8.7:10.2)*q.speed/2.1;
   const [accel,decel,response,limit,grip]=tune[id];
   const [width,,length]=fleetSize[id];
   const count=Math.max(1,Math.ceil(dt*90)),h=dt/count;
   let skid=false;
   for(let i=0;i<count;i++){
+   Crashes.shove(h,id);
    const v=Math.abs(driveSpeed),sign=Math.sign(driveSpeed);
    const dirt=dirtShare(x,z,yaw,width,length,bike);
    const traction=1-dirt*(id==='pickup'?.12:bike?.26:.38);

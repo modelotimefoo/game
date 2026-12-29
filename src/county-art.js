@@ -47,7 +47,45 @@ function countyAircraft(id,X,Y,Z,angle,active=false){
   V[k]=(off?0:X)+u*c-v*s;V[k+1]+=off?0:Y;V[k+2]=(off?0:Z)+u*s+v*c;
  }
 }
+function speedboat(X,Z,heading,moving){
+ const start=V.length,cream='#fff8df',ink='#213347';
+ const ring=(v,w,h)=>[[-w,h,v],[w,h,v],[w*.65,-.38,v],[-w*.65,-.38,v]];
+ const hull=[ring(-3.4,.05,.69),ring(-1.55,1.08,.41),ring(2.52,1.05,.4)];
+ for(let i=1;i<hull.length;i++)for(let j=0;j<4;j++){
+  const k=(j+1)%4;
+  atlasQuad(hull[i-1][j],hull[i][j],hull[i][k],hull[i-1][k],j? '#de6341':cream,4);
+ }
+ box(0,.49,.43,1.82,.17,3.75,cream);
+ box(0,.65,.9,1.55,.18,2.4,ink);
+ box(0,.97,-.56,1.59,.76,.14,'#498896',42);
+ for(const s of [-1,1]){
+  box(.52*s,.87,1.1,.56,.48,.64,cream);
+  box(.52*s,1.09,1.42,.58,.77,.12,cream);
+  box(.5*s,.32,2.72,.51,.89,.54,ink);
+  box(.93*s,.63,.43,.12,.19,3.7,'#d87739');
+  if(moving&&Math.abs(driveSpeed)>1)for(let j=0;j<14;j++){
+   const d=(j+t*16)%14;
+   const u=s*(.49+d*.155),v=2.9+d*.53,r=.12+d*.023;
+   atlasQuad([u-r,.04,v],[u+r,.04,v],[u+s*.18+r,.04,v+.63],[u+s*.18-r,.04,v+.63],j%3?'#9de2d9':'#cef1ea',6);
+  }
+ }
+ if(moving){
+  box(-.5,1.32,.86,.49,.61,.38,ink);
+  box(-.5,1.79,.78,.31,.38,.33,'#ac774c');
+  for(const s of [-1,1])atlasBeam([-.5+s*.24,1.48,.84],[-.5+s*.24,1.15,.14],.13,ink);
+ }
+ const c=Math.cos(heading),s=Math.sin(heading),y=-.65+.047*Math.sin(t*3+Z*.2);
+ for(let j=start;j<V.length;j+=10)for(const k of [j,j+3]){
+  const a=V[k],b=V[k+2];
+  V[k]=a*c-b*s+(k===j?X:0);V[k+2]=a*s+b*c+(k===j?Z:0);if(k===j)V[k+1]+=y;
+ }
+}
 function countyMotion(){
+ if(z>65)for(const p of CoralKeys.islands){
+  const b=CoralKeys.sites[p.id].z;
+  if(Math.abs(z-b)<90&&(County.air?.id!=='boat'||County.air.port.id!==p.id&&Math.hypot(x-41,z-b)>12))speedboat(41,b,Math.PI,false);
+ }
+ if(County.air?.id==='boat'){speedboat(x,z,yaw,true);return;}
  const load=Scores.activeCargo();
  if(load&&Math.hypot(x-load.x,z-load.z)<38){
   // The middle storage box in each shed already blocks the player.
@@ -63,25 +101,34 @@ function countyMotion(){
  }
  if(County.air)countyAircraft(County.air.id,x,County.air.h,z,yaw,true);
  if(County.air){
-  const parcel=County.air.parcel;
-  if(parcel){
+  for(const parcel of County.air.parcels||[]){
    const time=t-parcel.start,H=parcel.h-4.9*time*time;
-   if(H>.35){
+   if(H<=0&&County.air.job==='keys'){
+    const elapsed=time-Math.sqrt(parcel.h/4.9);
+    box(parcel.x,-.44+.055*Math.sin(time*3),parcel.z,1.1,.62,.82,'#e39a45',4);
+    if(elapsed<1.2)for(let j=0;j<16;j++){
+     const a=j*Math.PI/8,r=.56+elapsed*2.6;
+     box(parcel.x+r*Math.cos(a),-.53+Math.sin(elapsed*2.62)*(.3+.27*(j%3)),parcel.z+r*Math.sin(a),.15,.18,.16,'#d6fff7',6);
+    }
+   }else if(H>.35){
     box(parcel.x,H,parcel.z,1.18,.72,.84,'#ae6e39',4);
     for(const s of [-1,1])box(parcel.x+s*.33,H,parcel.z,.1,.75,.87,'#302a22',4);
    }
-  }else if(!County.air.returning){
+  }
+  if(!County.air.returning&&!County.air.seen&&County.air.job!=='free'){
+   const [a0,b0]=County.goal(),sea=County.air.job==='keys',r=sea?11.9:15.8;
+   if(sea){atlasLathe(a0,b0,[[-.7,.8],[.2,.6],[.4,.3]],'#e37032');box(a0,.92,b0,.21,1.1,.21,'#ffee77',6);}
    for(let i=0;i<48;i++){
     const a=Math.PI*i/24;
-    box(-35+15.8*Math.sin(a),1.6,-107+15.8*Math.cos(a),.37,.72,.37,'#ffcc66',6);
+    box(a0+r*Math.sin(a),sea?.24:1.6,b0+r*Math.cos(a),.37,.72,.37,'#ffcc66',6);
    }
   }
  }
- if(z>-62)return;
+
  for(const id of ['plane','heli']){
   if(County.air?.id===id)continue;
-  const heli=id==='heli',a=heli?32:49,b=heli?-154:-201;
-  if(Math.hypot(x-a,z-b)<93)countyAircraft(id,a,0,b,Math.PI);
+  const [a,b]=County.parked(id);
+  if(Math.hypot(x-a,z-b)<93)countyAircraft(id,a,0,b,b>80?0:Math.PI);
  }
  if(Math.hypot(x+35,z+107)>48)return;
  for(const p of profile.county?.plants||[]){
@@ -242,7 +289,7 @@ function buildCounty(batch,flat){
   for(const s of [-1,1]){line(32+s*1.55,-154,.58,5);line(49+s*5.4,-164,.15,106,'#e3cd96');}
   line(32,-154,3.1,.58);
   shed(32,-186,18,14,5.7,'#597480','NORTHWIND AIR');
-  for(const [a,b,w,d] of [[32,-154,2,4],[49,-201,2,6]])boundary(a,b,w,d);
+
   atlasLathe(25,-201,[[0,1.42],[8,1.42],[9,2.74],[11,2.74],[11.35,3],[11.65,.2]],'#c5b79e',35,12);
   atlasLathe(25,-201,[[9.2,2.77],[10.7,2.77]],'#456376',42,12);
   boundary(25,-201,3,3);

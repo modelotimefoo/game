@@ -118,7 +118,7 @@ function buildBriar(batch){
   boundary(x,z,2,.59);
  }
  function perimeter(){
-  flat(0,111,245,62,-.65,'#398792',48);
+
   for(const s of [-1,1]){
    flat(70*s,16,20,128,-.2,'#756d62',35);
    box(60.12*s,.59,16,.24,1.18,128,'#998575',33,true);
@@ -128,22 +128,16 @@ function buildBriar(batch){
    box(a,.65,-48.12,w,1.3,.24,'#a47b5f',32,true);
    box(a,1.36,-48.12,w,.12,.32,ivory,35);
   }
-  box(0,-.42,80.12,120,1.13,.24,sand,33,true);
-  for(let j=-60;j<=60;j+=2)box(j,.59,80,.094,1.18,.094,iron,46);
-  for(const h of [.37,.75,1.15])box(0,h,80,120,.065,.072,iron,46);
-  for(let j=-56;j<=56;j+=8){
-   box(j,.57,79.93,.46,1.14,.44,sand,33,true);
-   box(j,1.21,79.93,.56,.14,.54,ivory,35);
+  for(const [a,w] of [[-23.5,73],[41.5,37]]){
+   box(a,-.42,80.12,w,1.13,.24,sand,33,true);
+   for(const h of [.37,.75,1.15])box(a,h,80,w,.065,.072,iron,46);
   }
-  for(let i=-7;i<=7;i++){
-   const h=5+Math.abs((i*19)%14);
-   box(i*12,h/2,124,11,h,11,'#879492',35);
-   for(let j=2;j<h;j+=3)box(i*12,j,118.4,10,1.48,.2,iron,42);
-  }
+  for(let j=-60;j<=60;j+=2)if(Math.abs(j-18)>5)box(j,.59,80,.094,1.18,.094,iron,46);
   BriarArt.skyline();
  }
  batch(0,0,200,()=>{street();perimeter();});
  buildCounty(batch,flat);
+ CoralKeys.build(batch,flat);
  for(const p of sites)batch(p.x,p.z,Math.max(p.w,p.d)*.8+4,()=>p.kind==='home'?BriarArt.hq():BriarArt.build(p));
  const names=['NORTH ST','FOUNDRY ST','BRIAR ST','THE QUAY','SOUTHBANK'];
  for(const {l,r,f,k,i,j} of blocks)batch((l+r)/2,(f+k)/2,23,()=>{

@@ -41,7 +41,13 @@ const assert=require('node:assert/strict');
      for(let j=0;j<270&&!s.done;j++){t+=.1;fieldTick(.1);clear();}
      check(s.wave===4,'wave count');
     }
-    if(s.mode==='sabotage')s.nodes.slice().reverse().forEach(fieldNodeDone);
+    if(s.mode==='sabotage'){
+     check(!fieldReady(s.nodes[3]),'crane locked');
+     s.nodes.slice(0,3).reverse().forEach(fieldNodeDone);
+     for(const o of s.nodes.slice(3)){
+      near(o);use();check(operation?.o===o,'dispatch');t=operation.end-.01;step(.02);
+     }
+    }
     if(['sequence','defuse'].includes(s.mode)){
      use();check(operation,'panel start');x+=5;step(.02);check(!operation&&!n.done,'interrupt');
      for(const o of s.nodes){

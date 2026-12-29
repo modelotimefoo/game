@@ -10,7 +10,7 @@ function districtLight(){
  };
 }
 function districtControls(){
- const text=survival?.city?(driving?'W/S Drive · A/D Turn · Space Slide · H Horn · G Park · Esc Pause':'E Use · 1–5 Equip · R Reload · G Car · Esc Pause'):County.air?'W/S Speed · A/D Turn · E Drop · G Return and land · Esc Pause':driving?'W/S Accelerate & reverse · A/D Steer · Space Brake / slide · H Horn · Hold B Rear view'+(biz().businessMissions?.active?.vanRoute?' · E Trade':'')+' · G Park · M Map':
+ const text=survival?.city?(driving?'W/S Drive · A/D Turn · Space Slide · H Horn · G Park · Esc Pause':'E Use · 1–5 Equip · R Reload · G Car · Esc Pause'):County.air?.id==='boat'?'W/S Throttle · A/D Turn · G Dock':County.air?'W/S Speed · A/D Turn · Space/C Altitude · E Drop · G Land':driving?'W/S Accelerate & reverse · A/D Steer · Space Brake / slide · H Horn · Hold B Rear view'+(biz().businessMissions?.active?.vanRoute?' · E Trade':'')+' · G Park · M Map':
  districtInterior?'E Counter or exit · M Map · B Camera · Esc Pause':
  hub&&!raid?'WASD Move · Shift Sprint · E Interact · H Shove · G Drive · M Map · B Camera · Esc Pause':
  'WASD Move · Shift Sprint · C Crouch · E Interact · M Map · B Camera · Esc Pause';

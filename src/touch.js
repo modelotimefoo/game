@@ -114,7 +114,7 @@ const TouchPad=(()=>{
    }
    show('KeyE',true);
   }
-  if(County.air){show('KeyM',false);show('KeyB',false);return;}
+  if(County.air){show('KeyE',County.air.job!=='free'&&County.air.id!=='boat'&&!County.air.seen);show('KeyM',false);show('KeyB',false);return;}
   if(Crew.passenger)return;
   if(driving){
    show('KeyE',Rides.actionLabel()!=='Use');
@@ -156,8 +156,8 @@ const TouchPad=(()=>{
   }
   reset();layout=next;
   const top=[['pause','Pause'],['KeyM','Map'],['KeyB',driving?'Rear':'View'],['KeyT','End tour'],['KeyN','Ready']];
-  const left=driving?[['KeyH','Horn'],['KeyG','Exit']]:[['KeyC','Crouch'],['Space','Jump'],['KeyH','Shove'],['KeyJ','Greet'],['KeyX','Pack']];
-  const right=County.air?[['KeyS','Slow'],['KeyW','Thrust'],['KeyE','Drop']]:driving?[['KeyR','Run'],['KeyE',Rides.actionLabel()],['KeyS','Reverse'],['Space','Brake'],['KeyW','Gas']]:
+  const left=County.air?[['KeyH','Horn'],['KeyG',County.air.id==='boat'?'Dock':'Land']]:driving?[['KeyH','Horn'],['KeyG','Exit']]:[['KeyC','Crouch'],['Space','Jump'],['KeyH','Shove'],['KeyJ','Greet'],['KeyX','Pack']];
+  const right=County.air?.id==='boat'?[['KeyS','Reverse'],['KeyW','Gas']]:County.air?[['KeyC','Down'],['Space','Up'],['KeyS','Slow'],['KeyW','Thrust'],['KeyE','Drop']]:driving?[['KeyR','Run'],['KeyE',Rides.actionLabel()],['KeyS','Reverse'],['Space','Brake'],['KeyW','Gas']]:
    [['KeyR',carry?'Rotate':survival?.city&&Blackout.tradeReady()?'Trade':backupSlot()>=0?'Swap':'Reload'],['KeyG','Ride'],['aim','Aim'],['KeyE','Use'],['KeyF',carry?'Place':throwable(held())?'Throw':utility[held()]?'Use item':'Fire']];
   pad.innerHTML='<div class="padTop">'+top.map(button).join('')+'</div><div class="padLeft">'+left.map(button).join('')+'</div><div data-code="stick" aria-label="Movement stick"><i></i></div><div class="padRight">'+right.map(button).join('')+'</div>';
   stick=pad.querySelector('i');pad.hidden=false;

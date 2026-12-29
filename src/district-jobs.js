@@ -128,6 +128,7 @@ function destination(){
  if(d)return {id:d.id,name:d.name,x:d.x,z:d.z-d.d/2-1.04};
  if(!districtPin)return Crew.navigation();
  if(districtPin===SkyPark.site.id)return {...SkyPark.site,z:SkyPark.site.z+1.5};
+ if(CoralKeys.sites[districtPin])return CoralKeys.sites[districtPin];
  if(County.sites[districtPin])return County.sites[districtPin];
  const p=Briar.byId[districtPin];
  if(!p)return null;
@@ -170,17 +171,18 @@ function districtDirectory(group=""){
  const job=businessMissionState().active;
  const groups={
   'North County':Object.values(County.sites),
+  'Coral Keys':Object.values(CoralKeys.sites),
   'Shops':Briar.sites.filter(p=>['market','kiosk'].includes(p.kind)),
   'Services':districtBuildings.filter(d=>d.kind==='visit'),
   'Walk-in buildings':Briar.sites.filter(p=>p.kind==='row'),
   'Businesses':cityLots
  };
- const lookup={skypark:SkyPark.site,...Briar.byId,...County.sites};
+ const lookup={skypark:SkyPark.site,...Briar.byId,...County.sites,...CoralKeys.sites};
  const recent=(profile.recentStops||[]).filter(id=>lookup[id]&&!['home','motors','skypark'].includes(id)).slice(0,2);
  const choices=groups[group]||[Briar.byId.home,Briar.byId.motors,SkyPark.site,...recent.map(id=>lookup[id])];
  function detail(p){
   const owned=cityState().lots[p.id];
-  const status=p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':p.id==='mill'||p.id==='depot'?'Ironwood jobs':'';
+  const status=CoralKeys.sites[p.id]?(p.id==='strip'?'Aircraft':'Speedboats'):p.id==='farm'?(profile.county?.beds?profile.county.plants.filter(p=>now()>=p.until).length+' ready':'$450'):p.id==='field'?'Aircraft sales':p.id==='mill'||p.id==='depot'?'Ironwood jobs':'';
   const tag=p.kind==='row'?StreetJobs.vaultTag(p.id):status|| (owned?dollars(businessBanked(p.id))+' rent ready':(!groups[group]&&recent.includes(p.id)?'Recent':''));
   return '<small>'+(tag?tag+' · ':'')+Math.ceil(Math.hypot(x-p.x,z-p.z))+' m</small>';
  }
@@ -197,8 +199,9 @@ function districtDirectory(group=""){
   }]])]);
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
+ const coast=group==='Coral Keys'||!group&&(CoralKeys.sites[districtPin]||z>80&&!districtPin)&&!job;
  const county=group==='North County'||(job?.crew&&Scores.target(job).z< -48)||(!group&&(z<-48||County.sites[districtPin])&&!job?.crew&&!leadFor(job)&&!job?.vanRoute);
- panel('BRIAR / NAVIGATION',county?'North County':'District map',`<div class="district-guide">${county?countyMap():cityMap()}<div>
+ panel('BRIAR / NAVIGATION',coast?'Coral Keys':county?'North County':'District map',`<div class="district-guide">${coast?CoralKeys.map():county?countyMap():cityMap()}<div>
  ${job?.crew?Scores.brief(job):job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Choose a building or category')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
  </div></div>`,actions);
  document.querySelectorAll('[data-group]').forEach(el=>el.onclick=()=>districtDirectory(el.dataset.group));
@@ -215,7 +218,7 @@ function districtDirectory(group=""){
   const guide=$('text').querySelector('.district-guide'),list=guide.lastElementChild;
   guide.classList.add('place-picker');
   const title=$('title'),heading=list.querySelector('p'),grid=list.querySelector('.pin-grid');
-  title.textContent=groups[group]?group:county?'North County':'District map';
+  title.textContent=groups[group]?group:coast?'Coral Keys':county?'North County':'District map';
   heading.textContent=groups[group]?'Choose a stop':'Quick stops';
   const toggle=document.createElement('button');
   toggle.type='button';toggle.className='map-toggle';toggle.textContent='Map';
@@ -226,7 +229,7 @@ function districtDirectory(group=""){
   list.prepend(search);
   const matches=document.createElement('div');
   matches.className='pin-grid search-pins';matches.hidden=true;grid.after(matches);
-  const names={home:'hq headquarters office',field:'airport planes helicopter',skypark:'parkour',motors:'car dealer garage',mart:'market groceries',farm:'growing crops'};
+  const names={strip:'plane helicopter airport',mangrove:'boat dock',beacon:'boat dock lighthouse',conch:'boat dock',home:'hq headquarters office',field:'airport planes helicopter',skypark:'parkour',motors:'car dealer garage',mart:'market groceries',farm:'growing crops'};
   const places=Object.values(lookup).map(p=>({
    p,terms:[p.name,p.id,names[p.id]||'',...Object.keys(groups).filter(k=>groups[k].some(q=>q.id===p.id))].join(' ').toLowerCase(),
    distance:Math.hypot(x-p.x,z-p.z)
@@ -305,13 +308,13 @@ function districtTrail(target){
   const site=Briar.byId[target.id];
   const front=site?Briar.door(site):target;
   const z=target.road??Briar.south.reduce((best,v)=>Math.abs(front.z-v)<Math.abs(front.z-best)?v:best);
-  target={...target,x:front.x,z};
+  target={...target,x:CoralKeys.sites[target.id]?18:front.x,z};
  }
  const clearance=driving?2.82:.31;
  // Keep turn-by-turn routes on roads until the driver deliberately leaves them.
  const offStreet=driving&&z>=-48&&pavements.some(([a,b,u,v])=>Math.abs(x-a)<u+1.6&&Math.abs(z-b)<v+1.6);
  const crossCountry=offStreet||driving&&z< -48&&roadMargins.some(([a,b,u,v])=>Math.abs(x-a)<u&&Math.abs(z-b)<v);
- const w=481,h=1601,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
+ const w=481,h=2553,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
  const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-320];
  if(districtField?.scene!==sol||districtField.id!==target.id||districtField.goal!==key(target.x,target.z)||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry||districtField.offStreet!==offStreet){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);

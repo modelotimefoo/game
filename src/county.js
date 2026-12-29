@@ -87,83 +87,162 @@ const County=(()=>{
  function delivery(){return profile.county?.produce&&['Sell contraband · '+dollars(sale()),()=>sell(true)];}
  function hangar(){
   const b=state();
-  localPanel(sites.field.name,dollars(profile.bank)+' available · Smuggle stolen art to Orchard Vale. Press E over the farm and G to return. Kestrel pays $165, Skylark pays $215. Heat +6 on delivery.',[
-   Scores.countyAction('field'),
-   ...Object.entries(fleet).map(([id,v])=>[b.owned[id]?'Fly '+v.name:v.name+' · '+dollars(v.price),()=>{
+  const south=z>80;
+  localPanel(south?'Conch Airstrip':sites.field.name,dollars(profile.bank)+' available · Fly freely or take a cargo job. Land with G. Press E inside each gold ring to drop cargo.',[
+   ...Object.keys(fleet).filter(id=>b.owned[id]).flatMap(id=>[
+    ['Free flight · '+fleet[id].name,()=>launch(id,'free')],
+    !south&&['Offshore narcotics · '+(id==='heli'?'$1,150':'$1,450')+' / 3 drops / '+id,()=>launch(id,'keys')]
+   ]),
+   !south&&Scores.countyAction('field'),
+   ...Object.entries(fleet).filter(([id])=>!south||!b.owned[id]).map(([id,v])=>[b.owned[id]?'Fly '+v.name+' · Orchard art / '+(id==='heli'?'$165':'$215'):v.name+' · '+dollars(v.price),()=>{
     if(b.owned[id])return launch(id);
     localPanel(v.name, (id==='heli'?'Hover over the drop zone.':'Cruise faster across the valley.')+'<br>'+dollars(profile.bank)+' available · '+dollars(v.price)+' purchase price',[
      ['Back',hangar,'back'],profile.bank>=v.price&&['Buy aircraft · '+dollars(v.price),()=>{
       if(b.owned[id]||profile.bank<v.price)return;
-      b.owned[id]=true;cash(-v.price,v.name);hangar();
+      b.owned[id]=true;(b.base??={})[id]=+south;officeBuild();cash(-v.price,v.name);hangar();
      }]
     ],'Northwind hangar');
    }]),leaveLocal
-  ],'North County');
+  ],south?'Coral Keys':'North County');
  }
- function launch(id){
-  if(!state().owned[id]||air)return;
+ const slips=Object.values(CoralKeys.sites).slice(0,3);
+ const pads={heli:[[32,-154],[-12,265]],plane:[[49,-201],[2,308]]};
+ const buoys=[[49,102],[48,161],[47,230]];
+ function parked(id){return pads[id][state().base?.[id]===1?1:0];}
+ function stand(){
+  if(driving||survival||raid)return;
+  return Object.keys(pads).find(id=>{const [u,v]=parked(id);return Math.hypot(x-u,z-v)<4;});
+ }
+ function dock(){return slips.find(p=>Math.hypot(x-p.x,z-p.z)<2.7);}
+ function board(){
+  const id=stand(),p=dock();
+  if(p)marina(p);
+  else if(id&&state().owned[id])launch(id,'free');
+  else if(id)hangar();
+  return !!(p||id);
+ }
+ function marina(p){
+  const destination=p===slips[2]?slips[0]:slips[2];
+  localPanel(p.name,'Take a speedboat along the east coast. Slow down beside any marina and dock to step ashore.',[
+   ['Pilot speedboat',()=>launch('boat','free',p)],
+   ['Run contraband to '+destination.name+' · $480',()=>launch('boat','cargo',p,destination)],
+   leaveLocal
+  ],'Coral Keys');
+ }
+ function launch(id,job='art',port,to){
+  const boat=id==='boat',south=z>80;
+  if((!boat&&!state().owned[id])||air||driving)return;
   if(biz().businessMissions?.active||Patrol.label()||dueRaid()){
-   return localPanel('Flight on hold','Finish your current job or incident before takeoff.',[leaveLocal],'Northwind');
+   return localPanel('Departure on hold','Finish your current job or incident first.',[leaveLocal],'Transport');
   }
-  const heli=id==='heli';
-  air={id,h:0,home:[heli?32:49,heli?-154:-201],returning:false,seen:false,elapsed:0,bank:0,final:false};
-  [x,z]=air.home;driving=true;driveSpeed=0;driveWheel=0;yaw=Math.PI;pitch=0;scoped=false;
-  play();notice('Stolen art on board · E to drop over Orchard Vale');
+  const home=boat?[41,port.z]:pads[id][+south];
+  air={id,job,home,h:0,south,port,to,stage:0,returning:false,seen:false,elapsed:0,bank:0,final:false};
+  [x,z]=home;driving=true;driveSpeed=0;driveWheel=0;yaw=south&&!boat||boat&&port===slips[2]?0:Math.PI;pitch=0;scoped=false;
+  districtPin=null;play();notice(instruction());
+ }
+ function nearestDock(){return slips.reduce((a,b)=>Math.abs(z-a.z)<Math.abs(z-b.z)?a:b);}
+ function goal(){
+  if(air.id==='boat')return [41,(air.to||nearestDock()).z];
+  if(air.returning)return air.home;
+  if(air.job==='keys'&&!air.seen)return buoys[air.stage];
+  if(air.job==='art'&&!air.seen)return [-35,-107];
+  return pads[air.id][+(air.job==='keys'||air.job==='free'&&!air.south)];
+ }
+ function land(){
+  if(air.returning)return;
+  if(air.id==='boat'){
+   const p=nearestDock();
+   if(Math.hypot(x-41,z-p.z)>7)return notice('Approach the boat at a marina first');
+   if(Math.abs(driveSpeed)>4)return notice('Slow below 14 km/h to dock');
+   const paid=air.to===p;
+   air=null;driving=false;driveSpeed=0;x=p.x;z=p.z;yaw=-Math.PI/2;
+   if(paid){cash(480,'Keys · Contraband charter');heat(4);}
+   notice(paid?'Charter delivered · +$480':'Docked at '+p.name);return;
+  }
+  const q=air;
+  q.south=q.job==='art'?false:q.job==='keys'&&q.seen||z>50;
+  q.home=pads[q.id][+q.south];q.returning=true;
+ }
+ function cruise(dt,f,a){
+  const q=air;
+  yaw+=a*dt*(1.25+Math.min(1,Math.abs(driveSpeed)/10)*.32);
+  driveSpeed+=(f*(f<0?6:22)-driveSpeed)*Math.min(1,dt*(f?1.8:3.2));
+  const X=x+Math.sin(yaw)*driveSpeed*dt,Z=z-Math.cos(yaw)*driveSpeed*dt;
+  if(CoralKeys.wet(X,Z)){x=X;z=Z;}else driveSpeed=0;
  }
  function flight(dt,f,a){
   const q=air,heli=q.id==='heli';
+  if(q.id==='boat')return cruise(dt,f,a);
   q.elapsed+=dt;
-  // Use the southern end as the approach fix before the plane's runway roll.
   const approach=!heli&&q.returning&&!q.final;
-  const dx=q.home[0]-x,dz=(approach?-135:q.home[1])-z,dist=Math.hypot(dx,dz);
+  const dx=q.home[0]-x,dz=(approach?(q.south?242:-135):q.home[1])-z,dist=Math.hypot(dx,dz);
   if(q.returning&&approach&&dist<.9){q.final=true;return;}
   q.bank+=((q.returning||q.h<6?0:-a*(heli?.15:.34))-q.bank)*Math.min(1,dt*4);
   if(!heli&&q.elapsed<2.5&&!q.returning){
-   driveSpeed=8*q.elapsed;z=-201+4*q.elapsed*q.elapsed;
+   driveSpeed=8*q.elapsed;z=q.home[1]+(q.south?-4:4)*q.elapsed*q.elapsed;
    q.h=Math.max(0,q.elapsed-1.32)*7.5;
    return;
   }
   if(q.returning&&dist<.9){
    driveSpeed=0;q.h=Math.max(0,q.h-dt*7);
    if(q.h===0){
-    const reward=q.seen?(heli?165:215):0;
-    air=null;driving=false;x=32;z=-176.8;yaw=0;
-    if(reward)cash(reward,'Stolen art · Northwind');
-    notice(reward?'Smuggling fee · +'+dollars(reward):'Cargo returned · No payout');
+    const reward=q.seen?(q.job==='keys'?(heli?1150:1450):heli?165:215):0;
+    (state().base??={})[q.id]=+q.south;
+    air=null;driving=false;x=q.south?-9:32;z=q.south?278:-176.8;yaw=0;
+    if(reward)cash(reward,q.job==='keys'?'Coral Keys · Offshore drops':'Stolen art · Northwind');
+    officeBuild();save();notice(reward?'Smuggling fee · +'+dollars(reward):q.south?'Landed at Conch Point':'Landed at Northwind');
    }
    return;
   }
-  q.h=q.final?clamp((dist-14)*.49,0,25):Math.min(heli?19:25,q.h+dt*7);
+  // Raise clearance before entering the high-rise blocks from either direction.
+  const floor=clamp(38-Math.max(-48-z,z-80,0)*.23,z>135&&z<220?20:12,38);
+  q.altitude=clamp((q.altitude??27)+dt*13*(+keys.has('Space')-keys.has('KeyC')),12,55);
+  const target=q.final?clamp((dist-14)*.49,0,25):Math.max(floor,q.altitude);
+  q.h=q.final?target:q.h+clamp(target-q.h,-dt*10,dt*9);
   if(q.returning){
-   yaw=Math.atan2(dx,-dz);driveSpeed=Math.min(q.final?Math.min(19,5+dist):23,dist/Math.max(.001,dt));
+   yaw=Math.atan2(dx,-dz);driveSpeed=Math.min(q.final?Math.min(19,5+dist):32,dist/Math.max(.001,dt));
   }else{
    yaw+=a*dt*(heli?1.9:1.27);
-   const goal=heli?f*16:16+f*8;
-   driveSpeed+=(goal-driveSpeed)*Math.min(1,dt*2);
+   const speed=heli?f*25:23+f*13;
+   driveSpeed+=(speed-driveSpeed)*Math.min(1,dt*2);
   }
   if(!q.final&&q.h<7)return;
-  const nx=x+Math.sin(yaw)*driveSpeed*dt,nz=z-Math.cos(yaw)*driveSpeed*dt;
-  x=clamp(nx,-57,57);z=clamp(nz,-314,-51);
+  x=clamp(x+Math.sin(yaw)*driveSpeed*dt,-57,57);
+  z=clamp(z-Math.cos(yaw)*driveSpeed*dt,-314,324);
  }
- function inZone(){return air&&air.h>=7&&Math.hypot(x+35,z+107)<16;}
+ function inZone(){const [u,v]=goal();return air.h>=7&&Math.hypot(x-u,z-v)<(air.job==='keys'?12:16);}
  function drop(){
   if(!air||air.returning||air.seen)return;
-  if(!inZone())return notice('Outside the drop zone · Fly over Orchard Vale');
-  air.seen=true;air.parcel={x,z,h:air.h,start:t};
-  heat(6);tone(660,990,.15,.05,'sine');notice('Cargo released · Heat +6 · G to collect payment');
+  if(air.id==='boat')return land();
+  if(air.job==='free')return notice('Free flight · G for nearest airfield');
+  const sea=air.job==='keys';
+  if(!inZone())return notice(sea?'Fly inside the gold buoy ring':'Outside the drop zone · Fly over Orchard Vale');
+  air.parcel={x,z,h:air.h,start:t};(air.parcels??=[]).push(air.parcel);air.stage++;air.seen=!sea||air.stage===buoys.length;
+  heat(sea?3:6);tone(660,990,.15,.05,'sine');
+  notice(air.seen?'Cargo released · Land to collect':'Drop '+air.stage+' / 3 · Next buoy marked');
+ }
+ function cue(){
+  const q=air;
+  if(q.id==='boat')return q.to?q.to.name:'G · Dock at a marina';
+  if(q.returning)return q.south?'Conch approach':'Northwind approach';
+  if(q.job==='free')return 'G · Land nearby';
+  if(q.seen)return 'G · Land and collect';
+  return q.job==='keys'?'Narcotics · '+q.stage+'/3':'Drop stolen cargo';
  }
  function instruction(){
-  if(air.returning)return 'Autopilot · Returning to Northwind';
-  if(air.id==='plane'&&air.elapsed<2.5)return 'Northwind · Taking off';
-  if(air.seen)return 'Drop complete · G to land and collect';
-  if(inZone())return 'E · Drop stolen art now';
-  if((Math.abs(x)>=56.9||z<=-217.9||z>=-51.1))return 'County boundary · Turn back or press G to land';
-  const dx=-35-x,dz=-107-z,ang=Math.atan2(dx,-dz)-yaw;
-  return 'Orchard Vale · '+Math.ceil(Math.hypot(dx,dz))+' m · '+(Math.cos(ang)>.98?'Straight ahead':Math.sin(ang)>0?'Turn right':'Turn left');
+  const q=air;
+  if(q.returning)return 'Autopilot · '+cue();
+  const [a,b]=goal(),dx=a-x,dz=b-z,d=Math.ceil(Math.hypot(dx,dz)),ang=Math.atan2(dx,-dz)-yaw;
+  const steer=d+' m · '+(Math.cos(ang)>.98?'Straight ahead':Math.cos(ang)<-.94?'Turn around':Math.sin(ang)>0?'Turn right':'Turn left');
+  if(q.id==='boat')return Math.hypot(x-41,z-nearestDock().z)<7&&(!q.to||q.to===nearestDock())?'Slow down · G to dock':(q.to||nearestDock()).name+' · '+steer;
+  if(q.seen)return 'Drops complete · G to land and collect';
+  if(q.job==='free')return (q.south?'Northwind':'Conch Point')+' · '+steer+' · G to land nearby';
+  if(inZone())return 'E · Drop now';
+  return (q.job==='keys'?'Buoy '+(q.stage+1)+' / 3':'Orchard Vale')+' · '+steer;
  }
  function view(){
-  const s=Math.sin(yaw),c=Math.cos(yaw),tilt=.48,co=Math.cos(tilt),si=Math.sin(tilt);
-  return {eye:[x-12*s,air.h+9,z+12*c],r:[c,0,s],u:[s*si,co,-c*si],f:[s*co,-si,-c*co]};
+  const s=Math.sin(yaw),c=Math.cos(yaw),tilt=air.id==="boat"?.43:.48+air.h*.008,co=Math.cos(tilt),si=Math.sin(tilt);
+  return {eye:[x-12*s,air.h+(air.id==="boat"?5.8:9),z+12*c],r:[c,0,s],u:[s*si,co,-c*si],f:[s*co,-si,-c*co]};
  }
  function update(){
   const b=profile.county;
@@ -175,7 +254,14 @@ const County=(()=>{
   }
  }
  function aim(){
-  if(z>-48||driving)return;
+  if(driving||survival||raid)return;
+  const id=stand();
+  if(id)return {kind:'county',id:'pad',label:(state().owned[id]?'Pilot ':'Buy ')+fleet[id].name};
+  if(z>80){
+   for(const p of Object.values(CoralKeys.sites))if(Math.hypot(x-p.x,z-p.z)<2.7)return {kind:'county',id:p.id,label:p.name+(p.id==='strip'?' · Flights':' · Speedboats')};
+   return;
+  }
+  if(z>-48)return;
   const load=Scores.activeCargo();
   if(load&&Math.hypot(x-load.x,z-load.z)<2.1&&walkLine(x,z,load.x,load.z)){
    const offer=Scores.action(load.id);
@@ -184,6 +270,11 @@ const County=(()=>{
   for(const d of Object.values(sites))if(Math.hypot(x-d.x,z-d.z)<2.8)return {kind:'county',id:d.id,label:d.name};
  }
  function open(id){
+  if(id==='pad')return board();
+  if(CoralKeys.sites[id]){
+   districtPin=null;
+   return id==='strip'?hangar():marina(CoralKeys.sites[id]);
+  }
   if(!sites[id]){
    const offer=Scores.action(id);
    if(offer)offer[1]();
@@ -196,7 +287,7 @@ const County=(()=>{
    return notice('Finish your active route first');
   }
   return id==='farm'?farm():hangar();}
- return {sites,update,aim,open,delivery,drop,flight,view,instruction,fleet,crops,get air(){return air;},land(){air.returning=true;},reset(){air=null;}};
+ return {sites,land,board,goal,cue,parked,update,aim,open,delivery,drop,flight,view,instruction,fleet:{...fleet,boat:{name:"Marlin speedboat"}},crops,get air(){return air;},reset(){air=null;}};
 })();
 
 function countyRects(draw){

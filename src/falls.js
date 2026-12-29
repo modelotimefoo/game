@@ -99,5 +99,5 @@ const Falls=(()=>{
    Residents.queue(a.px,a.pz,a.y,0,'down',0,{...a.o,bodyKey:null,fallen:b.bones},a.index);
   }
  }
- return {reset,remember,fall,tick,draw,dead,bodies};
+ return {revive(key){bodies.delete(key);removed.delete(key);},reset,remember,fall,tick,draw,dead,bodies};
 })();

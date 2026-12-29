@@ -1,0 +1,81 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+ try{
+  const p=await browser.newPage({viewport:{width:860,height:540}});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(()=>{window.requestAnimationFrame=f=>window.draw=f;});
+  await p.goto(process.env.GAME_URL||'http://localhost:8080/');
+  await p.waitForFunction(()=>Residents.state.ready&&CityRender.state.ready,null,{polling:100});
+  const snap=async name=>{
+   await p.evaluate(()=>{frame(performance.now());if(gl.getError())throw Error('Render failure');});
+   if(process.env.CAPTURE)await p.screenshot({path:'/tmp/'+name+'.jpg'});
+  };
+  const run=fn=>p.evaluate(fn);
+  await run(()=>{
+   pointerFallback=true;enterOffice();profile.bank=50000;vehicleState().active='sedan';
+   x=18;z=72;doorOpen=true;driving=true;officeBuild();
+   for(const d of Object.values(CoralKeys.sites)){
+    districtPin=d.id;const path=districtTrail(destination());
+    if(!path.length||path.some(([a,b])=>!vehicleClear(a,b,Math.PI,vehicles.sedan)))throw Error('Car route '+d.id);
+    [x,z]=path.at(-1);driving=false;
+    const trail=districtTrail(d);
+    if(!trail.length||trail.some(([a,b])=>blocked(a,b,.29)))throw Error('Foot route '+d.id);
+    [x,z]=trail.at(-1);if(aim()?.id!==d.id)throw Error('Missing stop '+d.id);
+    x=18;z=72;driving=true;
+   }
+   driving=false;districtPin=null;yaw=Math.PI;pitch=0;districtDirectory('Coral Keys');
+  });
+  await p.locator('[data-site="beacon"]').dispatchEvent("click");
+  await snap('causeway');
+  await run(()=>{x=34;z=124;use();});
+  const click=label=>runText(label);
+  async function runText(label){await p.evaluate(label=>{
+   const el=[...$('buttons').children].find(b=>(b.getAttribute("aria-label")||b.textContent).startsWith(label));
+   if(!el)throw Error('Missing '+label+' '+$('buttons').textContent);el.click();
+  },label);}
+  await click('Run contraband');
+  await run(()=>{
+   if(County.air?.id!=='boat')throw Error('board');
+   for(let i=0;i<250&&z<187;i++)driveStep(.04,1,0);
+  });
+  await snap('speedboat');
+  await run(()=>{
+   for(let i=0;i<200&&z<273;i++)driveStep(.04,1,0);
+   for(let i=0;i<45;i++)driveStep(.04,0,0);
+   driveToggle();if(driving||blocked(x,z)||profile.bank!==50480)throw Error('dock '+[x,z,profile.bank]);
+   x=32;z=-177;profile.county.owned.plane=true;profile.county.owned.heli=true;use();
+  });
+  await click('Offshore narcotics · $1,450');
+  await run(()=>{
+   for(let i=0;i<600&&z<84;i++)driveStep(.04,1,0);
+   County.drop();if(County.air.stage)throw Error('early payout');
+  });
+  await snap('airkeys');
+  await run(()=>{
+   for(let i=0;i<3;i++){
+    const [a,b]=County.goal();
+    for(let j=0;j<300&&z<b;j++)driveStep(.04,1,0);
+    County.drop();County.drop();
+    if(County.air.stage!==i+1)throw Error('drop '+i);
+   }
+   driveToggle();for(let i=0;i<500&&driving;i++)driveStep(.04,0,0);
+   if(driving||aim()?.id!=='strip'||profile.bank!==51930)throw Error('landing '+[x,z,profile.bank]);
+   use();
+  });
+  await click('Free flight · Kestrel');
+  await run(()=>{
+   keys.add('Space');
+   for(let i=0;i<150;i++)driveStep(.04,1,0);
+   if(County.air.h<49)throw Error('climb');
+   keys.clear();keys.add('KeyC');
+   for(let i=0;i<175;i++)driveStep(.04,1,0);
+   if(County.air.h<36)throw Error('rooftop clearance');
+   keys.clear();driveToggle();for(let i=0;i<550&&driving;i++)driveStep(.04,0,0);
+   if(driving||aim()?.id!=='field'||profile.bank!==51930)throw Error('return');
+   x=32;z=-154;driveToggle();if(County.air?.job!=='free')throw Error('direct boarding');
+  });
+  assert.deepEqual(errors,[]);console.log('Island paths, speedboat, offshore drops, flight and landing passed');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
