@@ -55,7 +55,7 @@ const TouchPad=(()=>{
   if(mode!=='play'||e.pointerType==='mouse'&&e.button!==0)return;
   if(bar.contains(e.target)){
    const i=Array.from(bar.children).indexOf(e.target.closest('span'));
-   if(i>=0){e.preventDefault();selectSlot(i);}
+   if(i>=0){e.preventDefault();if(i!==slot||!reload)selectSlot(i);}
    return;
   }
   const el=e.target.closest('#touchPad [data-code]')||(e.target===cv?cv:null);
@@ -77,13 +77,14 @@ const TouchPad=(()=>{
   const p=pointers.get(e.pointerId);if(!p||mode!=='play')return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y;
   if(p.code==='stick'){
-   const len=Math.hypot(dx,dy),factor=1/Math.max(len,p.r);
+   // A steering drag is one-dimensional. Vertical drift must not reduce the turn.
+   const len=driving?Math.abs(dx):Math.hypot(dx,dy),factor=1/Math.max(len,p.r);
    api.side=Math.abs(dx)<5?0:dx*factor;
    api.forward=driving||Math.abs(dy)<5?0:-dy*factor;
-   api.sprint=!driving&&len>p.r*.94;
+   api.sprint=!driving&&len>p.r*(api.sprint?.82:.94);
    stick.style.transform='translate('+dx*factor*p.r+'px,'+(driving?0:dy*factor*p.r)+'px)';
   }else if(!driving&&['look','KeyF','aim'].includes(p.code)){
-   const k=sens*(scoped?.0026:.006);
+   const k=sens*(scoped?(selected()==='awp'&&!reload?.00155:.0026):.006);
    yaw=(yaw+dx*k)%(Math.PI*2);pitch=clamp(pitch-dy*k,-1.48,1.48);p.x=e.clientX;p.y=e.clientY;
   }
  }
@@ -105,6 +106,14 @@ const TouchPad=(()=>{
    const el=pad.querySelector('[data-code="'+code+'"]');
    if(el&&el.hidden===!!visible&&!el.classList.contains('held'))el.hidden=!visible;
   }
+  if(survival?.city&&!driving){
+   show('KeyC',!survival.down);show('Space',!survival.down);
+   if(survival.down){
+    for(const code of ['KeyG','KeyR','KeyH','KeyE','KeyF','aim'])show(code,false);
+    return;
+   }
+   show('KeyE',true);
+  }
   if(County.air){show('KeyM',false);show('KeyB',false);return;}
   if(Crew.passenger)return;
   if(driving){
@@ -122,7 +131,7 @@ const TouchPad=(()=>{
  function update(){
   if(!api.enabled)return;
   if(mode!=='play'){if(layout)reset();return;}
-  const run=driving&&Rides.runAvailable(),wave=survival?.city&&Number.isFinite(survival.next);
+  const run=driving&&Rides.runAvailable(),wave=survival?.city&&!Crew.guest&&!survival.down&&survival.next-t>3&&Number.isFinite(survival.next);
   const next=[Crew.passenger||driving,!!County.air,!!survival,!!raid,hub,!!carry,run,wave].join('/');
   if(Crew.passenger&&layout===next){
    const button=pad.querySelector('[data-code=KeyG]'),text=Math.abs(driveSpeed)>.6?'Stop?':'Exit';

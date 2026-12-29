@@ -251,6 +251,13 @@ function cityMap(){
 }
 
 // Paths share a 16-unit coordinate system between the full map and the HUD.
+// Intersect the bearing from the player with the inset map bounds.
+function mapAnchor(size,u,v,a,b,pad){
+ const edge=size-pad,dx=a-u,dy=b-v;
+ const k=Math.min(1,dx>0?(edge-u)/dx:dx<0?(pad-u)/dx:1,dy>0?(edge-v)/dy:dy<0?(pad-v)/dy:1);
+ if(k>=1)return [a,b,false];
+ return [clamp(u+dx*k,pad,edge),clamp(v+dy*k,pad,edge),true];
+}
 const MapMarks=(()=>{
  const paths={
   rowwest:'M1 8L8 2L15 8M3 7V14H13V7M7 14V10H9V14M11 4V2',

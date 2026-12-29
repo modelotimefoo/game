@@ -4,7 +4,9 @@ Skypark is a solo parkour challenge in the central park south of Milepost Market
 
 ## Voice credits
 
-Azzurro Batic recorded the eight announcer clips in [AAron – Aussie Announcer](https://azzurrobatic.itch.io/aaron). These include contract results, ambush, armor, power-up and Blackout announcements. The creator permits game use. The other 22 lines are original text rendered offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), using af_heart, am_michael and af_bella. Playback uses bundled audio without network speech requests.
+The game uses a bundled mix of recordings from [AAron – Aussie Announcer](https://azzurrobatic.itch.io/aaron) by Azzurro Batic and [Military Voice Pack 2](https://void1gaming.itch.io/military-voice-pack-2) by VOiD1 Gaming. The mix includes 51 takes for 31 events. The short spoken cues are paired with more specific on-screen guidance. Dialogue works locally and requires no speech service. The two packs are included for in-game playback.
+
+Street greetings and character reactions use [Super Dialogue Audio Pack by Dillon Becker](https://dillonbecker.itch.io/sdap) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Creature vocals are adapted from [Zombies & Ghouls by VoiceBosch](https://voicebosch.itch.io/zombies-and-ghouls-audio-pack). The adapted creature recordings are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Audio was trimmed, filtered, level-matched and compressed for the game.
 
 This repository contains the source for the browser-based city and business simulation.
 

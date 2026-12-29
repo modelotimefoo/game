@@ -451,7 +451,13 @@ function markDestination(ctx,X,Z){
   ctx.setLineDash([2,2]);ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle='#fff';ctx.fillRect(X(u)-2,Z(v)-2,4,4);
  }
- const a=X(d.x),b=Z(d.z);
+ const [a,b,far]=mapAnchor(ctx.canvas.width,X(x),Z(z),X(d.x),Z(d.z),9);
+ if(far){
+  ctx.translate(a,b);ctx.rotate(Math.atan2(Z(d.z)-Z(z),X(d.x)-X(x)));
+  ctx.fillStyle='#77f6e7';ctx.strokeStyle='#08262d';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,5);ctx.lineTo(-2,0);ctx.lineTo(-5,-5);ctx.closePath();
+  ctx.fill();ctx.stroke();ctx.restore();return;
+ }
  ctx.fillStyle='#77f6e7';ctx.strokeStyle='#0d272b';ctx.lineWidth=1.5;
  ctx.beginPath();ctx.moveTo(a,b-6);ctx.lineTo(a+5,b);ctx.lineTo(a,b+6);ctx.lineTo(a-5,b);ctx.closePath();ctx.fill();ctx.stroke();
  ctx.restore();

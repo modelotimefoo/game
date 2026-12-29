@@ -196,7 +196,7 @@ const Blackout=(()=>{
   for(const [a,b] of [[-18,-62],[18,-62],[-35,-105],[32,-175],[-18,-135],[18,-135],[49,-195],[-18,-244],[18,-292],[0,-268]])add('build',a,b,{hp:0,until:0});
   for(const q of Briar.cabinets)add('supply',q.x,q.z+q.face*.95,{id:q.id});
   installDrinks(s,add);moveBox(s,true);
-  play();Dispatch.say('night');notice(TouchPad.enabled?'Tap Use to pick up gear · Tap the map icon to expand':'Briar After Dark · E to pick up · M for map');hud();
+  play();Dispatch.say('night');notice(TouchPad.enabled?'Tap Use for gear · Tap the minimap to expand':'Briar After Dark · E to pick up · M for map');hud();
  }
  const shiftChance=.15,burstDuration=.8;
  function roll(s){
@@ -267,7 +267,7 @@ const Blackout=(()=>{
   const s=survival;if(!s?.city)return;
   const previous=best();
   if(Careers.signedIn)s.career.blackoutBest=Math.max(previous,s.wave);else try{localStorage.setItem('briar-blackout-best',Math.max(previous,s.wave));}catch{}
-  $('roundCue').hidden=true;
+  $('nightScore').hidden=true;$('roundCue').hidden=true;
   $('routeCue').classList.remove('rescuing');trailOwner=null;survival=null;s.restore();lastHud="";profile=s.career;if(Careers.signedIn)save();driving=false;driveSpeed=0;session=false;
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
@@ -585,7 +585,15 @@ const Blackout=(()=>{
   if(friend)return {kind:'rescue',label:'Hold to revive P'+friend.id+' · 2s'};
   const s=survival;
   if(prizeNear(s)&&t<s.prize.expires){s.prize.label=prizeLabel(s);return s.prize;}
-  const q=[...s.sites,...s.drops].filter(o=>(o.kind!=='drop'||o.until>t)&&dist(o)<2.25&&walkLine(x,z,o.x,o.z)).sort((a,b)=>dist(a)-dist(b))[0];
+  // Skip spent drops when a usable interaction is in reach.
+  let q=null,best=Infinity;
+  for(const items of [s.sites,s.drops])for(const o of items){
+   if(o.kind==='drop'&&o.until<=t)continue;
+   const d=dist(o);
+   if(d>=2.25||d>=best||!walkLine(x,z,o.x,o.z))continue;
+   const score=d+(o.kind==='drop'&&refill(o)?.rounds===0?3:0);
+   if(score<best){best=score;q=o;}
+  }
   if(!q)return null;
   const quote=refill(q);
   if(q.kind==='perk'){
@@ -988,7 +996,7 @@ const Blackout=(()=>{
    panel.classList.toggle('urgent',seconds<=3||heavy);
    icon.textContent=seconds+'s';
    icon.style.transform='';
-   label.textContent=(heavy?'Heavy round':('Round '+(s.wave+1)))+(seconds>3?(TouchPad.enabled?' · Hold Ready':' · Hold N to start'):' · Get ready');
+   label.textContent=(heavy?'Heavy round':('Round '+(s.wave+1)))+(seconds>3?(Crew.guest?' · Host controls start':s.down?'':TouchPad.enabled?' · Hold Ready':' · Hold N to start'):' · Get ready');
    const fill=s.readyHold?s.readyHold/.75:seconds<=3?(s.next-t)/3:0;
    panel.style.setProperty('--progress',clamp(fill*100,0,100)+'%');
   }else{
@@ -1016,12 +1024,23 @@ const Blackout=(()=>{
  }
  function hud(){
   const s=survival,id=selected();ensureAmmo(id);
-  $('zone').textContent='BLACKOUT   /   '+(s.wave?'ROUND '+s.wave+'   ·   ':'')+s.points+' PTS';
+  const board=$('nightScore');
+  if(board.hidden)board.hidden=false;
+  const points=s.points.toLocaleString('en-US');
+  if($('nightPoints').textContent!==points)$('nightPoints').textContent=points;
+  const round=String(Math.max(1,s.wave));
+  if($('nightRound').textContent!==round)$('nightRound').textContent=round;
+  const life=String(Math.max(0,Math.ceil(hp)));
+  if($('nightHP').textContent!==life){
+   $('nightHP').textContent=life;
+   board.style.setProperty('--life',clamp(hp,0,100)+'%');
+   board.classList.toggle('critical',hp<=30);
+  }
   const count=remaining(s);
   roundCue(s,count);
-  $('goal').textContent=(Number.isFinite(s.next)?(s.wave?'Round clear':'Prepare'):(count+' remaining'))+' · '+s.total+' cleared · '+s.kits+(s.kits===1?' kit':' kits');
+  $('goal').textContent=Number.isFinite(s.next)||count<=3?'':count+' remaining  ·  '+s.kits+(s.kits===1?' kit':' kits');
   $('stat').textContent=Object.keys(s.perks).map(k=>drinks[k].name).join(' · ');
-  $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?'H · SHOVE':null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();ammoBar(s);
+  $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?(TouchPad.enabled?'SHOVE':'H · SHOVE'):null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();ammoBar(s);
  }
  // Separate from the infected flow field, which can lead to a teammate.
  const trail=new Int32Array(N),frontier=new Int32Array(N);
@@ -1034,7 +1053,8 @@ const Blackout=(()=>{
  }
  function pin(i){
   const s=survival,[q,name,color]=destinations(s)[i];
-  s.pin=i?{q,name,color}:null;
+  // Pin the box object itself so its route follows every teleport.
+  s.pin={q,name:i?name:'Box',color};
   $('districtMapHud').classList.remove('expanded');
   notice((Crew.fallen()?'After rescue · ':'')+name+' · '+Math.ceil(dist(q))+' m');
  }
@@ -1044,7 +1064,12 @@ const Blackout=(()=>{
   return true;
  }
  document.addEventListener('pointerdown',e=>{
-  if(mode!=='play'||!survival?.city||e.target!==$('districtMini')||e.button!==0||!$('districtMapHud').classList.contains('expanded'))return;
+  if(mode!=='play'||!survival?.city||e.target!==$('districtMini')||e.button!==0)return;
+  const hud=$('districtMapHud');
+  if(!hud.classList.contains('expanded')){
+   if(e.pointerType==='touch'){e.preventDefault();hud.classList.add('expanded');}
+   return;
+  }
   const r=e.target.getBoundingClientRect(),u=(e.clientX-r.left)*496/r.width,v=(e.clientY-r.top)*496/r.height;
   if(u>=220&&v>=62&&v<472)pin(Math.floor((v-62)/82));
  });
@@ -1052,7 +1077,7 @@ const Blackout=(()=>{
  const hazard=new Uint8Array(N);
  let trailOwner=null;
  function routeTarget(s){
-  if(s.perks[s.pin?.q.drink])s.pin=null;
+  if(s.pin?.q.drink&&s.perks[s.pin.q.drink])s.pin=null;
   const friend=Crew.rescueTarget()||Crew.fallen();
   if(!friend){s.rescueRoute=null;return s.down?null:s.pin;}
   if(s.rescueRoute?.id!==friend.id){
@@ -1069,7 +1094,7 @@ const Blackout=(()=>{
   if(trailOwner!==p||p.end!==end){
    trailOwner=p;p.end=end;trail.fill(-1);
    let n=0;
-   if(p.id){
+   if(p.id||hazard[end]){
     for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){
      const k=end+a+b*W;
      if(mask[k]||hazard[k])continue;
@@ -1103,8 +1128,8 @@ const Blackout=(()=>{
  }
  function map(){
   const s=survival,c=$('districtMini'),g=c.getContext('2d'),wide=$('districtMapHud').classList.contains('expanded');
-  const scale=wide?c.height/410:c.width/124,center=wide?-120:clamp(z,-260,20);
-  const X=v=>(wide?125:c.width/2)+v*scale,Z=v=>c.height/2+(v-center)*scale;
+  const scale=wide?c.height/410:c.width/124,center=wide?-120:clamp(z,-273,34),cx=wide?0:x-clamp(x,-44,44);
+  const X=v=>(wide?125:c.width/2)+(v-cx)*scale,Z=v=>c.height/2+(v-center)*scale;
   c.previousElementSibling.textContent=wide?'BRIAR + NORTH COUNTY':z< -48?'NORTH COUNTY':'BRIAR / BLACKOUT';
   g.fillStyle='#08141b';g.fillRect(0,0,c.width,c.height);
   const rect=(a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(X(a-w/2),Z(b-h/2),w*scale,h*scale);};
@@ -1112,7 +1137,7 @@ const Blackout=(()=>{
   const route=routeTarget(s),turn=directions(route,g,X,Z,wide);
   if(wide){
    g.textAlign='left';g.fillStyle='#ffbb89';g.font='bold 15px system-ui';
-   g.fillText('ROUND '+Math.max(1,s.wave)+'    /    '+s.points+' PTS',228,24);
+   g.fillText(s.total+' cleared   /   '+s.kits+' kits   /   '+s.points+' pts',228,24,252);
    g.fillStyle='#e3f5f6';g.font='bold 17px system-ui';
    g.fillText(route?.id?'After rescue · '+(s.pin?.name||'Box'):TouchPad.enabled?'Tap a destination':'Route with keys 1–5',228,49,252);
 
@@ -1132,17 +1157,19 @@ const Blackout=(()=>{
     g.fillStyle='#fff';g.textAlign='center';g.fillText(label,X(a),Z(b)+3);
    }
   }
+  const target=route?.q||s.box,aim=turn||target;
+  const [tx,tz]=wide?[X(target.x),Z(target.z)]:mapAnchor(c.width,X(x),Z(z),X(target.x),Z(target.z),28);
   for(const q of s.sites)if(q.kind==='perk'){
-   MapMarks.draw(g,'perk',X(q.x),Z(q.z),wide?15:scale*7,drinks[q.drink].color);
+   MapMarks.draw(g,'perk',q===target?tx:X(q.x),q===target?tz:Z(q.z),wide?15:scale*7,drinks[q.drink].color);
   }
-  MapMarks.draw(g,'crate',X(s.box.x),Z(s.box.z),wide?19:32,colors.crate);
+  const onBox=target===s.box;
+  MapMarks.draw(g,'crate',onBox?tx:X(s.box.x),onBox?tz:Z(s.box.z),wide?19:32,colors.crate);
   const size=wide?2.6:scale;
   g.save();g.translate(X(x),Z(z));g.rotate(yaw);g.fillStyle='white';g.strokeStyle='#051118';g.lineWidth=2;
   g.beginPath();g.moveTo(0,-5*size);g.lineTo(3*size,3*size);g.lineTo(0,size);g.lineTo(-3*size,3*size);g.closePath();g.fill();g.stroke();g.restore();
-  const target=route?.q||s.box,aim=turn||target;
   if(route){
    g.strokeStyle=route.color;g.lineWidth=wide?2:4;g.beginPath();
-   g.arc(X(target.x),Z(target.z),(wide?11:24)+2*Math.sin(t*4),0,7);g.stroke();
+   g.arc(tx,tz,(wide?11:24)+2*Math.sin(t*4),0,7);g.stroke();
   }
   const heading=driving?yaw+Handling.slip*.42+(keys.has('KeyB')?Math.PI:0):yaw+(avatarMode===2?Math.PI:0);
   const angle=Math.atan2(aim.x-x,z-aim.z)-heading;
@@ -1154,7 +1181,8 @@ const Blackout=(()=>{
   if(route?.id&&Crew.rescueTarget()){
    cue.textContent=s.hot?'Leave fire':TouchPad.enabled?'Hold Revive':'Hold E · Revive';return;
   }
-  cue.textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]+' '+(route?.name||'Box')+' · '+Math.ceil(dist(target))+' m';
+  cue.style.setProperty('--bearing',angle+'rad');
+  cue.textContent=(route?.name||'Box')+' · '+Math.ceil(dist(target))+' m';
  }
  const fires=[
   [13,65,1.6],[-23,46,1.1],[34,67,1.3],[7,15.96,1.45],[13,8.15,1.08],[-13,15.95,1.3],[-22.6,8.04,1.65],

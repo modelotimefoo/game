@@ -322,7 +322,7 @@ const Crew=(()=>{
    if(night){
     const need=msg.need;
     if(need&&Object.hasOwn(arms,need.key)){
-     if(q.need?.seq!==need.seq){notice('P'+q.id+' needs '+arms[need.key].name+' ammo');tone(540,820,.1,.035,'sine');}
+     if(q.need?.seq!==need.seq){if(mode==='play')Dispatch.say('ammoRequest',1,9000);notice('P'+q.id+' needs '+arms[need.key].name+' ammo');tone(540,820,.1,.035,'sine');}
      q.need=need;
     }else q.need=null;
    }

@@ -37,15 +37,15 @@ const assert=require('node:assert/strict');
   }));
   if(process.env.CAPTURE)await p.screenshot({path:'/tmp/drive-flow.jpg'});
   await p.evaluate(()=>{
-   driving=false;x=0;z=-1.87;
+   driving=false;x=0;z=-1.42;
    profile.nightRoll={num:profile.raidDone+1,rare:false};
    if(officeStations().some(q=>q.kind==='security'))throw Error('manual ambush');
    officeTick();
    if(!raid||mode!=='play'||biz().escrow.amount!==170)throw Error('automatic defense');
    t=raid.starts+.01;raidTick(.01);
    if(!bots.length||!bots.every(q=>q.h===35&&q.raider))throw Error('attacker durability');
-   const n=bots[0];Object.assign(n,{x:0,z:-2.9,entry:0});yaw=0;
-   shoveRaider();if(!(n.stun>t))throw Error('shove');
+   const n=bots[0];Object.assign(n,{x:0,z:-2.45,entry:0});yaw=0;
+   if(blocked(n.x,n.z,.29))throw Error("desk approach blocked");shoveRaider();if(!(n.stun>t))throw Error('shove');
    const bank=profile.bank;
    bots.forEach(b=>b.h=0);raidTick(.02);
    if(biz().escrow||profile.bank!==bank+340)throw Error('payback award');

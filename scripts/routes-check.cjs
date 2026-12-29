@@ -19,7 +19,8 @@ const assert=require('node:assert/strict');
    await p.setViewportSize({width,height:width===390?844:400});
    await p.evaluate(()=>window.resized);
    await p.evaluate(()=>{x=0;z=innerWidth===390?-245:12;TouchPad.update();});
-   await p.locator('[data-code="KeyM"]').tap();
+   if(width===390)await p.locator('#districtMini').tap();
+   else await p.locator('[data-code="KeyM"]').tap();
    await p.evaluate(()=>Blackout.map());
    const r=await p.locator('#districtMini').boundingBox();
    if(process.env.CAPTURE)await p.screenshot({path:'/tmp/routes'+width+'.jpg'});
@@ -33,7 +34,7 @@ const assert=require('node:assert/strict');
    await p.keyboard.press('m');await p.keyboard.press(key);
    const result=await p.evaluate(()=>{
     Blackout.map();
-    return [slot,survival.pin?.q.kind||'crate',survival.pin?survival.pin.end>=0:true,survival.points];
+    return [slot,survival.pin?.q.kind,survival.pin?survival.pin.end>=0:true,survival.points];
    });
    assert.deepEqual(result,[0,key==='1'?'crate':'perk',true,6000]);
   }

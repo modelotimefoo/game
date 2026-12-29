@@ -137,6 +137,7 @@ const Patrol=(()=>{
   if(n.owner)return StreetNet.hit(n,lethal?damage:0);
   if(lethal){n.vital=Math.max(0,(n.vital??35)-damage);lethal=!n.vital;}
   if(!units.includes(n))return;
+  Dispatch.local((lethal?'death':'damage')+(n.id%2?'F':'M'),n);
   contact=0;report(3);
   if(lethal){
    StreetNet.lost(n.id);Falls.fall(n);units=units.filter(q=>q!==n);delay=2.8;

@@ -36,6 +36,7 @@ const StreetLife=(()=>{
   const id=streetNPCs.indexOf(n),name=n.person?.[0]||'Neighbor';
   if(L.greetingDay!==L.day){L.greetingDay=L.day;L.greetings=[];}
   StreetNet.take(n);n.fx=x-n.x;n.fz=z-n.z;n.pause=1.65;n.hello=t+1.55;
+  Dispatch.local((L.greetings.includes(id)?'farewell':'greeting')+(id%2?'M':'F'),n,Math.floor(id/2));
   if(L.greetings.includes(id))return notice(name+' · See you around!');
   L.greetings.push(id);
   if(L.greetings.length<=3){
@@ -104,6 +105,8 @@ const StreetLife=(()=>{
   if(Patrol.units.includes(n))return Patrol.hurt(n,true,damage);
   StreetNet.take(n);Patrol.report(3);scatter(n.x,n.z);
   const health=(n.key?wounds.get(n.key)??35:n.vital??35)-damage;
+  const index=streetNPCs.indexOf(n);
+  Dispatch.local((health>0?'damage':'death')+(index>=0&&index%2===0?'F':'M'),n);
   if(n.key)wounds.set(n.key,health);else n.vital=Math.max(0,health);
   if(health>0){n.stun=t+.34;return;}
   Falls.fall(n.key||n);

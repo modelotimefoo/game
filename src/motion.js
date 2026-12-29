@@ -79,15 +79,7 @@ const Motion=(()=>{
 
  }
  function growl(b,attack=false){
-  const [v,pan,oc]=spatial(b);
-  if(v<.055)return;
-  const hz=(b.heavy?49:b.fast?114:75)*(1+.12*Math.sin(b.phase||0));
-  const gain=v*(attack?.14:.094),d=attack?.31:.79,peak=attack?1.86:1.26;
-  for(const n of [1,1.037,2.03]){
-   tone(hz*n,hz*n*peak,d*.42,gain/n,'triangle',0,pan);
-   tone(hz*n*peak,hz*n*.72,d*.76,gain*.8/n,'triangle',d*.23,pan);
-  }
-  grit(d,gain*.81,oc*(attack?1640:810),pan,.04);
+  Dispatch.local(attack?'snarl':'growl',b);
  }
  function sting(clear,heavy=false){
   const notes=clear?[196,247,294,392]:heavy?[73,69,55,37]:[98,104,73];

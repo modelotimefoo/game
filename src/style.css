@@ -393,3 +393,36 @@ body #districtMapHud #routeCue.rescuing{color:#ff968d}
 @media(max-height:540px){#combatMessages{bottom:88px}#hud #combatMessages :is(#feed,#radioCaption){font-size:11px;padding:3px 6px}}
 #stance.dashboard[data-proximity="near"] em{color:#ffe1a0;background:#614317}
 #stance.dashboard[data-proximity="stop"] em{color:white;background:#b33026}
+
+/* Blackout keeps the three survival numbers together, even in a vehicle. */
+#nightScore:not([hidden]){
+ --healthInk:#80f4c2;position:relative;display:flex;width:fit-content;
+ color:#fff;background:linear-gradient(110deg,#141821f5,#0b151df2);
+ border:1px solid #ffffff29;border-radius:10px;box-shadow:0 3px 16px #0004;
+ font:800 27px/1 system-ui;font-variant-numeric:tabular-nums;padding:9px 0;
+}
+#nightScore>div{position:relative;display:grid;gap:4px;align-content:start;padding:0 15px}
+#nightScore>div+div{border-left:1px solid #fff2}
+#nightScore span{font:750 10px/1.1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#c6d3de}
+#nightScore b{font-weight:800;letter-spacing:-.03em}
+#nightScore>div:first-child b{color:#ff8b72}
+#nightScore>div:nth-child(2) b{color:#ffda85;min-width:3.75ch}
+#nightScore>div:last-child{color:var(--healthInk)}
+#nightScore i{position:absolute;bottom:-5px;left:15px;right:15px;height:3px;border-radius:2px;background:linear-gradient(90deg,currentColor var(--life),#46505a var(--life))}
+#nightScore.critical{--healthInk:#ff705a}
+#nightScore.critical>div:last-child{background:#86272855}
+#hud:has(#nightScore:not([hidden])) :is(#zone,small,#stance:not(.dashboard),#vitals .meters div:first-child){display:none}
+#hud:has(#nightScore:not([hidden])) :is(#goal,#stat,#status){
+ font:650 12px/1.25 system-ui;letter-spacing:.01em;margin-top:4px;color:#e2eaed;
+ text-shadow:0 1px 4px #000,0 1px 2px #000;
+}
+#hud:has(#nightScore:not([hidden])) #status{color:#ffe2a8}
+#hud:has(#nightScore:not([hidden])) :is(#goal,#stat,#status):empty{display:none}
+@media(max-width:650px){
+ #nightScore:not([hidden]){font-size:19px;padding:7px 0}
+ #nightScore>div{padding:0 8px;gap:2px}
+ #nightScore span{font-size:8px;letter-spacing:.08em}
+ #nightScore i{left:8px;right:8px;bottom:-4px}
+ #hud:has(#nightScore:not([hidden])) #vitals .meters i{display:none}
+ #hud:has(#nightScore:not([hidden])) #vitals .meters div{grid-template-columns:10px 17px}
+}
