@@ -129,6 +129,49 @@ const assert=require('node:assert/strict');
    assert.deepEqual(result.slice(0,3),[5,false,port===124?950:650],JSON.stringify(result));
    console.log('Reef Runner',port,result);
   }
+  await run(()=>{
+   const check=(v,m)=>{if(!v)throw Error(m);};
+   const choose=name=>{
+    const b=[...$('buttons').children].find(b=>b.textContent.startsWith(name));
+    check(b,name+' missing '+$('buttons').innerText);b.click();
+   };
+   x=-50;z=186;
+   for(const [name,hot,late] of [['Dead Reckoning',false],['Lights Out',true],['Salt Flats',true,true]]){
+    if(name==='Dead Reckoning')use();
+    else{districtDirectory();choose('Crew scores');}
+    choose('Island scores');choose(name);
+    const state=businessMissionState(),q=state.active,start=profile.bank;
+    for(let phase=0;phase<3;phase++){
+     check(q.phase===phase,name+' stage '+phase);
+     const d=destination();
+     districtDirectory();
+     check(document.querySelector('svg[aria-label="Coral Keys"]')&&$('text').innerText.includes(d.name),'map '+d.name);
+     play();
+     driving=true;const route=districtTrail(d);driving=false;
+     check(route.length,'parking '+d.name);
+     const path=districtTrail(d);
+     check(path.length&&path.every(([a,b])=>!blocked(a,b,.25)),'path '+d.name);
+     [x,z]=path.at(-1);
+     check(aim()?.id===d.id,'prompt '+d.id+' '+x+' '+z+' '+aim()?.label);
+     if(phase===1){
+      check(Scores.activeCargo()?.id===d.id,'missing case');
+      V=[];countyMotion();check(V.length&&V.every(Number.isFinite),'case mesh');
+     }
+     const stale=Scores.action(d.id)[1];
+     use();
+     if(!phase)check(Rides.parked.some(c=>c.crew&&Math.hypot(c.x-x,c.z-d.road)<12),'car '+name);
+     if(phase===1){
+      choose(hot?'High stakes':'Standard');
+      if(hot)check(Patrol.wanted&&q.deadline>now(),'pursuit');
+      if(late)q.deadline=now()-1;
+     }
+     stale();
+    }
+    check(!state.active&&profile.bank===start+q.pay*(hot&&!late?1.5:1),'payout '+name);
+    Patrol.clear();
+   }
+  });
+  console.log('Three Keys jobs, pickup routes, cars, pursuit, expiry and repeat input passed');
   assert.deepEqual(errors,[]);console.log('Island paths, speedboat, offshore drops, flight and landing passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

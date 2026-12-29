@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 // Exercise dock payments through the marina menus without a renderer.
 const game={
+ Scores:{islandAction:()=>false,action:()=>false},
  x:34,z:124,yaw:0,pitch:0,driveSpeed:0,driveWheel:0,driving:false,scoped:false,districtPin:null,
  leaveLocal:[],biz:()=>({}),Patrol:{label:()=>false},dueRaid:()=>false,
  localPanel(name,copy,actions){game.menu=actions;},play(){},notice(){},heat(){},tactile(){},

@@ -12,18 +12,23 @@ const Scores=(()=>{
   ['Cold Freight','farm','hangar','farm',410,'Collect the stolen keys','Lift the sealed flight case','Fence the missing cargo'],
   ['Afterimage','farm','gallery','field',590,'Pick up the replica','Switch the paintings','Sell the original at Northwind'],
   ['Night Shift','mill','freight','depot',540,'Steal the mill access badge','Lift the sealed payroll case','Fence the payroll at the depot'],
-  ['False Manifest','depot','millVault','field',680,'Take the forged waybill','Steal the mill ledger','Sell the records at Northwind']
+  ['False Manifest','depot','millVault','field',680,'Take the forged waybill','Steal the mill ledger','Sell the records at Northwind'],
+  ['Dead Reckoning','wrecker','nets','strip',1100,'Take the forged salvage order','Steal the dockmaster’s case','Hand the case to the pilot'],
+  ['Lights Out','conch','lantern','wrecker',960,'Collect the stolen radio','Lift the lighthouse ledger','Sell the ledger at the yard'],
+  ['Salt Flats','mangrove','apron','beacon',1020,'Take the counterfeit claim ticket','Steal the air freight','Fence the cargo at Beacon']
  ];
  const cargo={
+  ...CoralKeys.caches,
   barn:{id:'barn',name:'Orchard Vale barn',x:-32.75,z:-114,road:-100},
   hangar:{id:'hangar',name:'Northwind hangar',x:38.25,z:-186,road:-170},
   freight:{id:'freight',name:'Sorting hall',x:-.5,z:-279,road:-292},
   millVault:{id:'millVault',name:'Mill floor',x:-33,z:-258,road:-244}
  };
  const north=p=>!!County.sites[p[1]];
- const owned=p=>north(p)||cityState().lots[p[1]]&&cityState().lots[p[3]];
+ const coast=p=>!!CoralKeys.sites[p[1]];
+ const owned=p=>coast(p)||north(p)||cityState().lots[p[1]]&&cityState().lots[p[3]];
  function target(q){
-  const id=plans[q.i][1+q.phase],point=cargo[id]||County.sites[id];
+  const id=plans[q.i][1+q.phase],point=cargo[id]||County.sites[id]||CoralKeys.sites[id];
   return point?{...point}:Briar.door(Briar.byId[id]);
  }
  function activeCargo(){
@@ -43,17 +48,24 @@ const Scores=(()=>{
  function brief(q){
   return '<section class="route-card"><small>'+q.name+' · '+(q.phase+1)+'/3</small><h3>'+task(q)+'</h3>'+target(q).name+' · '+dollars(q.pay)+status(q)+'</section>';
  }
+ function islandBoard(){return board('keys');}
+ function islandAction(){
+  if(biz().businessMissions?.active)return false;
+  return ['Island scores',islandBoard];
+ }
  function board(county=false){
   const state=businessMissionState();
   if(state.active)return districtDirectory();
-  const actions=plans.map((p,i)=>north(p)===county&&owned(p)&&[p[0]+(county?' · '+County.sites[p[1]].name+' / ':' · ')+dollars(p[4])+(state.scores?.[i]?' / Replay':''),()=>{
+  const keys=county==='keys';
+  const actions=plans.map((p,i)=>(keys?coast(p):!coast(p)&&north(p)===county)&&owned(p)&&[p[0]+(keys?' · '+CoralKeys.sites[p[1]].name+' / ':county?' · '+County.sites[p[1]].name+' / ':' · ')+dollars(p[4])+(state.scores?.[i]?' / Replay':''),()=>{
    if(state.active||!owned(p)||!hub||raid||survival)return;
    const q=state.active={id:'crew',crew:true,route:true,name:p[0],pay:p[4],phase:0,i};
    districtPin=null;save();play();notice(task(q)+' · '+target(q).name);
   }]).filter(Boolean);
+  if(keys)return localPanel('Island scores','Pick up a getaway car at the first stop. Steal the case on foot and deliver it across the Keys. Choose a 60-second pursuit at the case for 50% extra.',[...actions,['Map',()=>districtDirectory('Coral Keys'),'back'],leaveLocal],'CORAL KEYS');
   if(county)return localPanel('North County jobs','Three stops · No property required<br>Choose a 60-second police chase at the pickup for 50% extra.',
    [...actions,['Map',districtDirectory,'back'],leaveLocal],'CREW SCORES');
-  actions.push(['North County jobs',()=>board(true)]);
+  actions.push(islandAction(),['North County jobs',()=>board(true)]);
   const next=plans.find(p=>!owned(p));
   const need=next&&[...new Set([next[1],next[3]])].filter(id=>!cityState().lots[id]).map(id=>Briar.byId[id].name).join(' and ');
   localPanel('Crew scores','Three stops · Optional timed bonus'+(need?'<br>Own '+need+' to unlock '+next[0]:''),[...actions,['Map',districtDirectory,'back']]);
@@ -61,7 +73,7 @@ const Scores=(()=>{
  function action(id){
   const state=businessMissionState(),q=state.active;
   if(!q?.crew||target(q).id!==id)return false;
-  const phase=q.phase,d=target(q),rural=County.sites[id]||cargo[id];
+  const phase=q.phase,d=target(q),rural=County.sites[id]||cargo[id]||CoralKeys.sites[id];
   function valid(){
    if(!hub||raid||survival||driving||ofloor||state.active!==q||q.phase!==phase)return false;
    if(rural)return !districtInterior&&Math.hypot(x-d.x,z-d.z)<(cargo[id]?2.1:2.8)&&walkLine(x,z,d.x,d.z);
@@ -95,6 +107,7 @@ const Scores=(()=>{
  }
  function resume(){
   const q=biz().businessMissions?.active;
+  if(q?.crew&&q.phase>0&&coast(plans[q.i]))Rides.stage(CoralKeys.sites[plans[q.i][1]]);
   if(q?.crew&&q.phase>0&&north(plans[q.i]))Rides.stage(County.sites[plans[q.i][1]]);
   if(q?.crew&&seconds(q)&&!Patrol.label())Patrol.report(2);
  }
@@ -102,5 +115,5 @@ const Scores=(()=>{
   const q=biz().businessMissions?.active;
   if(q?.crew&&q.deadline)q.busted=true;
  }
- return {activeCargo,countyAction,target,brief,board,action,status,resume,forfeit};
+ return {islandAction,activeCargo,countyAction,target,brief,board,action,status,resume,forfeit};
 })();

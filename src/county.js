@@ -124,6 +124,7 @@ const County=(()=>{
  function yard(){
   const vehicle=Rides.current(),wear=vehicle&&Crashes.damage();
   localPanel('Wrecker Cay',vehicle?vehicles[vehicle].name+' · '+(wear?wear+'% damage · Salvage parts at half price':'No repairs needed'):'Select a vehicle at Briar Motors to use the lift.',[
+   Scores.islandAction(),
    wear&&['Repair vehicle · '+dollars(wear),()=>fitConfirm('Vehicle repair',wear,yard,()=>{
     if(Rides.current()!==vehicle||Crashes.damage()!==wear||profile.bank<wear)return false;
     cash(-wear,'Wrecker Cay repair');Crashes.repair();return true;
@@ -140,6 +141,7 @@ const County=(()=>{
   localPanel(p.name,'Take a speedboat along the east coast. Slow down beside any marina and dock to step ashore.',[
    ['Pilot speedboat',()=>launch('boat','free',p)],
    ['Run contraband to '+destination.name+' · $480',()=>launch('boat','cargo',p,destination)],
+   Scores.islandAction(),
    p!==slips[1]&&['Reef Runner · Up to $950',()=>localPanel('Reef Runner','Smuggle a shipment through five lit gates in order. Dock at '+destination.name+' for $650. Beat 20 seconds for an extra $300. Dock elsewhere to quit.',[
     ['Start run',()=>launch('boat','sprint',p,destination)],['Back',()=>marina(p)]
    ],'Coral Keys')],
@@ -290,6 +292,12 @@ const County=(()=>{
   const id=stand();
   if(id)return {kind:'county',id:'pad',label:(state().owned[id]?'Pilot ':'Buy ')+fleet[id].name};
   if(z>80){
+   const q=biz().businessMissions?.active;
+   if(q?.crew){
+    const d=Scores.target(q),offer=Scores.action(d.id);
+    if(offer&&d.z>80&&Math.hypot(x-d.x,z-d.z)<(CoralKeys.caches[d.id]?2.1:2.7)&&walkLine(x,z,d.x,d.z))
+     return {kind:'county',id:d.id,label:offer[0]};
+   }
    for(const p of Object.values(CoralKeys.sites))if(Math.hypot(x-p.x,z-p.z)<2.7)return {kind:'county',id:p.id,label:p.name+' · '+(p.service||'Speedboats')};
    return;
   }
@@ -304,6 +312,8 @@ const County=(()=>{
  function open(id){
   if(id==='pad')return board();
   if(CoralKeys.sites[id]){
+   const offer=Scores.action(id);
+   if(offer)return offer[1]();
    districtPin=null;
    if(id==='wrecker')return yard();
    return id==='strip'?hangar():marina(CoralKeys.sites[id]);

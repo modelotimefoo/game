@@ -9,6 +9,11 @@ const CoralKeys=(()=>{
  const sites=Object.fromEntries(islands.map(p=>[p.id,{id:p.id,name:p.name,x:34,z:(p.f+p.k)/2,road:(p.f+p.k)/2}]));
  sites.wrecker={id:'wrecker',name:'Wrecker Cay',x:-50,z:186,road:192,parkX:-49,service:'Repairs'};
  sites.strip={id:'strip',name:'Conch Airstrip',service:'Aircraft',x:-9,z:278,road:278};
+ const caches={
+  nets:{id:'nets',name:'Mangrove net shed',x:-3,z:117,road:124},
+  lantern:{id:'lantern',name:'Beacon lighthouse',x:-23.75,z:185,road:192},
+  apron:{id:'apron',name:'Conch cargo apron',x:-20,z:267,road:279}
+ };
  const cream='#f4edcf',deep='#234855',light='#86fff0';
  function palm(a,b,h){
   const tip=[a+.58,h,b+.22];
@@ -82,6 +87,25 @@ const CoralKeys=(()=>{
  }
  function build(batch,flat){
   salvage(batch,flat);
+  for(const p of Object.values(caches))batch(p.x,p.z,16,()=>{
+   const a=p.x+1.75,b=p.z;
+   // The stolen case sits on a solid pallet alongside the approach.
+   box(a,.52,b,1.44,1.04,1.28,'#865636',34,true);
+   for(let i=-3;i<=3;i++)box(a+i*.212,1.10,b,.192,.12,1.38,'#bf925f',34);
+   for(const s of [-1,1]){
+    box(a,.55,b+s*.65,1.44,.2,.05,'#ffc763',4);
+    box(a+s*.58,.55,b,.09,1.1,1.35,deep,4);
+   }
+   if(p.id==='nets'){
+    for(const u of [-5.7,-1.3])box(u,1.5,115.6,.2,3,.2,deep,4,true);
+    for(let i=0;i<9;i++)box(-5.7+i*.55,3,117,.55,.16,3.6,i%2?cream:'#268984',35);
+    for(let j=0;j<6;j++)atlasBeam([-5.6+j*.55,2.8,115.6],[-4.7+j*.55,.3,115.6],.045,cream,35);
+   }
+   if(p.id==='apron'){
+    flat(-20,267,6,8,-.04,deep,30);
+    for(const s of [-1,1])flat(-20+s*2.7,267,.14,7.7,-.022,'#ffd57c',40);
+   }
+  });
   batch(0,200,300,()=>{
    flat(0,250,500,340,-.68,'#168595',48);
    flat(18,198,7.6,236,-.046,'#62676a',30);
@@ -188,7 +212,7 @@ const CoralKeys=(()=>{
  function map(goal=destination()){
   let h='<svg viewBox="-110 68 220 264" role="img" aria-label="Coral Keys">';
   chart((a,b,w,d,c)=>h+='<rect x="'+(a-w/2)+'" y="'+(b-d/2)+'" width="'+w+'" height="'+d+'" fill="'+c+'"/>');
-  const marked=goal?.z>=72&&(goal.online||sites[goal.id]);
+  const marked=goal?.z>=72&&(goal.online||sites[goal.id]||caches[goal.id]);
   if(marked&&!County.air){
    const path=districtTrail(goal).filter(([a,b],i,all)=>b>=68&&(!(i%4)||i===all.length-1));
    if(path.length)h+='<polyline points="'+path.join(' ')+'" stroke="#70ffe3" stroke-width="2.4" stroke-linejoin="round" fill="none"/>';
@@ -204,5 +228,5 @@ const CoralKeys=(()=>{
  function wet(a,b){
   return a>26&&a<68&&b>83&&b<328&&!islands.some(p=>a>p.l-3&&a<39&&b>p.f-3&&b<p.k+3);
  }
- return {sites,islands,chart,map,build,wet};
+ return {sites,caches,islands,chart,map,build,wet};
 })();
