@@ -410,6 +410,10 @@ const Handling=(()=>{
  // vehicles can meet at any angle, not just parallel to the street grid.
  function deflect(dx,dz,dir,h,q,length){
   const travel=Math.hypot(dx,dz),speed=travel/h;
+  if(Crew.city&&Crew.vehicleBlocked(x+dx,z+dz,yaw,q)){
+   // Leave damage and rebound to the room's paired collision result.
+   driveSpeed=slip=0;return false;
+  }
   const hit=Crashes.contact(x+dx,z+dz,dir);
   if(hit){impact(hit,dir,length,true);return false;}
   const axes=[0,Math.PI/2];

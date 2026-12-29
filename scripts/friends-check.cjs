@@ -146,7 +146,7 @@ const assert=require('node:assert/strict');
   for(const p of [a,b])await p.keyboard.up('e');
   await leg([18,-170],[18,-170],15);
   for(const p of [a,b])assert.equal(await p.evaluate(()=>profile.bank),7410);
-  console.log('First-person start, view toggle, interrupted dual hold and all seven jobs passed');
+  console.log('First-person start, view toggle, interrupted dual hold and first seven jobs passed');
   await b.evaluate(()=>{x=18;z=-65;vehicleState().active='compact';yaw=0;driveToggle();});
   await a.evaluate(()=>{x=20;z=-65;});
   await wait(a,()=>Crew.rideHint().includes('Ride with'));

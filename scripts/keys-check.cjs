@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  try{
   const p=await browser.newPage({viewport:{width:860,height:540}});
+  p.setDefaultTimeout(180000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>{window.requestAnimationFrame=f=>window.draw=f;});
   await p.goto(process.env.GAME_URL||'http://localhost:8080/');
@@ -16,6 +17,10 @@ const assert=require('node:assert/strict');
   await run(()=>{
    pointerFallback=true;enterOffice();profile.bank=50000;vehicleState().active='sedan';
    x=18;z=72;doorOpen=true;driving=true;officeBuild();
+   for(const [a,b] of [[18,124],[18,192],[2,278]]){
+    const goal={id:'online-test',x:a,z:b,road:b,online:true};
+    if(!CoralKeys.map(goal).includes('<polyline')||Math.hypot(...districtTrail(goal).at(-1).map((v,i)=>v-[a,b][i]))>4)throw Error('Convoy route '+b);
+   }
    for(const d of Object.values(CoralKeys.sites)){
     districtPin=d.id;const path=districtTrail(destination());
     if(!path.length||path.some(([a,b])=>!vehicleClear(a,b,Math.PI,vehicles.sedan)))throw Error('Car route '+d.id);

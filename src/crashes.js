@@ -165,6 +165,15 @@ const Crashes=(()=>{
   kick=[X-driveSpeed*Math.sin(yaw),Z+driveSpeed*Math.cos(yaw)];
   return closing;
  }
+ function network([index,vx,vz,force,a,b]){
+  if(!Crew.city||!driving||Crew.passenger||County.air||mode!=='play'||Math.hypot(x-a,z-b)>5||
+     Object.keys(vehicles)[index-1]!==Rides.current())return;
+  driveSpeed=vx*Math.sin(yaw)-vz*Math.cos(yaw);
+  kick=[vx-driveSpeed*Math.sin(yaw),vz+driveSpeed*Math.cos(yaw)];
+  wall(force*1.5);
+  if(force>=3)Rides.loseBonus();
+  grit(.21,Math.min(.24,.035*force),1100);
+ }
  function contact(a,b,dir){
   if(survival)return;
   const id=Rides.current(),spec=vehicles[id],hit=carBody(a,b,yaw,spec);
@@ -193,5 +202,5 @@ const Crashes=(()=>{
   for(const n of streetNPCs)if(!n.dead&&!n.getUp&&test(n.x,n.z,.28,.28))knock(n,...speed(next,q.speed),false);
   return false;
  }
- return {repair(){car().wear=0;},contact,tick,wall,damage,reset,shove,steering,offset,traffic,recover,get down(){return !!recovery;},get runner(){return runner;}};
+ return {network,repair(){car().wear=0;},contact,tick,wall,damage,reset,shove,steering,offset,traffic,recover,get down(){return !!recovery;},get runner(){return runner;}};
 })();

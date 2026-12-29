@@ -199,9 +199,10 @@ function districtDirectory(group=""){
   }]])]);
  else if(districtPin)actions.push(['Clear marker',()=>{districtPin=null;play();}]);
 
- const coast=group==='Coral Keys'||!group&&(CoralKeys.sites[districtPin]||z>80&&!districtPin)&&!job;
+ const goal=destination();
+ const coast=group==='Coral Keys'||!group&&(CoralKeys.sites[districtPin]||z>80&&!districtPin||goal?.online&&goal.z>80)&&!job;
  const county=group==='North County'||(job?.crew&&Scores.target(job).z< -48)||(!group&&(z<-48||County.sites[districtPin])&&!job?.crew&&!leadFor(job)&&!job?.vanRoute);
- panel('BRIAR / NAVIGATION',coast?'Coral Keys':county?'North County':'District map',`<div class="district-guide">${coast?CoralKeys.map():county?countyMap():cityMap()}<div>
+ panel('BRIAR / NAVIGATION',coast?'Coral Keys':county?'North County':'District map',`<div class="district-guide">${coast?CoralKeys.map(goal):county?countyMap():cityMap()}<div>
  ${job?.crew?Scores.brief(job):job?.vanRoute?vanBrief(job):leadFor(job)?routeBrief(job):'<p>'+(groups[group]?group:'Choose a building or category')+'</p><div class="pin-grid">'+pins+categories+'</div>'}
  </div></div>`,actions);
  document.querySelectorAll('[data-group]').forEach(el=>el.onclick=()=>districtDirectory(el.dataset.group));

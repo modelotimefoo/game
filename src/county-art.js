@@ -1,6 +1,6 @@
 'use strict';
 
-function countyAircraft(id,X,Y,Z,angle,active=false){
+function countyAircraft(id,X,Y,Z,angle,active=false,bank=County.air?.bank||0){
  const start=V.length,heli=id==='heli',paint=heli?'#bb4029':'#a0b5bc',ink='#253646',stripe='#d8872f';
  const part=(x,y,z,w,h,d,c,m=4)=>box(x,y,z,w,h,d,c,m);
  const body=heli?[[-2.25,.34,1.23,.36],[-1.53,.94,1.52,.96],[.84,1,1.56,1.04],[2.2,.45,1.67,.52],[6,.11,2.34,.14]]:
@@ -39,7 +39,7 @@ function countyAircraft(id,X,Y,Z,angle,active=false){
    }
   }
  }
- const c=Math.cos(angle),s=Math.sin(angle),roll=active?County.air.bank:0;
+ const c=Math.cos(angle),s=Math.sin(angle),roll=active?bank:0;
  const C=Math.cos(roll),S=Math.sin(roll);
  for(let j=start;j<V.length;j+=10)for(const off of [0,3]){
   const k=j+off,pivot=off?0:1.4,dy=V[k+1]-pivot,u=V[k]*C-dy*S,v=V[k+2];
@@ -47,7 +47,7 @@ function countyAircraft(id,X,Y,Z,angle,active=false){
   V[k]=(off?0:X)+u*c-v*s;V[k+1]+=off?0:Y;V[k+2]=(off?0:Z)+u*s+v*c;
  }
 }
-function speedboat(X,Z,heading,moving){
+function speedboat(X,Z,heading,moving,velocity=driveSpeed){
  const start=V.length,cream='#fff8df',ink='#213347';
  const ring=(v,w,h)=>[[-w,h,v],[w,h,v],[w*.65,-.38,v],[-w*.65,-.38,v]];
  const hull=[ring(-3.4,.05,.69),ring(-1.55,1.08,.41),ring(2.52,1.05,.4)];
@@ -63,7 +63,7 @@ function speedboat(X,Z,heading,moving){
   box(.52*s,1.09,1.42,.58,.77,.12,cream);
   box(.5*s,.32,2.72,.51,.89,.54,ink);
   box(.93*s,.63,.43,.12,.19,3.7,'#d87739');
-  if(moving&&Math.abs(driveSpeed)>1)for(let j=0;j<14;j++){
+  if(moving&&Math.abs(velocity)>1)for(let j=0;j<14;j++){
    const d=(j+t*16)%14;
    const u=s*(.49+d*.155),v=2.9+d*.53,r=.12+d*.023;
    atlasQuad([u-r,.04,v],[u+r,.04,v],[u+s*.18+r,.04,v+.63],[u+s*.18-r,.04,v+.63],j%3?'#9de2d9':'#cef1ea',6);
@@ -83,7 +83,7 @@ function speedboat(X,Z,heading,moving){
 function countyMotion(){
  if(z>65)for(const p of CoralKeys.islands){
   const b=CoralKeys.sites[p.id].z;
-  if(Math.abs(z-b)<90&&(County.air?.id!=='boat'||County.air.port.id!==p.id&&Math.hypot(x-41,z-b)>12))speedboat(41,b,Math.PI,false);
+  if(Math.abs(z-b)<90&&!Crew.team().some(q=>q.craft?.[0]==='boat'&&Math.hypot(q.x-41,q.z-b)<10)&&(County.air?.id!=='boat'||County.air.port.id!==p.id&&Math.hypot(x-41,z-b)>12))speedboat(41,b,Math.PI,false);
  }
  if(County.air?.id==='boat'){speedboat(x,z,yaw,true);return;}
  const load=Scores.activeCargo();
@@ -128,7 +128,7 @@ function countyMotion(){
  for(const id of ['plane','heli']){
   if(County.air?.id===id)continue;
   const [a,b]=County.parked(id);
-  if(Math.hypot(x-a,z-b)<93)countyAircraft(id,a,0,b,b>80?0:Math.PI);
+  if(Math.hypot(x-a,z-b)<93&&!Crew.team().some(q=>q.craft?.[0]===id&&Math.hypot(q.x-a,q.z-b)<9))countyAircraft(id,a,0,b,b>80?0:Math.PI);
  }
  if(Math.hypot(x+35,z+107)>48)return;
  for(const p of profile.county?.plants||[]){

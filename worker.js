@@ -1,5 +1,6 @@
 import { shareAmmo } from './room-ammo.mjs';
 import { StreetEvents } from './room-streets.mjs';
+import { RoomImpacts } from './room-impact.mjs';
 import { StreetFleet } from './room-traffic.mjs';
 import { DurableObject } from 'cloudflare:workers';
 const lifetime=30*86400;
@@ -87,7 +88,8 @@ const runs=[
  {name:'Quay heist',pay:560,stops:[[[-18,12],[18,-12]],[35,40]]},
  {name:'Glass Lift',pay:1100,heist:true,stops:[[[-9,-17],[-18,-12]],[33,-292]]},
  {name:'Southbank sting',pay:1350,stops:[[[-35,72],[35,72]],[0,-268]]},
- {name:'Dead Air',pay:1650,dual:true,stops:[[[4.49,50.59],[-30.87,50.09]],[18,-170]]}
+ {name:'Dead Air',pay:1650,dual:true,stops:[[[4.49,50.59],[-30.87,50.09]],[18,-170]]},
+ {name:'Saltwater Switch',pay:2050,labels:['Southbank convoy','Mangrove cargo','Beacon cargo','Conch airstrip'],stops:[[18,72],[[18,124],[18,192]],[2,278]]}
 ];
 export class Room extends DurableObject{
  run=0;leg=0;seq=0;leader=1;lastActive=0;
@@ -99,6 +101,7 @@ export class Room extends DurableObject{
    for(const peer of this.peers.keys())this.route(peer);
   }
  }
+ impacts=new RoomImpacts();
  cars=new Map();
  seats=new Map();
  releaseSeats(driver){
@@ -142,8 +145,9 @@ export class Room extends DurableObject{
   const {name,pay,stops}=runs[this.run],point=stops[this.leg];
   const dual=runs[this.run].dual&&!this.leg;
   const task=dual?(id===this.leader?'vault':'relay'):runs[this.run].heist&&!this.leg?(id===this.leader?'loot':'wheel'):'';
-  const label=dual?(task==='vault'?'Pier Trust vault':'Wavelength relay'):task==='loot'?'Briar Jewelers':task==='wheel'?'Getaway car':this.leg===stops.length-1?'Drop':Array.isArray(point[0])?(id===this.leader?'Lead cache':'Crew cache'):'Pickup';
-  this.send(id,{route:{seq:this.seq,point:this.stop(id),partner:dual?point[id===this.leader?1:0]:undefined,task,label,name,pay,leg:this.leg,paid}});
+  const labels=runs[this.run].labels;
+  const label=labels?labels[this.leg===0?0:this.leg===2?3:id===this.leader?1:2]:dual?(task==='vault'?'Pier Trust vault':'Wavelength relay'):task==='loot'?'Briar Jewelers':task==='wheel'?'Getaway car':this.leg===stops.length-1?'Drop':Array.isArray(point[0])?(id===this.leader?'Lead cache':'Crew cache'):'Pickup';
+  this.send(id,{route:{seq:this.seq,point:this.stop(id),drop:this.leg===stops.length-1,partner:dual?point[id===this.leader?1:0]:undefined,task,label,name,pay,leg:this.leg,paid}});
  }
  holdAt=0;
  breach=-1;
@@ -231,6 +235,7 @@ export class Room extends DurableObject{
  }
  leave(id){
   if(!this.peers.delete(id))return;
+  this.impacts.leave(id);
   this.holdAt=0;this.breach=-1;this.streets?.leave(id);this.traffic?.leave(id,Date.now());this.states.delete(id);this.seats.delete(id);this.releaseSeats(id);
   if(!this.peers.size){
    this.cars.clear();this.seats.clear();this.states.clear();this.wipeAt=0;this.run=this.leg=this.seq=0;
@@ -261,13 +266,18 @@ export class Room extends DurableObject{
     const now=Date.now();if(now-last<30)return;last=now;
     let frame;try{frame=JSON.parse(event.data);}catch{return;}
     const p=frame?.p;
-    if(!Array.isArray(p)||p.length!==8||!p.every(Number.isFinite)||Math.abs(p[0])>61||Math.abs(p[1])>321)return;
+    if(!Array.isArray(p)||p.length!==8||!p.every(Number.isFinite))return;
+    const craft=this.mode==='city'&&!p[3]&&!p[6]&&!frame.ride&&Array.isArray(frame.craft)&&frame.craft.length===3&&
+     ['boat','heli','plane'].includes(frame.craft[0])&&frame.craft.slice(1).every(Number.isFinite);
+    if(Math.abs(p[0])>(craft?68:61)||p[1]<-321||p[1]>(craft?328:321))return;
     if(this.mode==='night'){
      if(p[6]&&id===this.leader)this.lastActive=now;
      else if(p[6]&&id!==this.leader&&now-this.lastActive>4500)this.elect(id);
      this.rescue(id,p,frame.aid,now);
     }
     const packet={id,p};
+    if(craft)packet.speed=Number.isFinite(frame.speed)?Math.max(-40,Math.min(40,frame.speed)):0;
+    if(craft)packet.craft=[frame.craft[0],Math.max(0,Math.min(55,frame.craft[1])),Math.max(-.4,Math.min(.4,frame.craft[2]))];
     if(this.mode==='night')shareAmmo(this,id,frame,this.states.get(id),now,packet,ammo);
     if(p[6]&&frame.fire===true&&!p[3])packet.fire=true;
     if(p[6]&&now>=pingAt&&['meet','help','danger','ride'].includes(frame.signal)){
@@ -281,6 +291,7 @@ export class Room extends DurableObject{
      // A fresh boarding request may arrive before a separate exit frame.
      if(Number.isInteger(frame.board)&&frame.board>ticket){ticket=frame.board;this.seats.delete(id);}
      this.rides(id,frame,packet,now);
+     this.impacts.update(this,id,p,frame.speed,now);
      if(packet.ride&&frame.stop&&now>stopAt){
       stopAt=now+3000;this.send(packet.ride,{stop:id});
      }

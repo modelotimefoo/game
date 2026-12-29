@@ -137,13 +137,19 @@ const CoralKeys=(()=>{
   }
   draw(18,198,8,236,'#ecdcad');draw(2,279,12,70,'#52606a');
  }
- function map(){
+ function map(goal=destination()){
   let h='<svg viewBox="-110 68 220 264" role="img" aria-label="Coral Keys">';
   chart((a,b,w,d,c)=>h+='<rect x="'+(a-w/2)+'" y="'+(b-d/2)+'" width="'+w+'" height="'+d+'" fill="'+c+'"/>');
+  const marked=goal?.z>=72&&(goal.online||sites[goal.id]);
+  if(marked&&!County.air){
+   const path=districtTrail(goal).filter(([a,b],i,all)=>b>=68&&(!(i%4)||i===all.length-1));
+   if(path.length)h+='<polyline points="'+path.join(' ')+'" stroke="#70ffe3" stroke-width="2.4" stroke-linejoin="round" fill="none"/>';
+  }
   for(const p of Object.values(sites)){
    const u=p.x<0?-64:70;
    h+='<g data-site="'+p.id+'"><rect x="'+(u-36)+'" y="'+(p.z-7)+'" width="72" height="14" rx="3" fill="#14272e"/><text x="'+u+'" y="'+(p.z+2)+'" text-anchor="middle" font-size="6" fill="white">'+p.name+'</text><circle cx="'+p.x+'" cy="'+p.z+'" r="3" fill="#ffc874"/></g>';
   }
+  if(marked)h+='<circle cx="'+goal.x+'" cy="'+goal.z+'" r="5" stroke="#70ffe3" stroke-width="2" fill="none" pointer-events="none"/>';
   return h+'<text x="-90" y="78" fill="white" font-size="7">↑ SOUTHBANK</text><circle cx="'+x+'" cy="'+z+'" r="3" fill="#ffcd67"/></svg>';
  }
  function wet(a,b){
