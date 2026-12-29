@@ -23,23 +23,26 @@ const assert=require('node:assert/strict');
    for(let j=0;j<90;j++)step(1/60);
    SkyPark.render();check($('goal').textContent.includes('0.0 s'),'clock started early');
    keys.add('KeyW');for(let i=0;i<60;i++)step(1/60);keys.clear();
-   for(let j=0;j<18;j++)step(1/60);check(SkyPark.progress===0&&SkyPark.position[1]===0,'respawn');
+   for(let j=0;j<18;j++)step(1/60);check(SkyPark.progress===0&&SkyPark.position[1]===SkyPark.pads[0][1],'respawn');
    for(const hz of [30,60,120]){
-    for(let i=1;i<=12;i++){
+    for(let i=1;i<=48;i++){
      const [a,b]=SkyPark.position,[c,d]=SkyPark.pads[i];
+     const dy=SkyPark.pads[i][3]-SkyPark.pads[i-1][3];
+     const flight=(4.7+Math.sqrt(4.7**2-27.2*dy))/13.6;
      yaw=Math.atan2(c-a,b-d);keys.add('KeyW');
-     for(let j=0;j<Math.round(Math.max(0,Math.hypot(c-a,b-d)-3.45)*hz/5);j++)step(1/hz);
+     for(let j=0;j<Math.round(Math.max(0,Math.hypot(c-a,b-d)-5*flight)*hz/5);j++)step(1/hz);
      SkyPark.key('Space');
-     for(let j=0;j<Math.ceil(.692*hz)&&mode==='play';j++)step(1/hz);
+     for(let j=0;j<Math.ceil(flight*hz)&&mode==='play';j++)step(1/hz);
      keys.clear();
      check(SkyPark.progress===i,'jump '+i+' at '+hz+' Hz '+SkyPark.position);
-     if(i===4&&hz===30){
+     if(i%6===0&&i<48&&hz===30){
       yaw=0;keys.add('KeyW');for(let j=0;j<hz;j++)step(1/hz);keys.clear();
-      for(let j=0;j<18;j++)step(1/60);check(SkyPark.progress===4&&SkyPark.position[1]===SkyPark.pads[4][1],'gold checkpoint');
+      for(let j=0;j<18;j++)step(1/60);check(SkyPark.progress===i&&SkyPark.position[1]===SkyPark.pads[i][1],'gold checkpoint');
      }
     }
+    check(profile.skyVersion===2,'tower record');
     check(profile.owned.filter(k=>k==='cyclone').length===1&&!orderLock('cyclone'),'award');
-    check(profile.skyTrace&&profile.skySplits.length===3,'ghost and splits');
+    check(profile.skyTrace&&profile.skySplits.length===4,'ghost and splits');
     if(hz===30)check(!profile.skyGold&&!profile.bar.includes('cyclone'),'fall or full inventory');
     else check(profile.skyGold,'clean gold');
     $('buttons').children[hz===120?2:1].click();
@@ -52,7 +55,7 @@ const assert=require('node:assert/strict');
    check(!SkyPark.active&&z===33,'return');
    check(held()==='cyclone'&&profile.owned.includes('usp')&&profile.bar[4]==='med','safe swap');frame(performance.now());t+=2;shot();
    check(mag.cyclone===159&&!gl.getError(),'minigun');
-   return ['36 jumps, falls, reward, replay, live firing passed',profile.skyBest];
+   return ['144 jumps, falls, reward, replay, live firing passed',profile.skyBest];
   }));
   await p.reload();
   await p.waitForFunction(()=>Residents.state.ready&&CityRender.state.ready,null,{polling:100});

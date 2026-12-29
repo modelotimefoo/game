@@ -1,6 +1,6 @@
 # Corsones Consulting
 
-Skypark is a solo parkour challenge in the central park south of Milepost Market. Select it on the map, walk to the gold sign and press Use. Clear 12 jumps to unlock the Cyclone minigun. If the hotbar is full, equip it at the office armory.
+Skypark is a solo parkour challenge in the central park south of Milepost Market. Select it on the map, walk to the gold sign and press Use. Climb four galleries with checkpoints every six jumps. Clear all 48 jumps to unlock the Cyclone minigun. If the hotbar is full, equip it at the office armory.
 
 ## Voice credits
 

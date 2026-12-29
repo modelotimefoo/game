@@ -51,7 +51,7 @@ function drawStore(){
 }
 function details(k,back=storefront){
  const w=arms[k],lock=orderLock(k),price=item(k).price;
- const reason=k==='cyclone'&&profile.owned.includes(k)?profile.skyGold?'Owned · Gold finish':'Owned · Beat Skypark under 20 s without falling for gold':owned(k)?'Already owned or on order':lock|| (biz().orders.length>=12?'Delivery queue full · Free a hotbar slot':profile.bank<price?'Need '+dollars(price-profile.bank)+' more':'');
+ const reason=k==='cyclone'&&profile.owned.includes(k)?profile.skyGold?'Owned · Gold finish':'Owned · Beat Skypark under 75 s without falling for gold':owned(k)?'Already owned or on order':lock|| (biz().orders.length>=12?'Delivery queue full · Free a hotbar slot':profile.bank<price?'Need '+dollars(price-profile.bank)+' more':'');
  const info=`<div class="product"><canvas id="lotPreview" width="640" height="300" aria-label="Item preview"></canvas><p>${desc(k)}</p>${w?'<p>'+w.damage+' damage · '+w.range+' m '+(isBullet(k)?'at full damage':'range')+' · '+w.pack+' reserve</p>':''}<strong>${k==="cyclone"?"Skypark reward":dollars(price)}</strong> · ${reason||'Buy this item? Auto-delivery in 7 seconds.'}</div>`;
  panel('LOTBAY / PREVIEW',itemName(k),info,[
   ...(k==='cyclone'&&!biz().businessMissions?.active&&!StreetJobs.target()&&!Rides.buyer()&&!Crew.code?[['Route to Skypark',()=>{
