@@ -70,8 +70,8 @@ const assert=require('node:assert/strict');
     if(expanded)biz().built.push('wing','loft');
     biz().paper={title:'Review'};play();officeBuild();x=.95;z=4;
     const stations=officeStations();
-    check(!stations.some(o=>['supply','delivery','fitPallet'].includes(o.kind)),'delivery entity');
-    for(const kind of ['pc','phone','desk','works','safe','closet','bathup','door',...(expanded?['stairs']:[])]){
+    check(!stations.some(o=>['works','supply','delivery','fitPallet'].includes(o.kind)),'delivery entity');
+    for(const kind of ['pc','phone','desk','safe','closet','bathup','door',...(expanded?['stairs']:[])]){
      const o=stations.find(o=>o.kind===kind);
      check(o&&districtTrail({...o,id:'office-'+kind}).length,'station '+kind);
     }

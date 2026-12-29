@@ -56,7 +56,7 @@ const {chromium}=require('playwright');
      stats.routes++;
     }
     districtPin=null;x=spawnX;z=spawnZ;
-    const points=[...officeStations(),...cityPoints()].filter(o=>['door','cityRear','bizMissions','businessSafe','cityArm','cityLots','fitPallet','phone','works','wash','bathup','bathlight','closet','rest','bedroom','supply','dealer'].includes(o.kind));
+    const points=[...officeStations(),...cityPoints()].filter(o=>['door','cityRear','bizMissions','businessSafe','cityArm','cityLots','fitPallet','phone','wash','bathup','bathlight','closet','rest','bedroom','supply','dealer'].includes(o.kind));
     for(const [i,o] of points.entries()){
      x=spawnX;z=spawnZ;
      let found=false;
