@@ -206,10 +206,40 @@ const TouchPad=(()=>{
 
 // Standard browser mapping follows the Xbox button layout.
 const GamePad=(()=>{
- const api={side:0,forward:0,active:false,poll};
+ const api={side:0,forward:0,active:false,poll,options,bind,pulse,get route(){return selectedRoute;}};
+ const prefs={speed:100,dead:16,invert:false,rumble:true};
+ try{
+  const saved=JSON.parse(localStorage.getItem('cc-controller')||'{}');
+  for(const k of ['speed','dead'])if(Number.isFinite(saved[k]))prefs[k]=Math.max(k==='speed'?30:5,Math.min(k==='speed'?220:40,saved[k]));
+  for(const k of ['invert','rumble'])if(typeof saved[k]==='boolean')prefs[k]=saved[k];
+ }catch{}
+ function options(){
+  const slider=(k,title,min,max)=>'<label>'+title+' <output id="padValue'+k+'">'+prefs[k]+'%</output><input id="pad'+k+'" type="range" value="'+prefs[k]+'" min="'+min+'" max="'+max+'"></label>';
+  const toggle=(k,title)=>'<label><input type="checkbox" id="pad'+k+'" '+(prefs[k]?'checked':'')+'> '+title+'</label>';
+  return '<details><summary>Controller settings</summary>'+slider('speed','Look speed',30,220)+slider('dead','Stick dead zone',5,40)+
+   '<small>Increase the dead zone if you move or turn without touching the sticks.</small>'+toggle('invert','Invert vertical look')+toggle('rumble','Vibration on supported controllers')+'</details>';
+ }
+ function bind(){
+  for(const k of Object.keys(prefs)){
+   const el=$('pad'+k);
+   if(!el)continue;
+   el.oninput=()=>{
+    prefs[k]=el.type==='checkbox'?el.checked:Number(el.value);
+    if($('padValue'+k))$('padValue'+k).textContent=prefs[k]+'%';
+    try{localStorage.setItem('cc-controller',JSON.stringify(prefs));}catch{}
+    if(k==='rumble'&&prefs.rumble)pulse(.4,.5,115);
+   };
+  }
+ }
+ let actuator=null,nextPulse=0;
+ function pulse(strongMagnitude,weakMagnitude,duration){
+  if(!prefs.rumble||!api.active||!actuator?.playEffect||document.hidden||performance.now()<nextPulse)return;
+  nextPulse=performance.now()+45;
+  try{actuator.playEffect('dual-rumble',{duration,strongMagnitude,weakMagnitude,startDelay:0})?.catch(()=>{});}catch{}
+ }
  const heldKeys=new Map();
  let previous=[],index=-1,aiming=false,repeatAt=0,focus=null,selectedRoute=0;
- const axis=v=>Math.sign(v||0)*Math.max(0,(Math.abs(v||0)-.16)/.84);
+ const axis=v=>Math.sign(v||0)*Math.max(0,(Math.abs(v||0)*100-prefs.dead)/(100-prefs.dead));
  const key=(code,on)=>document.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,bubbles:true,cancelable:true}));
  function release(){
   for(const code of heldKeys.values())key(code,false);
@@ -309,6 +339,7 @@ const GamePad=(()=>{
   let pads;
   try{pads=Array.from(navigator.getGamepads()).filter(p=>p&&p.connected!==false&&(p.mapping==='standard'||/xbox|xinput/i.test(p.id)));}catch{return;}
   const pad=pads.find(p=>p.buttons.some(b=>b.pressed))||pads.find(p=>p.index===index)||pads[0];
+  actuator=pad?.vibrationActuator;
   if(!pad){
    if(index>=0){closeInput();release();previous=[];index=-1;api.active=false;banner('Controller disconnected');if(mode==='play'&&!Crew.code)pause();}
    return;
@@ -325,6 +356,7 @@ const GamePad=(()=>{
   if(typing)closeInput();
   for(const [i,k] of heldKeys)if(!b[i]){key(k,false);heldKeys.delete(i);}
   if(edge(9)){release();pause();return;}
+  if(survival?.city&&edge(8)&&!$('districtMapHud').classList.contains('expanded'))selectedRoute=0;
   if(survival?.city&&$('districtMapHud').classList.contains('expanded')){
    release();
    if(edge(8)||edge(1))$('districtMapHud').classList.remove('expanded');
@@ -335,11 +367,18 @@ const GamePad=(()=>{
    if(edge(0))Blackout.padRoute(selectedRoute,true);
    return;
   }
+  if(b[14]&&Crew.code){
+   if(edge(14))notice(survival?'A Regroup · B Danger · X Help · Y Ask ammo · RB Share':'A Regroup · B Danger · X Help · Y Pickup');
+   const calls=['KeyP','KeyI','KeyO','KeyK',null,survival?'KeyL':null];
+   for(let i=0;i<calls.length;i++)if(calls[i]&&edge(i)){key(calls[i],true);key(calls[i],false);}
+   api.side=u;api.forward=driving?0:-v;
+   return;
+  }
   api.side=u||0;
   api.forward=driving?(pad.buttons[7]?.value||0)-(pad.buttons[6]?.value||0)||-v:-v;
   if(!driving){
-   const gain=dt*sens*lookGain();
-   yaw+=r*Math.abs(r)*3.55*gain;pitch=clamp(pitch-l*Math.abs(l)*2.6*gain,-1.48,1.48);
+   const gain=dt*prefs.speed/100*lookGain();
+   yaw+=r*Math.abs(r)*3.55*gain;pitch=clamp(pitch-l*Math.abs(l)*2.6*gain*(prefs.invert?-1:1),-1.48,1.48);
   }
   if(aiming&&!b[6]||driving&&aiming)aiming=scoped=false;
   if(!driving&&b[6]&&selected()&&!SkyPark.active)aiming=scoped=true;

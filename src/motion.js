@@ -288,6 +288,7 @@ const CombatHUD=(()=>{
   if(scene!==sol){scene=sol;hits.length=0;confirmation=null;}
  }
  function incoming(source,shielded=false){
+  GamePad.pulse(shielded?.28:.64,.18,125);
   sync();
   if(!source)return;
   const dx=source.x-x,dz=source.z-z;

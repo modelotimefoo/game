@@ -54,6 +54,36 @@ const Blackout=(()=>{
    }
   }
  }
+ // Personal objectives count distinct infected, including on guest clients.
+ const contracts=[
+  ['hit','Shoot',4],['head','Headshots',2],['shove','Shove',2],['range','Shoot from 12 m',3]
+ ];
+ function objective(s){
+  if(!s.wave||Number.isFinite(s.next))return null;
+  if(s.contract?.wave!==s.wave){
+   const [key,label,count]=contracts[(s.wave-1)%contracts.length];
+   s.contract={key,label,count,wave:s.wave,seen:new Set()};
+  }
+  return s.contract;
+ }
+ function credit(b,action,head=false){
+  const s=survival;
+  if(!s?.city||s.down||!b||b.dead)return;
+  const c=objective(s);
+  if(!c||c.done)return;
+  const matches=c.key==='shove'?action==='shove':action==='hit'&&
+   (c.key==='hit'||c.key==='head'&&head||c.key==='range'&&dist(b)>=12);
+  if(!matches)return;
+  c.seen.add(Crew.guest?b.net:b);
+  if(c.seen.size<c.count)return;
+  c.done=true;s.points+=300;s.bonus+=300;s.completed=(s.completed||0)+1;
+  notice('Bounty paid · +300 points');tone(580,940,.21,.05,'triangle');
+ }
+ function objectiveText(s){
+  const c=objective(s);
+  if(!c||c.done)return '';
+  return c.label+' '+c.seen.size+'/'+c.count+' · +300';
+ }
  function clearReward(s){
   s.points+=200;s.kits++;hp=100;Motion.sting(true);
   const cache=s.wave>0&&s.wave%5===0;
@@ -244,9 +274,14 @@ const Blackout=(()=>{
  function legend(){
   const id=survival?.city&&selected(),kit=id&&survival.forged[id];
   const text=kit?arms[id].name+' · 2× damage<br>'+kit.map(i=>mods[i].join(' · ')).join('<br>'):'Forge · Use twice to upgrade the held weapon for 3,000 points. Damage doubles once. Reroll two attachments for 750.';
-  return '<p>Tap an orange gate on the map to route there. On foot, use twice to open the district for everyone. Every fifth round restores armor and reserves.</p><p>'+text+'</p>'+'<div class="survive-key">'+Object.entries({crate:'Mystery box',perk:'Perk machine',forge:'Forge'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
+  return '<p>Each round offers a personal bounty worth 300 points. Hit different infected to fill the counter.</p><p>Tap an orange gate on the map to route there. On foot, use twice to open the district for everyone. Every fifth round restores armor and reserves.</p><p>'+text+'</p>'+'<div class="survive-key">'+Object.entries({crate:'Mystery box',perk:'Perk machine',forge:'Forge'}).map(([k,v])=>'<span><b style="color:'+colors[k]+'">'+glyph[k]+'</b> '+v+'</span>').join('')+'</div>';}
  function pauseMenu(err){
   const actions=[['Resume',()=>play()],...(err?[['Resume with drag-to-look',()=>play(true)]]:[]),['End run',()=>end(false)]];
+  if(GamePad.active)return panel('BLACKOUT / PAUSED','Round '+survival.wave,
+   '<p>'+survival.total+' cleared · '+survival.points+' points</p><p>X interact or revive · Y ride · RB reload or trade · RS shove · Hold ↑ to start early</p>'+
+   '<p>View opens the map. Choose a destination with ↑ ↓ and press A. Press B to close.</p>'+
+   (Crew.code?'<p>Hold ← for crew calls. A regroup · B danger · X help · Y request ammo · RB share ammo.</p>':'')+
+   '<details><summary>Survival tips</summary>'+legend()+'</details>',actions);
   if(TouchPad.enabled)return panel('BLACKOUT / PAUSED','Round '+survival.wave,
    '<p>'+survival.total+' cleared · '+survival.points+' points</p>'+
    '<p>Tap the map icon to expand. Choose the box, a perk or the Forge.</p>'+
@@ -376,7 +411,7 @@ const Blackout=(()=>{
   $('routeCue').classList.remove('rescuing');trailOwner=null;survival=null;s.restore();lastHud="";profile=s.career;if(Careers.signedIn)save();driving=false;driveSpeed=0;session=false;
   keys.clear();trigger=scoped=false;$('hurt').style.opacity=0;$('districtMapHud').classList.remove('expanded');
   main();
-  if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>'+s.collected+' power-ups · '+s.bonus+' bonus points</p><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);
+  if(over)panel('BLACKOUT / REPORT',s.wave>previous?'New record':'Overrun','<div class="survive-lead">Round '+s.wave+' · '+s.total+' cleared</div><p>'+s.collected+' power-ups · '+(s.completed||0)+' bounties · '+s.bonus+' bonus points</p><p>Best round '+best()+'</p>',[['Play again',start],['Main menu',main]]);
   if(over)Dispatch.say('gameOver',4,0);
  }
  // A shared flood field lets every active zombie navigate the same streets.
@@ -876,6 +911,7 @@ const Blackout=(()=>{
    b.stun=Math.max(b.stun||0,t+(b.heavy?.27:.61));
    b.cool=Math.max(b.cool||0,b.stun+.16);
    b.push={u,v,start:t,travel:0,amount:b.heavy?.36:1.27};
+   credit(b,'shove');
    b.h-=b.heavy?12:30;
    if(b.h<=0)zombieDown(b,false);
   }
@@ -1114,7 +1150,7 @@ const Blackout=(()=>{
    panel.classList.toggle('urgent',seconds<=3||heavy);
    icon.textContent=seconds+'s';
    icon.style.transform='';
-   label.textContent=(heavy?'Heavy round':('Round '+(s.wave+1)))+(seconds>3?(Crew.guest?' · Host controls start':s.down?'':TouchPad.enabled?' · Hold Ready':' · Hold N to start'):' · Get ready');
+   label.textContent=(heavy?'Heavy round':('Round '+(s.wave+1)))+(seconds>3?(Crew.guest?' · Host controls start':s.down?'':GamePad.active?' · Hold ↑ to start':TouchPad.enabled?' · Hold Ready':' · Hold N to start'):' · Get ready');
    const fill=s.readyHold?s.readyHold/.75:seconds<=3?(s.next-t)/3:0;
    panel.style.setProperty('--progress',clamp(fill*100,0,100)+'%');
   }else{
@@ -1156,7 +1192,8 @@ const Blackout=(()=>{
   }
   const count=remaining(s);
   roundCue(s,count);
-  $('goal').textContent=Number.isFinite(s.next)||count<=3?'':count+' remaining  ·  '+s.kits+(s.kits===1?' kit':' kits');
+  const goal=objectiveText(s),left=count>3?count+' left':'';
+  $('goal').textContent=Number.isFinite(s.next)?'':[left,goal||(left?s.kits+(s.kits===1?' kit':' kits'):'')].filter(Boolean).join(' · ');
   $('stat').textContent=[forgeInfo(s,id),...Object.keys(s.perks).map(k=>drinks[k].name)].filter(Boolean).join(' · ');
   $('status').textContent=[driving&&t<s.resistedUntil?s.resisted:null,driving&&t<s.chainUntil?'RAM ×'+s.chain:null,powerLabel(s),!driving&&t<s.readyAt?'SHOVE '+(s.readyAt-t).toFixed(1)+'s':!driving&&s.live.some(b=>!b.dead&&dist(b)<2.3)?(TouchPad.enabled?'SHOVE':'H · SHOVE'):null,s.hot?'ON FIRE':null,s.revive?'REVIVE':null,t<s.immune?'PROTECTED '+Math.ceil(s.immune-t)+'s':null].filter(Boolean).join(' · ');$('radar').hidden=true;drawBar();ammoBar(s);
  }
@@ -1223,7 +1260,7 @@ const Blackout=(()=>{
   return p;
  }
  function directions(p,g,X,Z,wide){
-  if(!p||driving)return;
+  if(!p)return;
   const q=p.q,end=p.id?idx(q.x,q.z):nearest(q.x,q.z,false);
   if(end<0)return;
   if(trailOwner!==p||p.end!==end){
@@ -1270,15 +1307,17 @@ const Blackout=(()=>{
   const rect=(a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(X(a-w/2),Z(b-h/2),w*scale,h*scale);};
   countyRects(rect);mapRects(rect);CoralKeys.chart(rect);
   const route=routeTarget(s),turn=directions(route,g,X,Z,wide);
+  const cursor=wide&&GamePad.active?GamePad.route:-1;
   if(wide){
    g.textAlign='left';g.fillStyle='#ffbb89';g.font='bold 15px system-ui';
    g.fillText(s.total+' cleared   /   '+s.kits+' kits   /   '+s.points+' pts',228,24,252);
    g.fillStyle='#e3f5f6';g.font='bold 17px system-ui';
-   g.fillText(route?.id?'After rescue · '+(s.pin?.name||'Box'):GamePad.active?'D-pad ↑↓ · A route':TouchPad.enabled?'Tap a destination':'Route with keys 1–6',228,49,252);
+   g.fillText(route?.id?'After rescue · '+(s.pin?.name||'Box'):cursor>=0?'↑↓  A · '+padRoute(cursor,false):TouchPad.enabled?'Tap a destination':'Route with keys 1–6',228,49,252);
 
    destinations(s).forEach(([q,name,color,price],i)=>{
     const y=62+i*68,active=!route?.id&&(s.pin?.q||s.box)===q;
     g.fillStyle=active?'#23434e':'#122731';g.fillRect(220,y,268,64);
+    if(cursor===i){g.strokeStyle='#b0ffe3';g.lineWidth=3;g.strokeRect(221,y+1,266,62);}
     g.fillStyle=color;g.fillRect(220,y,4,64);g.font='bold 17px system-ui';
     g.fillText((i+1)+'  '+name,232,y+29,177);
     g.textAlign='right';g.fillText(String(price),478,y+29);g.textAlign='left';
@@ -1292,10 +1331,11 @@ const Blackout=(()=>{
     g.fillStyle='#fff';g.textAlign='center';g.fillText(label,X(a),Z(b)+3);
    }
   }
-  for(const gate of s.gates)if(!gate.owner){
+  for(const gate of s.gates)if(!gate.owner||cursor===gate.i+6){
    const u=X(gate.x),v=Z(gate.z);
-   g.fillStyle='#ffb455';g.fillRect(u-9,v-6,18,12);
-   if(wide){g.textAlign='right';g.font='bold 14px system-ui';g.fillStyle='#09121c';g.fillRect(u-145,v-10,136,20);g.fillStyle='#ffbf65';g.fillText(gate.name+' '+gate.price,u-12,v+5,130);}
+   if(cursor===gate.i+6){g.strokeStyle='#b0ffe3';g.lineWidth=3;g.strokeRect(u-147,v-12,159,24);}
+   g.fillStyle=gate.owner?'#b0ffe3':'#ffb455';g.fillRect(u-9,v-6,18,12);
+   if(wide){g.textAlign='right';g.font='bold 14px system-ui';g.fillStyle='#09121c';g.fillRect(u-145,v-10,136,20);g.fillStyle='#ffbf65';g.fillText(gate.name+' '+(gate.owner?'Open':gate.price),u-12,v+5,130);}
   }
   const target=route?.q||s.box,aim=turn||target;
   const [tx,tz]=wide?[X(target.x),Z(target.z)]:mapAnchor(c.width,X(x),Z(z),X(target.x),Z(target.z),28);
@@ -1323,6 +1363,8 @@ const Blackout=(()=>{
    cue.textContent=s.hot?'Leave fire':TouchPad.enabled?'Hold Revive':'Hold E · Revive';return;
   }
   cue.style.setProperty('--bearing',angle+'rad');
+  const barrier=driving&&s.gates.find(g=>!g.owner&&Math.abs(g.z-z)<7);
+  if(barrier){cue.textContent=(GamePad.active?'Y':TouchPad.enabled?'Exit':'G')+' · Exit to open · '+barrier.price+' pts';return;}
   cue.textContent=(route?.name||'Box')+' · '+Math.ceil(dist(target))+' m';
  }
  const fires=[[-92.5,119,1.45],[-101.5,187,1.3],[-111.5,274,1.6],[32.8,118,1.4],[32.8,186,1.7],[32.8,273,1.4],
@@ -1437,5 +1479,5 @@ const Blackout=(()=>{
    }
   }
  }
- return {padRoute,openGate,clearReward,mapKey,trade,tradeReady,roll,recover,bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
+ return {credit,padRoute,openGate,clearReward,mapKey,trade,tradeReady,roll,recover,bump,display,shove,reach,fires,refreshCars,best,help,start,end,pauseMenu,step,mesh,nearby,use,hud,map,inside,reward};
 })();
