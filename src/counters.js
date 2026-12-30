@@ -135,7 +135,30 @@ const StreetJobs=(()=>{
    if(i)box(p.x,y,p.z+i*.17,.18,.18,.18,'#ffda83',6);
   }
  }
- function tick(){
+ let threat=null;
+ function intimidate(dt){
+  const armed=mode==='play'&&hub&&!raid&&!survival&&!ofloor&&!driving&&!Crashes.down&&scoped&&selected()&&!biz().getaway;
+  const id=armed&&(districtInterior||(nearMart()?'mart':kioskHere()?.id));
+  if(!id||!rewards[id]||Falls.dead(id)||remaining(id)){threat=null;return;}
+  const shot=gameShotRay(base()[2],8);
+  if(shot.kind!=='resident'||shot.hit.key!==id){
+   if(threat&&(threat.id!==id||t-threat.last>.19))threat=null;
+   return;
+  }
+  if(threat?.id!==id||threat.owner!==profile){
+   threat={id,owner:profile,held:0,last:t};
+   if(id==='mart')clerkVoice('threat');
+   else notice('Okay, okay. I’ll open the drawer.');
+  }
+  threat.last=t;threat.held+=Math.min(.1,dt);
+  if(threat.held>=2.4){
+   threat=null;
+   start(id,price(id));
+  }
+ }
+ function frightened(id){return threat?.id===id||biz().getaway?.id===id;}
+ function tick(dt=0){
+  intimidate(dt);
   if(!hub||survival)return;
   const b=biz(),q=b.getaway;
   if(!q)return;
@@ -157,6 +180,7 @@ const StreetJobs=(()=>{
  }
  function prompt(){
   if(!hub||survival||raid)return '';
+  if(threat)return 'Hold aim · Opening register '+Math.min(99,Math.floor(threat.held/2.4*100))+'%';
   const q=biz().getaway,site=q&&Briar.byId[q.id];
   if(!site)return '';
   const left=Math.max(0,Math.ceil((q.expires-now())/1000));
@@ -180,7 +204,7 @@ const StreetJobs=(()=>{
   if(!seconds&&price(id)>rewards[id])return ' · Streak +'+dollars(price(id)-rewards[id]);
   return seconds?' · Register resets in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
  }
- return {target,marker,vaultTag,safeAim,safeMenu,offer,tick,prompt,zone,label,betray};
+ return {frightened,target,marker,vaultTag,safeAim,safeMenu,offer,tick,prompt,zone,label,betray};
 })();
 function shopCounter(kind){
  Tour.counter(kind);
@@ -227,21 +251,22 @@ function propertyCounter(id,fromBoard=false){
  const lot=cityLots.find(l=>l.id===id);if(!lot)return play();
  const c=cityState(),n=c.lots[id]||0,back=()=>propertyCounter(id,fromBoard),price=n?Math.round(lot.cost*.65):lot.cost;
  const buyer=fitBuyers[id],stock=buyer&&fitState().loot[buyer.kind];
- const purchase=()=>fitConfirm(lot.name,price,back,()=>cityBuyLot(lot),n?'Double this property’s rent.':'Unlock this business and its local jobs.');
+ const purchase=()=>fitConfirm(lot.name,price,back,()=>(cityState().lots[id]||0)===n&&cityBuyLot(lot),businessTip(n?'Raise rent from '+dollars(lot.rent)+' to '+dollars(2*lot.rent)+'/min. Estimated payback in '+Math.ceil(price/lot.rent)+' minutes. Shop earnings remain separate.':'Unlock local jobs and daily sales. Collect rent every 12 minutes. Safe profits stop accumulating at $5,000 until you expand.'));
  const deal=stock>0&&['Sell '+buyer.item.toLowerCase()+' · '+stock+' held',()=>fitTrade(id)];
  if(!n)return localPanel(lot.name,(c.tier<lot.tier?'Requires HQ tier '+lot.tier:'For sale · '+dollars(price))+' · '+dollars(profile.bank)+' available'+propertySummary(lot,n),[
-  deal,c.tier>=lot.tier&&profile.bank>=price&&['Buy property',purchase],exit
+  deal,c.tier>=lot.tier&&['Buy property',purchase],exit
  ]);
  const state=businessMissionState(),active=state.active;
  const board=(!active||active.id===id)&&['Mission board',()=>localJobs(id,back)];
  economyTick();const r=economyRec(id);
  localPanel(lot.name,dollars(r.stash)+' in safe · '+dollars(profile.bank)+' available'+propertySummary(lot,n),[
-  Scores.action(id),board,deal,['Business safe',()=>businessSafePanel(id)],['Manage property',()=>{
+  Scores.action(id),collectButton(back),board,deal,['Business safe · Staff and upgrades',()=>localSafe(id,back)],['Manage property',()=>{
    const L=living(),level=L.frontLevels[id]||1;
    localPanel(lot.name,'Level '+level+'/5 · '+Math.round(L.rivalPressure[id]||0)+' rival pressure',[
+    ['Business expansions',()=>expansionPanel(id,back)],
     id==='print'&&!walkInSeller&&['Call for walk-in seller',requestWalkInGoods],
-    n===1&&profile.bank>=price&&['Double rent · '+dollars(price),purchase],
-    level<5&&profile.bank>=900*level&&['Improve storefront · '+dollars(900*level),()=>purchasePrompt('Storefront upgrade',900*level,back,'Advance to level '+(level+1)+' and increase reputation.',()=>upgradeFront(id))],
+    n===1&&['Double rent · '+dollars(price),purchase],
+    level<5&&['Improve storefront · '+dollars(900*level),()=>purchasePrompt('Storefront upgrade',900*level,back,businessTip('Level '+(level+1)+' raises demand and adds 3 reputation. Expect 8 more rival pressure and $0.35/min extra upkeep.'),()=>{if((living().frontLevels[id]||1)===level){economyTick();upgradeFront(id);}})],
     L.rivalPressure[id]>0&&profile.bank>=450&&['Retain customers · $450',()=>purchasePrompt('Customer campaign',450,back,'Reduce rival pressure by 18.',()=>launchLoyaltyCampaign(id))],
     ['Back',back,'back']
    ],'Property management');
@@ -300,32 +325,33 @@ function localJobs(id,back){
  if(van&&vanIncome())actions.push(['Collect van income · '+dollars(vanIncome()),()=>{collectVanIncome();localJobs(id);}]);
  localPanel(name,info,[...actions,back?['Back',back,'back']:leaveLocal],'Mission board');
 }
-function localSafe(id){
+function localSafe(id,back=()=>propertyCounter(id)){
  const l=cityLots.find(q=>q.id===id);if(!l||!cityState().lots[id])return play();
  economyTick();
  const r=economyRec(id),m=businessEconomyMetrics(l,r),cost=390*(r.level+1),hire=125*(r.staff+1);
- localPanel(l.name,dollars(r.stash)+' saved · '+dollars(m.net)+'/min net · '+r.staff+'/3 staff',[
+ localPanel(l.name,dollars(Math.floor(r.stash))+' / '+dollars(safeCapacity(r))+' saved · '+dollars(m.net)+'/min net · '+r.staff+'/3 staff · Income '+r.level+'/4',[
   r.stash>=1&&['Collect profit · '+dollars(Math.floor(r.stash)),()=>{
    if(r.stash<1)return;
    const amount=Math.floor(r.stash);r.stash-=amount;cash(amount,l.name+' safe profit');localSafe(id);
   }],
-  r.staff<3&&profile.bank>=hire&&['Hire staff · '+dollars(hire),()=>previewInvestment(l,r,'staff',hire,3)],
-  r.level<4&&profile.bank>=cost&&['Upgrade income · '+dollars(cost),()=>previewInvestment(l,r,'level',cost,4)],
+  r.staff<3&&['Hire staff · '+dollars(hire),()=>previewInvestment(l,r,'staff',hire,3)],
+  r.level<4&&['Upgrade income · '+dollars(cost),()=>previewInvestment(l,r,'level',cost,4)],
+  ['Business expansions',()=>expansionPanel(id,()=>localSafe(id,back))],
   ['View accounts',()=>localPanel(l.name,
     'Sales '+dollars(m.sales)+'/min · Costs '+dollars(m.costs)+'/min · Arrears '+dollars(r.arrears)+
     '<br>Demand '+Math.round(100*m.demand)+'% · Rival pressure: '+Math.round(m.rivals)+'/60'+
     (StreetLife.affected(living())?'<br>Street disturbance −20%':'')+
     '<br>'+m.pulse.label+' · changes in '+m.pulse.nextChange+' min.',
     [['Back',()=>localSafe(id),'back']],'Accounts')],
-  leaveLocal
+  ['Back',back,'back'],leaveLocal
  ],'Business safe');
 }
 function lotsDirectory(){
- const c=cityState(),income=cityRent();
+ const c=cityState();
  const rows=cityLots.slice().sort((a,b)=>(!!c.lots[b.id]-!!c.lots[a.id])||a.tier-b.tier||a.cost-b.cost);
  localPanel('Properties',dollars(profile.bank)+' available · Select a listing to inspect it.',[
-  income>0&&['Collect rent · '+dollars(income),()=>{cityCollect();lotsDirectory();}],
-  ...rows.map(l=>[l.name+' · '+(c.lots[l.id]?dollars(l.rent*c.lots[l.id])+'/min':l.tier>c.tier?'HQ tier '+l.tier:dollars(l.cost)),()=>propertyCounter(l.id,true)]),
+  collectButton(lotsDirectory),
+  ...rows.map(l=>[l.name+' · '+(c.lots[l.id]?dollars(Math.floor(economyRec(l.id).stash))+' safe · '+dollars(l.rent*c.lots[l.id])+'/min rent':l.tier>c.tier?'HQ tier '+l.tier:dollars(l.cost)),()=>propertyCounter(l.id,true)]),
   ['Jobs',businessMissionHub],leaveLocal
  ],'Corsones Consulting');
 }

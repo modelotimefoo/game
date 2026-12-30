@@ -13,6 +13,13 @@ const assert=require('node:assert/strict');
    x=survival.box.x;z=survival.box.z+1.8;yaw=0;pitch=-.18;
    survival.points=6000;
    frame(performance.now());
+   const gate=survival.gates[2];
+   Blackout.padRoute(10,true);Blackout.map();
+   if(!(gate.route.end>=0)||!$('routeCue').textContent.includes('Mangrove'))throw Error('Route skipped a locked gate');
+   // Subsequent tests teleport to both ends of the map.
+   for(const g of survival.gates)Blackout.openGate(g,1);
+   survival.pin=null;
+
   });
   for(const width of [860,390]){
    await p.evaluate(()=>{window.resized=new Promise(resolve=>addEventListener("resize",()=>resolve(true),{once:true}));});
@@ -24,19 +31,19 @@ const assert=require('node:assert/strict');
    await p.evaluate(()=>Blackout.map());
    const r=await p.locator('#districtMini').boundingBox();
    if(process.env.CAPTURE)await p.screenshot({path:'/tmp/routes'+width+'.jpg'});
-   await p.touchscreen.tap(r.x+r.width*.72,r.y+r.height*267/496);
+   await p.touchscreen.tap(r.x+r.width*.72,r.y+r.height*232/496);
    assert.deepEqual(await p.evaluate(()=>{
     Blackout.map();
     return [survival.pin?.name,survival.pin?.q.z< -100,survival.pin?.end>=0,$('districtMapHud').classList.contains('expanded')];
    }),['Pulse Pop',width===390,true,false]);
   }
-  for(const key of ['2','3','4','5','1']){
+  for(const key of ['2','3','4','5','6','1']){
    await p.keyboard.press('m');await p.keyboard.press(key);
    const result=await p.evaluate(()=>{
     Blackout.map();
     return [slot,survival.pin?.q.kind,survival.pin?survival.pin.end>=0:true,survival.points];
    });
-   assert.deepEqual(result,[0,key==='1'?'crate':'perk',true,6000]);
+   assert.deepEqual(result,[0,key==='1'?'crate':key==='6'?'forge':'perk',true,6000]);
   }
   await p.keyboard.press('m');await p.keyboard.press('2');
   assert.equal(await p.evaluate(()=>{
@@ -63,6 +70,6 @@ const assert=require('node:assert/strict');
    if(!$('routeCue').textContent.includes('Box'))throw Error('box route recovery');
   });
   assert.deepEqual(errors,[]);
-  console.log('Touch map, north and city locations, five shortcuts, slot preservation and perk completion passed');
+  console.log('Touch map, north and city locations, six shortcuts, slot preservation and perk completion passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

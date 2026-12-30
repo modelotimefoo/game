@@ -106,10 +106,29 @@ const CityRender=(()=>{
     vec3 room=(id==43.?vec3(1.,.68,.33):vec3(.11,.16,.18))*(1.-day*.61);
     result=mix(room,reflection,.26+.37*day+.23*fres)+slat*.035+c*.13;
     result+=vec3(1.,.8,.55)*pow(max(0.,dot(mirror,sun)),65.);
+  }else if(id==51.||id==52.){
+    float closeUp=1.-smoothstep(9.,47.,depth);
+    float noise=hash(floor(uv*76.))-.5;
+    float variation=.06*noise;
+    if(id==51.){
+      float board=fract(w.y*6.);
+      variation+=.09*board-.29*(1.-smoothstep(.02,.095,board));
+    }else{
+      variation+=.045*sin(w.x*5.+w.z*3.+sin(w.z*1.6))+.11*noise;
+    }
+    result=c*(1.+variation*closeUp)*(.27+.73*day)*(.61+.39*vis)*(.78+.22*max(0.,dot(N,sun)));
+  }else if(id==56.){
+    float wave=sin(w.z*6.+sin(w.x*1.7+clock)+clock*2.);
+    result=mix(vec3(.14,.73,.70),vec3(.9,1.,.96),smoothstep(.3,1.,wave+.38*hash(floor(w.xz*13.))))*(.24+.76*day);
   }else if(id==48.){
     vec2 a=w.xz*.41;
     float ripple=sin(a.x*4.+a.y*9.+clock)*.35+sin(a.y*23.-clock*1.3+a.x)*.24;
     result=mix(vec3(.05,.25,.29),sky,.35+ripple*.19)*(.38+.62*day);
+    if(w.z>80.||w.x< -60.){
+     float shelf=sin(w.x*.13+sin(w.z*.32))+sin(w.z*.24+w.x*.12);
+     result=mix(vec3(.018,.37,.47),vec3(.13,.81,.76),clamp(.54+shelf*.16+ripple*.19,0.,1.))*(.25+.75*day);
+     result=mix(result,sky,.38*pow(1.-abs(view.y),5.));
+    }
     result+=vec3(.96,.85,.58)*smoothstep(.47,.59,ripple)*.48;
   }else{
     float mat=id-30.;

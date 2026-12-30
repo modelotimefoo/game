@@ -199,12 +199,12 @@ const SkyPark=(()=>{
  }
  function tick(dt){
   const s=run;if(s.index===total)return;
-  if(!s.started&&(s.buffered>0||TouchPad.forward||TouchPad.side||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown'].some(k=>keys.has(k))))s.started=true;
+  if(!s.started&&(s.buffered>0||GamePad.forward||TouchPad.forward||GamePad.side||TouchPad.side||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown'].some(k=>keys.has(k))))s.started=true;
   if(s.started){s.time+=dt;record(s);}
   if(s.recovery>0){s.recovery-=dt;return;}
   yaw+=dt*2*(+keys.has('ArrowRight')-+keys.has('ArrowLeft'));
-  const f=TouchPad.forward||+(keys.has('KeyW')||keys.has('ArrowUp'))-+(keys.has('KeyS')||keys.has('ArrowDown'));
-  const r=TouchPad.side||+keys.has('KeyD')-+keys.has('KeyA'),speed=5*dt/Math.max(1,Math.hypot(f,r));
+  const f=GamePad.forward||TouchPad.forward||+(keys.has('KeyW')||keys.has('ArrowUp'))-+(keys.has('KeyS')||keys.has('ArrowDown'));
+  const r=GamePad.side||TouchPad.side||+keys.has('KeyD')-+keys.has('KeyA'),speed=5*dt/Math.max(1,Math.hypot(f,r));
   if(s.buffered>0&&s.grace>0){s.v=4.7;s.grace=s.buffered=0;s.ground=false;grit(.12,.05,1100);}
   s.buffered-=dt;
   s.a+=speed*(Math.sin(yaw)*f+Math.cos(yaw)*r);s.b+=speed*(-Math.cos(yaw)*f+Math.sin(yaw)*r);

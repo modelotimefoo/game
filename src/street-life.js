@@ -21,7 +21,7 @@ const StreetLife=(()=>{
   for(const angle of steer?[0,.63,-.63,1.22,-1.22,1.62,-1.62]:[0]){
    const a=Math.atan2(dz,dx)+angle,u=Math.cos(a),v=Math.sin(a);
    const X=n.x+u*Math.min(len,D),Z=n.z+v*Math.min(len,D);
-   if(Math.abs(X)>58||Z>78||Z< -317||blocked(X,Z,.25)||trafficAt(X,Z,.29)||
+   if((Z>80?X< -180||X>36||Z>316||CoralKeys.depth(X,Z)>0:Math.abs(X)>58||Z>78||Z< -317)||blocked(X,Z,.25)||trafficAt(X,Z,.29)||
     Math.hypot(X-x,Z-z)<.65||cityDefenseArea(X,Z)||
     streetNPCs.some(o=>!o.dead&&o!==n&&Math.hypot(X-o.x,Z-o.z)<.59))continue;
    n.x=X;n.z=Z;n.fx=u;n.fz=v;return true;
@@ -124,19 +124,19 @@ const StreetLife=(()=>{
  // Search a half-metre walking grid only when returning around a corner.
  function route(n,a,b,detour=false){
   if(!detour&&walkLine(n.x,n.z,a,b))return [[a,b]];
-  const W=241,at=(X,Z)=>Math.round(X*2+120)+W*Math.round(Z*2+640);
+  const west=n.z>80?188:60,W=(west+60)*2+1,at=(X,Z)=>Math.round((X+west)*2)+W*Math.round(Z*2+640);
   const start=at(n.x,n.z),goal=at(a,b),q=[start],prev=new Map([[start,-1]]);
   for(let i=0;i<q.length&&i<12000;i++){
    const p=q[i];
    if(p===goal){
     const path=[[a,b]];
-    for(let j=p;j!==start;j=prev.get(j))path.push([j%W/2-60,Math.floor(j/W)/2-320]);
+    for(let j=p;j!==start;j=prev.get(j))path.push([j%W/2-west,Math.floor(j/W)/2-320]);
     return path.reverse();
    }
    for(const j of [p+1,p-1,p+W,p-W]){
     if(prev.has(j))continue;
-    const X=j%W/2-60,Z=Math.floor(j/W)/2-320;
-    if(Math.abs(X)>58||Z>78||Z< -317||blocked(X,Z,.26)||cityDefenseArea(X,Z))continue;
+    const X=j%W/2-west,Z=Math.floor(j/W)/2-320;
+    if((Z>80?X< -180||X>36||Z>316||CoralKeys.depth(X,Z)>0:Math.abs(X)>58||Z>78||Z< -317)||blocked(X,Z,.26)||cityDefenseArea(X,Z))continue;
     if(detour&&j!==goal&&(trafficAt(X,Z,.48)||Math.hypot(x-X,z-Z)<.72||
       streetNPCs.some(o=>!o.dead&&o!==n&&Math.hypot(o.x-X,o.z-Z)<.67)))continue;
     prev.set(j,p);q.push(j);

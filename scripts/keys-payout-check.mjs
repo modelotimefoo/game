@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 // Exercise dock payments through the marina menus without a renderer.
 const game={
- Scores:{islandAction:()=>false,action:()=>false},
+ Dispatch:{say(){}},Scores:{islandAction:()=>false,action:()=>false},
  x:34,z:124,yaw:0,pitch:0,driveSpeed:0,driveWheel:0,driving:false,scoped:false,districtPin:null,
  leaveLocal:[],biz:()=>({}),Patrol:{label:()=>false},dueRaid:()=>false,
  localPanel(name,copy,actions){game.menu=actions;},play(){},notice(){},heat(){},tactile(){},
@@ -32,3 +32,36 @@ for(const delay of [0,21]){
  assert.equal(game.driving,false);
 }
 console.log('Keys charter, missed gate and timed dock payouts passed');
+const before=game.bank;
+county.open('mangrove');choose('Sea routes');choose('Beacon Key');
+game.z=192;county.land();
+assert.equal(game.bank,before);
+assert.equal(game.driving,false);
+county.open('beacon');choose('Sea routes');choose('Mangrove');
+assert.equal(game.yaw,0);
+game.z=124;county.land();
+assert.equal(game.bank,before);
+function launch(){
+ game.z=279;county.open('conch');choose('Black Tide');choose('Start run');
+}
+launch();
+game.z=124;county.land();
+assert.equal(game.bank,before);
+for(const delay of [0,19]){
+ launch();
+ const start=game.bank;
+ [game.x,game.z]=county.goal();
+ for(let i=0;i<50;i++)county.flight(.04,0,0);
+ assert.equal(county.air.seen,false);
+ game.x=41;county.flight(.04,0,0);
+ assert.equal(county.air.hold,0);
+ game.x=50;
+ for(let i=0;i<76;i++)county.flight(.04,0,0);
+ assert.ok(county.air.seen);
+ assert.equal(game.bank,start);
+ for(let i=0;i<delay*25;i++)county.flight(.04,0,0);
+ [game.x,game.z]=county.goal();
+ county.land();
+ assert.equal(game.bank-start,delay?900:1250);
+}
+console.log('Guided trips, interrupted transfers, early docking and Black Tide bonuses passed');

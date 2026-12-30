@@ -38,7 +38,7 @@ const Relics=(()=>{
   if(id==='nova')cityFx.push({p:src,at:t,ring:true,color:a.color});
   for(const {q,d} of group.slice(0,id==='arc'?3:12)){
    if(id==='arc')beam(src,[q.x,1.1,q.z]);
-   q.h=Math.max(0,q.h-(id==='arc'?42:65*(1-d/4)));q.stun=t+.31;
+   q.h=Math.max(0,q.h-upgraded(id)*(id==='arc'?42:65*(1-d/4)));q.stun=t+.31;
    if(q.h)continue;
    if(survival)zombieDown(q,false);
    else{Falls.fall(q);disabled++;payout+=a.reward;}

@@ -11,7 +11,7 @@ const Crashes=(()=>{
   if(!garage.has(id))garage.set(id,{});
   return garage.get(id);
  }
- const damage=()=>County.air||Crew.passenger?0:Math.round(car().wear||0);
+ const damage=()=>County.air||Crew.passenger?0:!Rides.borrowed&&vehicleState().flooded?.[Rides.current()]?100:Math.round(car().wear||0);
  function reset(){
   recovery=null;immune=0;kick=[0,0];runner=null;nextRun=0;garage.clear();
   loose.clear();
@@ -202,5 +202,5 @@ const Crashes=(()=>{
   for(const n of streetNPCs)if(!n.dead&&!n.getUp&&test(n.x,n.z,.28,.28))knock(n,...speed(next,q.speed),false);
   return false;
  }
- return {network,repair(){car().wear=0;},contact,tick,wall,damage,reset,shove,steering,offset,traffic,recover,get down(){return !!recovery;},get runner(){return runner;}};
+ return {network,dry(){kick=[0,0];},repair(){car().wear=0;if(!Rides.borrowed&&vehicleState().flooded)delete vehicleState().flooded[Rides.current()];},contact,tick,wall,damage,reset,shove,steering,offset,traffic,recover,get down(){return !!recovery;},get runner(){return runner;}};
 })();

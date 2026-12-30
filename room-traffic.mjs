@@ -62,7 +62,7 @@ export class StreetFleet {
   if(owned){
    if(Array.isArray(frame.release)&&this.cars[frame.release[0]]===owned&&frame.release[1]===owned.rev){
     const [,,x,z,yaw]=frame.release;
-    const safe=[x,z,yaw].every(Number.isFinite)&&Math.abs(x)<=61&&Math.abs(z)<=321&&Math.hypot(p[0]-x,p[1]-z)<5;
+    const safe=[x,z,yaw].every(Number.isFinite)&&x>=(z>94?-187:-61)&&x<=61&&Math.abs(z)<=321&&Math.hypot(p[0]-x,p[1]-z)<5;
     this.drop(owned,now,safe?[x,z,yaw]:null);
    }else if(p[3]>=2&&!frame.ride)owned.lastPose=p.slice(0,3);
    else if(!frame.claim||frame.claim[0]!==this.tickets.get(id))this.drop(owned,now,owned.lastPose);

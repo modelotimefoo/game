@@ -43,8 +43,19 @@ const Dispatch=(()=>{
  }
  // Local voices play in space without cutting off the radio.
  const banks=new Map(),nextVoice=new Map(),active=new Set();
+ function warm(){
+  // Start decoding on the first audio gesture, before a nearby character speaks.
+  for(const group of [streetMix,creatureMix]){
+   if(banks.has(group))continue;
+   const bytes=Uint8Array.from(atob(group[1]),c=>c.charCodeAt(0));
+   const decoding=ac.decodeAudioData(bytes.buffer);
+   banks.set(group,decoding);decoding.catch(()=>banks.delete(group));
+  }
+ }
  async function local(key,source,variant=null){
-  if(!ac||!master||!volume||!level||mode!=='play'||ac.state!=='running')return false;
+  if(!ac||!master||!volume||!level||mode!=='play')return false;
+  if(ac.state==='suspended')try{await ac.resume();}catch{return false;}
+  if(ac.state!=='running')return false;
   const [v,pan,oc]=spatial(source),group=creatureMix[0][key]?creatureMix:streetMix;
   const spans=group[0][key],now=ac.currentTime;
   if(!spans||v<.05||now<(nextVoice.get(key)||0)||active.size>=5)return false;
@@ -75,5 +86,5 @@ const Dispatch=(()=>{
   document.getElementById('testRadio').onclick=()=>{startAudio();say('test',5,0);};
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();hush();}});
- return {say,stop,bind,local,hush};
+ return {warm,say,stop,bind,local,hush};
 })();

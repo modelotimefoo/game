@@ -81,7 +81,7 @@ function streetCar(id,X,Z,yaw,braking,display=false){
  }
 
 }
-function movingVehicle(id=Rides.current(),x0=x,z0=z,angle=yaw,braking=Handling.braking()){
+function movingVehicle(id=Rides.current(),x0=x,z0=z,angle=yaw,braking=Handling.braking(),empty=false){
  if(fleetData[id])return (fleetView?renderCar:streetCar)(id,x0,z0,angle,braking);
  const q=vehicles[id],start=V.length;
  const van=q.kind==='van',bike=q.kind==='bike',truck=q.kind==='truck';
@@ -121,7 +121,7 @@ function movingVehicle(id=Rides.current(),x0=x,z0=z,angle=yaw,braking=Handling.b
   V[i]=x0+c*a-s*b;V[i+2]=z0+s*a+c*b;
   V[i+3]=c*nx-s*nz;V[i+5]=s*nx+c*nz;
  }
- if(bike)avatarRig(x,z,0,yaw,'crouch',t,outfit());
+ if(bike&&!empty)avatarRig(x,z,0,yaw,'crouch',t,outfit());
 }
 function counterDressing(d){
  const a=d.x,b=d.z+d.d/2,front=d.z-d.d/2;

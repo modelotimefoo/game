@@ -59,7 +59,7 @@ assert.ok(js.includes("frontRep(2)") && js.includes("frontRep(3)"), 'local shop 
 assert.ok(js.includes('function businessEconomyMetrics(l,r)'), 'owned businesses must calculate demand, sales, wages, and operating costs');
 assert.ok(js.includes('r.staff*1.8'), 'staffing must create recurring payroll costs');
 assert.ok(js.includes('r.arrears+=-m.net'), 'unprofitable operating periods must accrue business arrears');
-assert.ok(js.includes('r.stash=Math.min(5000,r.stash+m.net-paid)'), 'positive operating cash flow must repay arrears before becoming collectable profit');
+assert.ok(js.includes('r.stash=Math.min(safeCapacity(r),r.stash+m.net-paid)'), 'positive operating cash flow must repay arrears before becoming collectable profit');
 assert.ok(js.includes('Hire staff ·'), 'business safe management must support paid staffing expansion');
 assert.ok(js.includes('Manage operations'), 'the headquarters finance dashboard must expose live business margins and staffing');
 

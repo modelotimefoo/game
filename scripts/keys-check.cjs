@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
  try{
   const p=await browser.newPage({viewport:{width:860,height:540}});
   p.setDefaultTimeout(180000);
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message);});
   await p.addInitScript(()=>{window.requestAnimationFrame=f=>window.draw=f;});
   await p.goto(process.env.GAME_URL||'http://localhost:8080/');
   await p.waitForFunction(()=>Residents.state.ready&&CityRender.state.ready,null,{polling:100});
@@ -172,6 +172,63 @@ const assert=require('node:assert/strict');
    }
   });
   console.log('Three Keys jobs, pickup routes, cars, pursuit, expiry and repeat input passed');
+  await run(()=>{x=34;z=279;use();});
+  await click('Black Tide');await click('Start run');
+  await run(()=>{
+   if(CoralKeys.wet(60,305)||!CoralKeys.wet(...County.goal()))throw Error('Berth boundary');
+   for(let i=0;i<120&&z<297;i++)driveStep(.04,1,0);
+   for(let i=0;i<55;i++)driveStep(.04,0,0);
+   if(!County.air.hold)throw Error('Transfer did not begin '+[x,z]);
+  });
+  await snap('pelican');
+  await run(()=>{
+   const start=profile.bank;
+   for(let i=0;i<90;i++)driveStep(.04,0,0);
+   if(!County.air.seen)throw Error('Missing cargo');
+   for(let i=0;i<500;i++){
+    const [a,b]=County.goal(),dx=a-x,dz=b-z,d=Math.hypot(dx,dz);
+    const ang=Math.atan2(dx,-dz)-yaw;
+    if(d<7&&driveSpeed<4)break;
+    driveStep(.04,d<11||Math.cos(ang)<.9?0:1,clamp(4*Math.atan2(Math.sin(ang),Math.cos(ang)),-1,1));
+   }
+   driveToggle();
+   if(driving||profile.bank!==start+1250)throw Error('Return trip '+[x,z,driveSpeed,County.air?.elapsed]);
+   use();
+  });
+  await click('Sea routes');await click('Beacon Key');
+  await run(()=>{
+   const start=profile.bank;
+   for(let i=0;i<200&&z<185;i++)driveStep(.04,1,0);
+   for(let i=0;i<55;i++)driveStep(.04,0,0);
+   driveToggle();
+   if(driving||z!==192||profile.bank!==start)throw Error('Free trip');
+  });
+  console.log('Pelican approach, loading, timed return and guided marina trip passed');
+  await run(()=>{
+   x=-87;z=124;yaw=-.35;pitch=0;
+  });
+  await snap('lime');
+  await run(()=>{x=-115;z=110;yaw=-.9;});
+  await snap('beach');
+  await run(()=>{
+   x=-114.5;z=124;yaw=0;driving=true;driveSpeed=0;vehicleState().active='sedan';
+   for(let i=0;i<250&&driving;i++)driveStep(.04,1,0);
+   if(driving||Crashes.damage()!==100||!playerClear(x,z)||CoralKeys.depth(x,z))throw Error('wreck '+[driving,x,z,Crashes.damage()]);
+   driveToggle();if(driving)throw Error('Flooded car restarted');
+  });
+  await click('Recover and repair');await click('Yes, buy');
+  await run(()=>{
+   if(Crashes.damage()||mode!=='play')throw Error('repair');
+   x=2.9;z=21;yaw=Math.PI;pitch=0;scoped=true;
+   if(!selected())throw Error('Gun missing');
+   for(let i=0;i<15;i++){t+=.04;StreetJobs.tick(.04);}
+   if(!StreetJobs.frightened('mart'))throw Error('No threat '+JSON.stringify([selected(),nearMart(),gameShotRay(base()[2],8).kind,height]));
+   yaw=0;for(let i=0;i<8;i++){t+=.04;StreetJobs.tick(.04);}
+   if(StreetJobs.frightened('mart')||biz().getaway)throw Error('Did not cancel');
+   yaw=Math.PI;for(let i=0;i<65;i++){t+=.04;StreetJobs.tick(.04);}
+   if(biz().getaway?.id!=='mart'||mode!=='play')throw Error('No getaway');
+  });
+  console.log('Flood recovery, repair and live cashier hold-up passed');
   assert.deepEqual(errors,[]);console.log('Island paths, speedboat, offshore drops, flight and landing passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

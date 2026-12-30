@@ -18,10 +18,10 @@ function carBody(a,b,angle,q){
 }
 function vehicleClear(a,b,angle,q){
  const intersects=carBody(a,b,angle,q);
- if(Math.abs(a)>57.8||b>315||b< -317)return false;
+ if(a< (b>94?-186:-57.8)||a>57.8||b>321||b< -317)return false;
  // Paving is traversable. The same oriented hull hits actual street
  // furniture, buildings, fences and trees on either side of the curb.
- return !sol.some(o=>intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
+ return !sol.some(o=>!o.strand&&intersects((o.l+o.r)/2,(o.f+o.k)/2,(o.r-o.l)/2,(o.k-o.f)/2));
 }
 const pavements=(()=>{
  const bands=(list,end,start=-end)=>[start,...list.map(v=>v+Briar.half)].map((a,i)=>{
@@ -119,7 +119,7 @@ function carsOverlap(a,b,angle,q,other,id=other.id){
 }
 function driveClear(a,b,angle,q){
  if(!vehicleClear(a,b,angle,q)||Rides.parked.some(o=>carsOverlap(a,b,angle,q,o)))return false;
- if(survival?.city)return Blackout.inside(a,b);
+ if(survival?.city)return Blackout.inside(a,b)&&!survival.gates?.some(g=>!g.owner&&carBody(a,b,angle,q)(a,g.z,6,.3));
  if(Crew.vehicleBlocked(a,b,angle,q))return false;
  const hit=carBody(a,b,angle,q);
  return !streetNPCs.some(n=>!n.dead&&!n.getUp&&hit(n.x,n.z,.28,.28))&&
@@ -129,8 +129,9 @@ function driveClear(a,b,angle,q){
 }
 function playerClear(a,b){
  const street=hub&&!ofloor&&!districtInterior&&!cityDefenseArea(a,b);
+ if(street&&b>=94&&CoralKeys.depth(a,b)>0)return false;
  if(blocked(a,b,street?.30:.23))return false;
- if(survival?.city)return !Rides.hit(a,b,.28);
+ if(survival?.city)return Blackout.inside(a,b)&&!Rides.hit(a,b,.28);
  if(!hub||raid||survival||ofloor||districtInterior)return true;
  if(trafficAt(a,b,.31))return false;
  return ![...streetNPCs,...Patrol.units].some(n=>{
@@ -158,6 +159,15 @@ function resetStreetNPCs(){
  for(const z of [-44.61,44.69])add([[-54,z],[54,z]]);
  for(const [a,b,u,v] of [[-41,-249,-25,-249],[-33,-272,-33,-285],[33,-253,33,-284],[25,-297,41,-297],[-9,-265,9,-265],[12,-272,12,-285]]){
   add([[a,b],[u,v]]);
+ }
+ for(const p of Object.values(CoralKeys.sites).filter(p=>p.food)){
+  const a=p.x,b=p.road;
+  for(const side of [-1,1]){
+   add([[a-17,b+4*side],[a+19,b+4*side]]);
+   const beach=b+side*(b===279?32:21);
+   add([[-146,beach],[-110,beach]]);
+   add([[-104,beach],[-67,beach]]);
+  }
  }
 }
 function cityLifeTick(dt){
@@ -199,7 +209,7 @@ function districtMiniMap(){
  const county=!!Crew.code||z<-47||destination()?.z<-48;
  const chase=Patrol.wanted&&!County.air;
  const span=keysMap?150:chase?(driving?92:64):county?174:136;
- const cx=chase?x:0,cz=keysMap?clamp(z,-245,260):chase?z:county?clamp(z,-240,0):16;
+ const cx=chase?x:keysMap?Math.min(0,x+12):0,cz=keysMap?clamp(z,-245,260):chase?z:county?clamp(z,-240,0):16;
  const c=$('districtMini'),ctx=c.getContext('2d'),S=c.width/span;
  const X=v=>c.width/2+(v-cx)*S,Z=v=>c.height/2+(v-cz)*S;
  const title=z>80?'CORAL KEYS':z< -224?'IRONWOOD':z>43?'SOUTHBANK':z<-48?'NORTH COUNTY':'BRIAR DISTRICT';
@@ -273,7 +283,7 @@ function mapAnchor(size,u,v,a,b,pad){
  return [clamp(u+dx*k,pad,edge),clamp(v+dy*k,pad,edge),true];
 }
 const MapMarks=(()=>{
- const paths={
+ const paths={forge:'M2 8L8 3L14 8M2 13L8 8L14 13',
   rowwest:'M1 8L8 2L15 8M3 7V14H13V7M7 14V10H9V14M11 4V2',
   hotel:'M1 13V3M1 10H15V13M3 7H5M8 10V6H12Q15 6 15 10',
   arcade:'M2 10H14L15 14H1ZM6 10V6M4 4A2 2 0 1 0 8 4A2 2 0 1 0 4 4M11 7H13',
@@ -314,7 +324,7 @@ const MapMarks=(()=>{
   wall:'M2 3L5 13L8 6L11 13L14 3',crate:'M4 5Q4 2 8 2Q12 2 12 5Q12 7 8 9V10M8 13V14'
  };
  paths.nightowl='M11 2A6 6 0 1 0 14 11Q6 12 11 2';
- for(const id of Object.keys(CoralKeys.sites))paths[id]=id==='wrecker'?'M1 7L8 1L15 7V15H1ZM5 15V9H11V15':id==='strip'?'M8 1V14M1 9L8 5L15 9M5 15L8 13L11 15':'M1 8L8 6L15 8L12 13H4ZM5 7V3H11V7M2 15H14';
+ for(const id of Object.keys(CoralKeys.sites))paths[id]=CoralKeys.sites[id].food?'M2 4H12V10L10 13H4L2 10ZM12 5H15V9H12M1 15H14':id==='wrecker'?'M1 7L8 1L15 7V15H1ZM5 15V9H11V15':id==='strip'?'M8 1V14M1 9L8 5L15 9M5 15L8 13L11 15':'M1 8L8 6L15 8L12 13H4ZM5 7V3H11V7M2 15H14';
  for(const p of Briar.sites)if(p.kind==='row')paths[p.id]??='M2 14H14M4 13V2H12V13M6 4V12L11 14V2ZM8 8H9';
  const cache={};
  function draw(g,id,a,b,size,col='#c1f4e1'){

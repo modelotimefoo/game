@@ -63,7 +63,7 @@ const assert=require('node:assert/strict');
     for(const wide of [false,true]){
      const marks=[];MapMarks.draw=(g,id)=>marks.push(id);
      $('districtMapHud').classList.toggle('expanded',wide);Blackout.map();
-     if(marks.length!==9||marks.filter(k=>k==='perk').length!==8||!marks.includes('crate'))throw Error('map '+marks);
+     if(marks.length!==16||marks.filter(k=>k==='forge').length!==3||marks.filter(k=>k==='perk').length!==12||!marks.includes('crate'))throw Error('map '+marks);
     }
    }finally{MapMarks.draw=draw;}
    return 'Drop cap, pickup, expiry, burst, 52 relocations and both maps passed';

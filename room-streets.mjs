@@ -1,7 +1,7 @@
 // Coordinates are in centimetres. A session number prevents delayed hits
 // from targeting the next person to use a vacated player slot.
 const tuple=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isSafeInteger(v)&&Math.abs(v)<10000000);
-const position=([,x,z])=>Math.abs(x)<=6100&&Math.abs(z)<=32100;
+const position=([,x,z])=>x>=(z>9400?-18700:-6100)&&x<=6100&&Math.abs(z)<=32100;
 const range=(p,row)=>Math.hypot(p[0]-row[1]/100,p[1]-row[2]/100);
 
 export class StreetEvents {

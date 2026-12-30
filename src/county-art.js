@@ -80,13 +80,68 @@ function speedboat(X,Z,heading,moving,velocity=driveSpeed){
   V[k]=a*c-b*s+(k===j?X:0);V[k+2]=a*s+b*c+(k===j?Z:0);if(k===j)V[k+1]+=y;
  }
 }
+// Lightweight moving silhouettes above the rural landmarks. Everything at
+// street level belongs to an existing visibility batch and collision footprint.
+function countySky(){
+ const ruined=!!survival?.city;
+ if(Math.hypot(x-40,z+161)<65){
+  // A tapered cloth windsock hung from the existing mast.
+  const ring=(i,j)=>{
+   const r=.46-i*.055,angle=j*Math.PI/4,wave=t*3-i*.81;
+   return [40-i*.49,5.86-i*.095+Math.cos(angle)*r+.023*i*Math.sin(wave),-161+Math.sin(angle)*r+i*.054*Math.cos(wave*.6)];
+  };
+  for(let i=0;i<(ruined?3:6);i++)for(let j=0;j<8;j++){
+   if(ruined&&i===2&&j%2)continue;
+   atlasQuad(ring(i,j),ring(i,j+1),ring(i+1,j+1),ring(i+1,j),i%2?'#fff2d1':'#ef6027',40);
+  }
+ }
+ if(Math.hypot(x+26,z+116)<85){
+  const rotor=(r,a)=>[-26+r*Math.cos(a),12.25+r*Math.sin(a),-115.72];
+  for(let i=0;i<10;i++){
+   if(ruined&&[1,2,5,7].includes(i))continue;
+   const a=i*Math.PI/5+(ruined?.16*Math.sin(t):t*.93);
+   atlasBeam(rotor(.1,a),rotor(1.07,a),.055,'#394550',46);
+   atlasQuad(rotor(.94,a-.06),rotor(1.87,a-.15),rotor(1.87,a+.16),rotor(.94,a+.03),ruined?'#513931':'#e1dbc3',46);
+  }
+ }
+ if(ruined){
+  // Rooftop fires stay above the playable space. Ground fires own damage.
+  for(const [a,b,h] of [[-35,-115,7.15],[25,-201,11.64],[-37,-267,13.71],[33,-307,8.15]]){
+   if(Math.hypot(x-a,z-b)>80)continue;
+   for(let i=0;i<5;i++){
+    const u=(i*.2+t*.29)%1,v=h+u*6.8,r=.48+u*1.1;
+    atlasLathe(a+u*2,b+.27*Math.sin(i+t),[[v,r*.6],[v+.64,r],[v+1.66,r*.49]],i%2?'#302d32':'#403d40',4,6);
+   }
+   for(let i=-3;i<=3;i++){
+    const u=a+i*.22,v=h+1.5+.52*Math.sin(i+t*11)+.2*Math.cos(t*7+i);
+    atlasBeam([u,h-.28,b+.55],[u+.31,v,b+.59],.22,i%2?'#ffbd49':'#f35621',6);
+   }
+  }
+  return;
+ }
+ for(let i=0;i<8;i++){
+  const phase=t*.21+i*.09,a=21*Math.sin(phase)+i*.77,b=-109+16*Math.cos(phase)-i*.92;
+  if(Math.hypot(x-a,z-b)>72)continue;
+  const h=18+i*.18+Math.sin(phase*2),flap=.35*Math.sin(t*5+i);
+  for(const side of [-1,1])atlasTri([a-.25,h,b],[a+.23,h,b],[a-.2,h+flap,b+side*.66],'#263641',4);
+ }
+}
 function countyMotion(){
+ if(z< -30)countySky();
  if(z>65)for(const p of CoralKeys.islands){
   const b=CoralKeys.sites[p.id].z;
   if(Math.abs(z-b)<90&&!Crew.team().some(q=>q.craft?.[0]==='boat'&&Math.hypot(q.x-41,q.z-b)<10)&&(County.air?.id!=='boat'||County.air.port.id!==p.id&&Math.hypot(x-41,z-b)>12))speedboat(41,b,Math.PI,false);
  }
  if(County.air?.id==='boat'){
   const q=County.air;
+  if(q.job==='tide'&&!q.seen){
+   const [a,b]=County.goal();
+   for(let j=0;j<32;j++){
+    const angle=j*Math.PI/16;
+    box(a+5*Math.cos(angle),.04,b+5*Math.sin(angle),.35,.12,.35,j<(q.hold||0)*32/3?'#ffcb58':'#68ffdf',6);
+   }
+   for(let j=-3;j<=3;j++)box(a+j*.29,3.5+Math.abs(j)*.24+Math.sin(t*4)*.18,b,.33,.26,.32,'#68ffdf',6);
+  }
   if(q.course)for(let i=q.stage;i<Math.min(q.stage+2,q.course.length);i++){
    const [a,b]=q.course[i],active=i===q.stage,color=active?'#70ffe3':'#fbb657';
    for(const side of [-1,1]){
@@ -159,7 +214,7 @@ function countyMotion(){
  }
 }
 function buildCounty(batch,flat){
- const cream='#ece0bf',dark='#293c40',red='#9c4131';
+ const cream='#ece0bf',dark='#293c40',red='#9c4131',ruined=!!survival?.city;
  const line=(x,z,w,d,c=cream)=>flat(x,z,w,d,-.034,c,40);
  function fence(x,z,w){
   for(let i=0;i<=w;i+=3)box(x+i,.59,z,.16,1.28,.16,'#73543a',34);
@@ -239,7 +294,18 @@ function buildCounty(batch,flat){
    flat(a,b,w,d,-.075,'#9a7645',36);
    for(let j=0;j<w;j+=1.25){
     const h=.24+.17*Math.sin(j*2);
-    box(a-w/2+j+.55,h/2-.04,b,.84,h,d-.65,j%3?'#9b993f':'#b4ab56',45);
+    box(a-w/2+j+.55,h/2-.04,b,.84,h,d-.65,ruined?(j%3?'#615039':'#473a32'):j%3?'#9b993f':'#b4ab56',45);
+   }
+   // Flowering hedgerows give way to scorched stubble along the fences.
+   for(let i=0;i<21;i++){
+    const u=a+(i+.5)*w/21,v=b+d/2+.18+.12*Math.sin(i*31);
+    const h=.28+.13*Math.cos(i*42);
+    if(ruined){
+     atlasBeam([u,-.05,v],[u+.26,h+.08,v],.085,'#41362a',34);
+    }else{
+     atlasTri([u-.32,-.05,v],[u+.09,h+.17,v],[u+.21,-.05,v+.15],'#607934',45);
+     box(u+.09,h+.12,v,.14,.13,.12,['#ffc258','#f9f4db','#df7548'][i%3],45);
+    }
    }
    for(let j=-2;j<=2;j++)pine(a+j*4,b-d/2-1,4+Math.cos(j*4));
    fence(a-w/2,b+d/2+.45,w);
@@ -265,10 +331,30 @@ function buildCounty(batch,flat){
    box(a+s*w*.42,h*.54,b+d/2+.07,1.32,1.42,.12,'#5b858f',42);
   }
   const front=b+d/2;
+  for(const side of [-1,1]){
+   const u=a+side*w*.42,v=front+.16,k=h*.54;
+   for(const sign of [-1,1]){
+    box(u+sign*.69,k,v,.069,1.56,.09,cream,34);
+    box(u,k+sign*.74,v,1.43,.085,.09,cream,34);
+    if(ruined)atlasBeam([u-.74,k+sign*.56,v+.09],[u+.74,k-sign*.56,v+.09],.19,sign<0?'#876242':'#694936',34);
+   }
+   if(!ruined){
+    box(u,k,v,.045,1.44,.07,cream);
+    box(u,k,v,1.32,.047,.07,cream);
+   }
+   box(u,k+1.04,v,.62,.16,.34,dark,46);
+   box(u,k+.96,v+.12,.46,.067,.18,ruined?'#ff421e':'#ffe2a0',44);
+   if(ruined){
+    for(let i=0;i<6;i++){
+     const X=u+(i%3-1)*.38,Y=k-1.17+Math.sin(i*4)*.19;
+     box(X,Y,v-.135,.083,.087,.056,'#2e2722',4);
+    }
+   }
+  }
   box(a,(h+3.6)/2,front,w*.59,h-3.6,.23,dark,46);
   for(let j=0;j<3;j++)box(a,3.67+j*.18,front+.14,w*.58,.15,.085,'#77847e',46);
   box(a,h-.41,front+.18,8,1.32,.23,cream);
-  BriarArt.siteFrame(a,front+.31,0).sign(text,0,h-.41,0,7.9,1.24,cream,'#244039');
+  BriarArt.siteFrame(a,front+.31,0).sign(ruined?({ 'ORCHARD VALE':'CROP BURN','NORTHWIND AIR':'NO EVAC','IRONWOOD MILL':'LOST CONTACT','FREIGHT DEPOT':'QUARANTINE' }[text]||text):text,0,h-.41,0,7.9,1.24,cream,ruined?'#922a20':'#244039');
   if(survival?.city)return;
   box(a,.52,front+.85,3.1,1.04,.9,'#855a38',34,true);
   box(a,1.09,front+.85,3.34,.14,1.05,cream);
@@ -280,6 +366,11 @@ function buildCounty(batch,flat){
   shed(-35,-114,10,10,5,red,'ORCHARD VALE');
   atlasLathe(-26,-116,[[0,2],[8,2],[9.5,1.3],[10,.1]],'#a7acab',46);
   boundary(-26,-116,4,4);
+  for(const y of [.35,2.7,5.2,7.85])atlasLathe(-26,-116,[[y,2.04],[y+.12,2.04]],dark,46,18);
+  box(-26,10.96,-116,.19,2.72,.19,dark,46);
+  box(-26,12.25,-115.84,.38,.38,.62,red,46);
+  for(const side of [-1,1])box(-26+.31*side,4,-113.94,.062,8,.071,dark,46);
+  for(let j=1;j<20;j++)box(-26,j*.409,-113.93,.64,.053,.069,cream,46);
   for(let j=0;j<4;j++){
    const a=-46+j*2.1;
    box(a,.02,-110.7,1.8,.19,7,'#593b29',34,true);
@@ -308,7 +399,12 @@ function buildCounty(batch,flat){
   atlasLathe(25,-201,[[9.2,2.77],[10.7,2.77]],'#456376',42,12);
   boundary(25,-201,3,3);
   box(40,3,-161,.16,6,.16,dark,46,true);
-  for(let j=0;j<6;j++)box(40-j*.48,5.84-j*.12,-161,.49,.94-j*.095,.96-j*.095,j%2?cream:'#dc6429',40);
+  for(let i=0;i<12;i++){
+   const angle=i*Math.PI/6;
+   box(25+2.77*Math.cos(angle),9.94,-201+2.77*Math.sin(angle),.13,1.8,.13,dark,46);
+  }
+  box(25,12.42,-201,.11,1.98,.11,dark,46);
+  box(25,13.47,-201,.23,.3,.23,'#ff5837',6);
  });
 }
 
@@ -406,7 +502,7 @@ function buildIronwood(batch,flat,line,pine,shed){
   // Leave both entrances clear for drivers making a delivery.
   catwalk(0,-271,7.9,22);
   box(0,5.92,-270.72,7.4,1.48,.23,steel,46);
-  BriarArt.siteFrame(0,-270.58,0).sign('RECEIVING  01',0,5.92,0,7.2,1.31,white,steel);
+  BriarArt.siteFrame(0,-270.58,0).sign(survival?.city?'SECTOR LOST':'RECEIVING  01',0,5.92,0,7.2,1.31,white,survival?.city?'#892a22':steel);
   for(const s of [-1,1]){
    line(s*3,-277,.12,21,paint);
    for(let j=0;j<7;j++)line(s*(.65+j*.32),-265-j*.22,.32,.21,paint);

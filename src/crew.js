@@ -487,7 +487,7 @@ const Crew=(()=>{
  }
  function snapshot(s){
   const boards=s.sites.filter(q=>q.kind==='build').map(q=>q.hp||-Math.max(0,q.until-t));
-  return [[s.wave,s.total,s.spawnLeft,Number.isFinite(s.next)?Math.max(0,s.next-t):-1,s.box.x,s.box.z,s.rolls||0,Math.max(0,(s.moveAt||0)-t)],boards.slice(0,10),boards.slice(10),
+  return [[s.wave,s.total,s.spawnLeft,Number.isFinite(s.next)?Math.max(0,s.next-t):-1,s.box.x,s.box.z,s.rolls||0,Math.max(0,(s.moveAt||0)-t),...s.gates.map(g=>g.owner)],boards.slice(0,10),boards.slice(10),
    ...s.live.filter(b=>!b.dead).map(b=>[b.net??=++serial,+b.x.toFixed(2),+b.z.toFixed(2),b.fx,b.fz,b.h,+b.fast,+b.heavy,b.phase,b.stride,Math.max(0,(b.reach||0)-t)])];
  }
  function capture(s){
@@ -498,14 +498,20 @@ const Crew=(()=>{
  function receive(world){
   if(world.length<3)return;
   lastWorld=performance.now();
-  const s=survival,[[wave,total,left,next,a,b,rolls,moveIn=0],first,second,...live]=world;
+  const s=survival,[[wave,total,left,next,a,b,rolls,moveIn=0,...owners],first,second,...live]=world;
   capture(s);
   if(wave>s.wave){notice('Round '+wave);if(s.linked)Dispatch.say(wave%5?'waveIncoming':'heavy',2,0);}
-  if(next>=0&&!Number.isFinite(s.next)){Dispatch.say('waveCleared',2,0);Blackout.recover(true);s.points+=200;s.kits++;hp=100;Motion.sting(true);}
+  if(next>=0&&!Number.isFinite(s.next)){Dispatch.say('waveCleared',2,0);Blackout.recover(true);Blackout.clearReward(s);}
   if(s.linked)s.points+=Math.max(0,total-s.total)*100;
   s.linked=true;s.wave=wave;s.total=total;s.spawnLeft=left;s.next=next<0?Infinity:t+next;
   if(s.linked&&(s.box.x!==a||s.box.z!==b))s.box.glow=t+1.3;
   s.box.x=a;s.box.z=b;s.rolls=rolls;s.moveAt=moveIn>0?t+moveIn:0;
+  owners.forEach((owner,i)=>{
+   const g=s.gates[i];
+   if(!owner||!g||g.owner)return;
+   if(g.waiting&&owner!==me)s.points+=g.price;
+   g.waiting=0;Blackout.openGate(g,owner);
+  });
   const values=first.concat(second);
   s.sites.filter(q=>q.kind==='build').forEach((q,i)=>{q.hp=Math.max(0,values[i]);q.until=values[i]<0?t-values[i]:0;});
   const old=new Map(s.live.map(q=>[q.net,q]));
@@ -519,7 +525,10 @@ const Crew=(()=>{
  function accept({from,actions}){
   const q=peers.get(from),s=survival;if(!s?.city||!q?.active||mode!=='play')return;
   for(const [kind,id,value] of actions){
-   if(kind===2){
+   if(kind===3){
+    const g=s.gates[id];
+    if(g&&Math.abs(g.z-q.b)<4)Blackout.openGate(g,from);
+   }else if(kind===2){
     if(Math.hypot(s.box.x-q.a,s.box.z-q.b)<4)Blackout.roll(s);
    }else if(kind===1){
     const site=s.sites[id];
@@ -617,5 +626,5 @@ const Crew=(()=>{
    box(q.x,car?2.8:2.18,q.z,.35,.08,.35,color,6);
   }
  }
- return {model:q=>fleet[q.car-1],vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,caseHint,boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,fallen,rescueTarget,rescueProgress,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
+ return {model:q=>fleet[q.car-1],vehicleBlocked,fire(){if(me&&visible())fired=true;},get city(){return !!me&&!night;},atCase,caseHint,unlock(i){actions.push([3,i,0]);},boxRoll(){actions.push([2,0,0]);},rideHint,toggleRide,get passenger(){return rider?.car;},navigation,fallen,rescueTarget,rescueProgress,menu,invitation,invite,leave,update,map,mesh,team,build,get guest(){return me>0&&me!==leader&&night;},get host(){return me===leader&&night;},get code(){return room;},get live(){return performance.now()-lastWorld<1500;}};
 })();

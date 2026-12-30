@@ -3,7 +3,7 @@ const Rides=(()=>{
  let active=null,parked=[];
  const current=()=>Crew.passenger||active?.id||vehicleState().active;
  function reset(){
-  pending=release=null;
+  wreck=beach=null;pending=release=null;
   Crashes.reset();Handling.reset();active=null;parked=[];
   for(const q of districtCars){q.taken=false;delete q.returnAt;}
  }
@@ -22,7 +22,7 @@ const Rides=(()=>{
   let seed=parseInt(Crew.code,16);
   const random=Crew.code?()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296):Math.random;
   const pool=['compact','coupe','sedan','luxury','pickup','icecream'];
-  for(const Z of [-292,-244,-170,-100,-40,-12,12,40,72]){
+  for(const Z of [-292,-244,-170,-100,-40,-12,12,40,72,124,192,279]){
    for(const lane of [-35,0,35]){
     const X=lane+random()*12-6,id=pool[Math.floor(random()*pool.length)];
     const p={x:X,z:Z+(random()<.5?1.67:-1.67),yaw:Math.PI/2,id};
@@ -290,7 +290,61 @@ const Rides=(()=>{
    box(d.x,h+Math.abs(a),d.z+a,.18,.18,.18,col,6);
   }
  }
- function draw(){Handling.draw();for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
+ let wreck=null,beach=null;
+ function surf(){
+  if(z<94||survival||County.air){beach=null;return false;}
+  const d=CoralKeys.depth(x,z);
+  if(!d){beach??=[x,z];beach[0]=x;beach[1]=z;return false;}
+  if(d<3)return false;
+  const id=current(),loan=!!active;
+  wreck={id,x,z,yaw,at:t};
+  if(active?.slot!==undefined&&Crew.city)release=[active.slot,active.rev];
+  if(active?.theft?.source)active.theft.source.returnAt=t+12;
+  if(!loan){
+   const v=vehicleState();
+   (v.flooded??={})[id]=true;
+  }
+  active=null;driving=false;driveSpeed=driveWheel=walking=0;
+  Handling.park();Crashes.dry();land();height=STAND_EYE;
+  // Find a clear patch on the same beach, even after reversing off the edge.
+  let safe;
+  for(let r=5;r<=18&&!safe;r+=.5)for(let j=0;j<32;j++){
+   const angle=j*Math.PI/16,a=x+r*Math.cos(angle),b=z+r*Math.sin(angle);
+   if(!CoralKeys.depth(a,b)&&playerClear(a,b)&&!blocked(a,b,1.2)){safe=[a,b];break;}
+  }
+  [x,z]=safe||beach||[18,124];beach=null;
+  grit(.68,.24,570);tactile('hit');save();
+  notice(loan?'Vehicle lost at sea · Back on shore':TouchPad.enabled?'Totaled · Tap Ride for repairs':'Totaled · Press G for repairs');
+  return true;
+ }
+ function splash(){
+  if(!wreck||t-wreck.at>4||Math.hypot(x-wreck.x,z-wreck.z)>50)return;
+  const q=wreck,age=t-q.at;
+  if(age<3){
+   const start=V.length;
+   if(fleetData[q.id])streetCar(q.id,q.x,q.z,q.yaw,false);
+   else movingVehicle(q.id,q.x,q.z,q.yaw,false,true);
+   for(let i=start;i<V.length;i+=10)V[i+1]-=.34+age*.81;
+  }
+  for(let j=0;j<26;j++){
+   const r=.7+age*(1.4+j%3*.26),h=Math.max(0,(1.7+j%6*.54)*age-4.8*age*age);
+   box(q.x+r*Math.cos(j*2.4),h-.24,q.z+r*Math.sin(j*2.4),.28,.12,.32,'#dafffc',40);
+  }
+ }
+ function recovery(id){
+  const v=vehicleState();
+  if(!v.flooded?.[id])return false;
+  const back=()=>{if(v.flooded?.[id])recovery(id);else{play();notice('Vehicle repaired');}};
+  localPanel('Water damage',vehicles[id].name+' is totaled. Recover it with a replacement engine or find another ride.',[
+   ['Recover and repair · $200',()=>fitConfirm('Engine replacement',200,back,()=>{
+    if(!v.flooded?.[id]||profile.bank<200)return false;
+    Crashes.repair();cash(-200,'Flood recovery');return true;
+   },'Return the repaired vehicle to your garage.')],
+   ['Mark Wrecker Cay',()=>{districtPin='wrecker';play();}],leaveLocal
+  ],'Roadside assistance');
+  return true;
+ }
+ function draw(){splash();Handling.draw();for(const q of parked)if(Math.hypot(x-q.x,z-q.z)<58)movingVehicle(q.id,q.x,q.z,q.yaw,false);}
  function hint(){
   const ride=Crew.rideHint();if(ride)return ride;
   const q=near();
@@ -298,7 +352,7 @@ const Rides=(()=>{
   const tag=q.car||q.theft?(!Object.hasOwn(rates,q.id)?' · No buyer':cooldown()?' · Buyer in '+cooldown():' · Sellable'):'';
   return '[G] '+(q.car?'Carjack ':q.theft?.drop?'Resume delivery · ':q.crew?'Getaway car · ':'Drive ')+vehicles[q.id].name+tag;
  }
- return {actionLabel,runAvailable,stolen,cooldown,sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,body:()=>active?.car||active?.theft?.source||active,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
+ return {recovery,surf,actionLabel,runAvailable,stolen,cooldown,sync,network,granted,offline,moveTraffic,buyer,eligible,countyRun,tick,offer,loseBonus,saleCue,directions,saleMap,buyerMarker,stage,reset,scatter,hit,draw,hint,toggle,current,body:()=>active?.car||active?.theft?.source||active,get parked(){return parked;},get borrowed(){return !!active||!!Crew.passenger;}};
 })();
 
 // Road handling uses metres and seconds. Steering turns the chassis before
@@ -458,6 +512,7 @@ const Handling=(()=>{
   let skid=false;
   for(let i=0;i<count;i++){
    Crashes.shove(h,id);
+   if(Rides.surf())return;
    const v=Math.abs(driveSpeed),sign=Math.sign(driveSpeed);
    const dirt=dirtShare(x,z,yaw,width,length,bike);
    const traction=1-dirt*(id==='pickup'?.12:bike?.26:.38);
@@ -492,6 +547,10 @@ const Handling=(()=>{
     if(!delta){slip=nextSlip;break;}
    }
    if(!advanced&&!deflect(dx,dz,dir,h,q,length))break;
+   if(z>=94&&CoralKeys.depth(x,z)>0){
+    driveSpeed*=Math.exp(-h*1.1);
+    if(Rides.surf())return;
+   }
    if(survival?.city&&speed>2)Blackout.bump(id,(x-ox)/h,(z-oz)/h);
    skid||=!bike&&speed>3&&(brake||Math.abs(slip)>.24);
   }

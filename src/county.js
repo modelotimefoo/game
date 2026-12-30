@@ -54,7 +54,7 @@ const County=(()=>{
  }
  function buyBed(){
   const b=state(),n=b.beds,price=n?250*n:450;
-  localPanel(n?'Add a growing bed?':'Buy Orchard Vale?',dollars(profile.bank)+' available · '+(n?'Run another batch at the same time.':'Includes the barn and one growing bed. Seeds start at $30.'),[
+  localPanel(n?'Add a growing bed?':'Buy Orchard Vale?',dollars(profile.bank)+' available · '+(n?'Run another batch at the same time. Water each new crop once to shorten the remaining time by 25%.':'Includes one bed. Keep $30 for seed. Deliver to Milepost for 40% more than the broker, with extra heat.'),[
    ['Back',farm,'back'],profile.bank>=price&&['Confirm · '+dollars(price),()=>{
     if(b.beds!==n||profile.bank<price)return;
     b.beds++;cash(-price,n?'Growing bed':'Orchard Vale Farm');farm();
@@ -136,10 +136,24 @@ const County=(()=>{
  const limit=20;
  function gate(q){return q.job==='sprint'&&q.course[q.stage];}
  function clock(q){return q.elapsed<=limit?'Bonus '+Math.ceil(limit-q.elapsed)+'s':'Base pay';}
+ function routes(p){
+  localPanel('Sea routes','Choose a marina for guidance. You can still dock anywhere.',[
+   ...slips.filter(d=>d!==p).map(d=>[d.name+' · '+Math.abs(d.z-p.z)+' m',()=>launch('boat','free',p,d)]),
+   ['Back',()=>marina(p)]
+  ],'Coral Keys');
+ }
+ function tide(p){
+  localPanel('Black Tide','Steal a shipment from Pelican Station. Hold beside the lit west berth for 3 seconds, then dock at Mangrove Marina for $900. Return within 18 seconds of loading for $350 extra.',[
+   ['Start run',()=>launch('boat','tide',p,slips[0])],['Back',()=>marina(p)]
+  ],'Coral Keys');
+ }
+ const loading=q=>q.job==='tide'&&!q.seen;
  function marina(p){
   const destination=p===slips[2]?slips[0]:slips[2];
   localPanel(p.name,'Take a speedboat along the east coast. Slow down beside any marina and dock to step ashore.',[
    ['Pilot speedboat',()=>launch('boat','free',p)],
+   ['Sea routes',()=>routes(p)],
+   p===slips[2]&&['Black Tide · Up to $1,250',()=>tide(p)],
    ['Run contraband to '+destination.name+' · $480',()=>launch('boat','cargo',p,destination)],
    Scores.islandAction(),
    p!==slips[1]&&['Reef Runner · Up to $950',()=>localPanel('Reef Runner','Smuggle a shipment through five lit gates in order. Dock at '+destination.name+' for $650. Beat 20 seconds for an extra $300. Dock elsewhere to quit.',[
@@ -158,10 +172,12 @@ const County=(()=>{
   air={id,job,home,h:0,south,port,to,stage:0,returning:false,seen:false,elapsed:0,bank:0,final:false};
   if(job==='sprint')air.course=port===slips[0]?channel:channel.slice().reverse();
   [x,z]=home;driving=true;driveSpeed=0;driveWheel=0;yaw=south&&!boat||boat&&port===slips[2]?0:Math.PI;pitch=0;scoped=false;
-  districtPin=null;play();notice(instruction());
+  if(boat&&to)yaw=job==='tide'?Math.atan2(CoralKeys.station.berth[0]-x,z-CoralKeys.station.berth[1]):to.z<z?0:Math.PI;
+  districtPin=null;play();notice(instruction());if(job==='tide'||job==='sprint')Dispatch.say('contract',2);
  }
  function nearestDock(){return slips.reduce((a,b)=>Math.abs(z-a.z)<Math.abs(z-b.z)?a:b);}
  function goal(){
+  if(loading(air))return CoralKeys.station.berth;
   if(air.id==='boat')return gate(air)||[41,(air.to||nearestDock()).z];
   if(air.returning)return air.home;
   if(air.job==='keys'&&!air.seen)return buoys[air.stage];
@@ -175,9 +191,15 @@ const County=(()=>{
    if(Math.hypot(x-41,z-p.z)>7)return notice('Approach the boat at a marina first');
    if(Math.abs(driveSpeed)>4)return notice('Slow below 14 km/h to dock');
    if(air.to===p&&gate(air))return notice('Missed gate '+(air.stage+1)+' · Turn back');
-   const sprint=air.job==='sprint',paid=air.to===p?(sprint?(air.elapsed<=limit?950:650):480):0;
+   const label={sprint:'Reef Runner',cargo:'Contraband charter',tide:'Black Tide'}[air.job];
+   let paid=0;
+   if(air.to===p){
+    if(air.job==='cargo')paid=480;
+    if(air.job==='sprint')paid=air.elapsed<=limit?950:650;
+    if(air.job==='tide'&&air.seen)paid=air.elapsed<=18?1250:900;
+   }
    air=null;driving=false;driveSpeed=0;x=p.x;z=p.z;yaw=-Math.PI/2;
-   if(paid){cash(paid,sprint?'Keys · Reef Runner':'Keys · Contraband charter');heat(4);}
+   if(paid){Dispatch.say('paid',2);cash(paid,'Keys · '+label);heat(4);}
    notice(paid?'Delivered · +'+dollars(paid):'Docked at '+p.name);return;
   }
   const q=air;
@@ -193,6 +215,16 @@ const County=(()=>{
   else if(CoralKeys.wet(x,Z)){z=Z;driveSpeed*=.8;}
   else if(CoralKeys.wet(X,z)){x=X;driveSpeed*=.8;}
   else driveSpeed=0;
+  if(q.job==='tide'){
+   if(loading(q)){
+    const [a,b]=goal();
+    q.hold=Math.hypot(x-a,z-b)<5&&Math.abs(driveSpeed)<3?(q.hold||0)+dt:0;
+    if(q.hold>=3){
+     q.seen=true;q.elapsed=0;
+     tactile('pack');notice('Loaded · Return to Mangrove Marina');
+    }
+   }else q.elapsed+=dt;
+  }
   if(q.job==='sprint'){
    q.elapsed+=dt;
    const target=gate(q);
@@ -255,6 +287,8 @@ const County=(()=>{
  }
  function cue(){
   const q=air;
+  if(loading(q))return q.hold?'Loading '+Math.floor(q.hold*100/3)+'%':'Pelican Station';
+  if(q.job==='tide')return q.elapsed<=18?'Bonus '+Math.ceil(18-q.elapsed)+'s':'Base pay';
   if(q.job==='sprint')return q.stage+'/5 · '+clock(q);
   if(q.id==='boat')return q.to?q.to.name:'G · Dock at a marina';
   if(q.returning)return q.south?'Conch approach':'Northwind approach';
@@ -267,6 +301,7 @@ const County=(()=>{
   if(q.returning)return 'Autopilot · '+cue();
   const [a,b]=goal(),dx=a-x,dz=b-z,d=Math.ceil(Math.hypot(dx,dz)),ang=Math.atan2(dx,-dz)-yaw;
   const steer=d+' m · '+(Math.cos(ang)>.98?'Straight ahead':Math.cos(ang)<-.94?'Turn around':Math.sin(ang)>0?'Turn right':'Turn left');
+  if(loading(q))return Math.hypot(dx,dz)<5?(q.hold?'Hold position':'Slow to load'):'West berth · '+steer;
   if(gate(q))return 'Gate '+(q.stage+1)+' · '+steer;
   if(q.id==='boat')return Math.hypot(x-41,z-nearestDock().z)<7&&(!q.to||q.to===nearestDock())?(Math.abs(driveSpeed)>4?'Slow below 14 km/h':TouchPad.enabled?'Tap Dock':'G to dock'):(q.to||nearestDock()).name+' · '+steer;
   if(q.seen)return 'Drops complete · G to land and collect';
@@ -315,6 +350,16 @@ const County=(()=>{
    const offer=Scores.action(id);
    if(offer)return offer[1]();
    districtPin=null;
+   const cafe=CoralKeys.sites[id];
+   if(cafe.food){
+    const menu=()=>localPanel(cafe.name,'Beach counter · '+hp+' HP',[
+     [cafe.food+' · $18 / +25 HP',hp>=100?null:()=>fitConfirm(cafe.food,18,menu,()=>{
+      if(hp>=100||profile.bank<18)return false;
+      hp=Math.min(100,hp+25);cash(-18,cafe.name);tactile('snack');return true;
+     },'Restore up to 25 HP.')],Scores.islandAction(),leaveLocal
+    ],'Coral Keys');
+    return menu();
+   }
    if(id==='wrecker')return yard();
    return id==='strip'?hangar():marina(CoralKeys.sites[id]);
   }

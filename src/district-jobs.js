@@ -315,17 +315,17 @@ function districtTrail(target){
  // Keep turn-by-turn routes on roads until the driver deliberately leaves them.
  const offStreet=driving&&z>=-48&&pavements.some(([a,b,u,v])=>Math.abs(x-a)<u+1.6&&Math.abs(z-b)<v+1.6);
  const crossCountry=offStreet||driving&&z< -48&&roadMargins.some(([a,b,u,v])=>Math.abs(x-a)<u&&Math.abs(z-b)<v);
- const w=481,h=2553,key=(a,b)=>Math.round((a+60)*4)+w*Math.round((b+320)*4);
- const point=k=>[(k%w)/4-60,Math.floor(k/w)/4-320];
- if(districtField?.scene!==sol||districtField.id!==target.id||districtField.goal!==key(target.x,target.z)||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry||districtField.offStreet!==offStreet){
+ const west=x< -58||target.x< -58?188:60,w=(west+60)*4+1,h=2553,key=(a,b)=>Math.round((a+west)*4)+w*Math.round((b+320)*4);
+ const point=k=>[(k%w)/4-west,Math.floor(k/w)/4-320];
+ if(districtField?.west!==west||districtField.scene!==sol||districtField.id!==target.id||districtField.goal!==key(target.x,target.z)||districtField.clearance!==clearance||districtField.crossCountry!==crossCountry||districtField.offStreet!==offStreet){
   const next=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
   for(const o of sol){
-   const left=Math.max(0,Math.ceil((o.l+60-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+60+clearance)*4));
+   const left=Math.max(0,Math.ceil((o.l+west-clearance)*4)),right=Math.min(w-1,Math.floor((o.r+west+clearance)*4));
    if(left>right)continue;
    for(let j=Math.max(0,Math.ceil((o.f+320-clearance)*4));j<=Math.min(h-1,Math.floor((o.k+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   if(clearance>1)for(const [a,b,u,v] of (offStreet?roadMargins:crossCountry?pavements:pavements.concat(roadMargins))){
-   const left=Math.max(0,Math.ceil((a-u+60-clearance)*4)),right=Math.min(w-1,Math.floor((a+u+60+clearance)*4));
+   const left=Math.max(0,Math.ceil((a-u+west-clearance)*4)),right=Math.min(w-1,Math.floor((a+u+west+clearance)*4));
    for(let j=Math.max(0,Math.ceil((b-v+320-clearance)*4));j<=Math.min(h-1,Math.floor((b+v+320+clearance)*4));j++)next.fill(-2,j*w+left,j*w+right+1);
   }
   let tail=0;
@@ -340,7 +340,7 @@ function districtTrail(target){
     queue[tail++]=j;next[j]=k;
    }
   }
-  districtField={scene:sol,id:target.id,goal:key(target.x,target.z),next,clearance,crossCountry,offStreet};
+  districtField={west,scene:sol,id:target.id,goal:key(target.x,target.z),next,clearance,crossCountry,offStreet};
  }
  const {next}=districtField;
  const start=key(x,z);

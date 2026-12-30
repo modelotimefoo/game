@@ -21,12 +21,36 @@ const assert=require('node:assert/strict');
    const s=survival,career=s.career,bank=career.bank;
    check(s.city&&s.count>5000,'city flow '+s.count);
    check(Rides.parked.length>=6,'cars');
-   check(s.sites.length===53,'stations');
+   check(s.sites.length===63,'stations');
+   const initial=s.count;
+   for(const g of s.gates){
+    x=g.x;z=g.route.q.z;
+    check(Number.isFinite(x)&&playerClear(x,z)&&!playerClear(x,g.z)&&!driveClear(x,g.z,0,vehicles.sedan),'closed '+g.name+' '+[x,z]);
+    check(Blackout.nearby()===g,'gate interaction '+g.name);
+    s.points=0;use();check(!g.owner,'insufficient points');
+    s.points=g.price;use();check(!g.owner,'gate confirmation');use();
+    check(g.owner&&s.points===0&&playerClear(x,g.z)&&s.count>initial,'opened '+g.name+' '+s.count);
+   }
+   check(s.sites.some(o=>o.z>260&&o.kind==='forge'),'Keys forge');
+   s.points=500;
    for(const o of s.sites){
     x=o.x;z=o.z;
     check(playerClear(x,z)&&Blackout.nearby()===o,'inaccessible '+JSON.stringify(o));
    }
    const visit=o=>{x=o.x;z=o.z;use();};
+   const forge=s.sites.find(q=>q.kind==='forge'),baseDamage=arms.glock.damage;
+   visit(forge);check(!s.forged.glock&&s.points===500,'insufficient points');
+   s.points=18000;
+   $('districtMapHud').classList.add('expanded');
+   Blackout.mapKey('Digit6',false);check(s.pin.q.kind==='forge','forge map');s.pin=null;
+   for(let i=0;i<=20;i++){
+    const old=s.forged.glock,cost=i?750:3000,before=s.points;
+    use();check(s.points===before,'confirmation');
+    use();const kit=s.forged.glock;
+    check(kit.length===2&&kit[0]!==kit[1]&&String(old)!==String(kit),'attachments');
+    check(weapon().damage===baseDamage*2&&arms.glock.damage===baseDamage&&s.points===before-cost,'nonstacking');
+   }
+   check(!s.points,'forge price');s.points=500;
    check(!s.drops.length,'free weapons');s.drops.push({kind:'drop',key:'usp',x:3,z:12,until:t+32});
    visit(s.drops[0]);check(held()==='usp','pickup');
    visit(s.box);check(s.points===500&&!s.prize,'cost');

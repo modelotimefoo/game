@@ -16,7 +16,42 @@ const Patrol=(()=>{
   }
  }
  let units=[],level=0,delay=0,contact=0,search=0,lead=null,serial=0,seen=false;
- function clear(){resetCar();escapeTime=still=footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
+ function clear(){dangerUntil=-1;nextVolley=0;resetCar();escapeTime=still=footAt=radioAt=0;units=[];level=delay=contact=search=0;lead=null;seen=false;}
+ let dangerUntil=-1,nextVolley=0;
+ function gunfire(){
+  if(!hub||raid||survival)return;
+  dangerUntil=t+5;
+  if(!level)report(2);
+  else level=Math.max(2,level);
+ }
+ function engage(n,d,dt){
+  // Draw only on an active threat. Merely carrying a weapon or having stars is safe.
+  const aim=!driving&&scoped&&selected()&&Math.cos(yaw-Math.atan2(n.x-x,z-n.z))>.96&&Math.abs(pitch)<.55;
+  const charge=driving&&driveSpeed>6&&d<12&&Math.cos(yaw-Math.atan2(n.x-x,z-n.z))>.97;
+  const armed=n.tracking&&(aim||charge||t<dangerUntil)&&d<17&&!n.getUp;
+  if(!armed){n.lock=0;return false;}
+  if(!n.lock)Dispatch.local('guard',n);
+  n.lock=(n.lock||0)+dt;
+  n.speed=0;n.angle=Math.atan2(x-n.x,n.z-z);n.reaching=false;
+  if(n.lock<1.05||t<nextVolley||t<(n.cool||0))return true;
+  if(!ray(n.x,n.z,x,z,1.49,driving?1.23:height))return true;
+  nextVolley=t+.42;n.cool=t+1.28;n.fire=t+.105;
+  gunAudio('glock',n);
+  const absorbed=Math.min(armor,9);
+  armor-=absorbed;Motion.armorBreak(absorbed);CombatHUD.incoming(n,absorbed>0);
+  hp=Math.max(1,hp-(driving?10:14)+absorbed);flash=.41;
+  if(hp===1)arrest(true);
+  return true;
+ }
+ function arrest(wounded=false){
+  const fine=Math.max(0,Math.min(profile.bank,level*45));
+  Scores.forfeit();Rides.loseBonus();biz().getaway=null;biz().escapeChain=0;
+  driveSpeed=driveWheel=0;trigger=scoped=false;
+  const L=living();L.heat=Math.max(0,L.heat-6);
+  if(wounded)hp=25;
+  clear();if(fine)cash(-fine,'District arrest');else save();
+  tactile('gear');notice('Arrested · '+dollars(fine)+' fine'+(wounded?' · Treated and released':' · Released'));
+ }
  function report(severity){
   if(!hub||raid||survival)return;
   if(!level)delay=1.75-.3*severity;
@@ -115,9 +150,9 @@ const Patrol=(()=>{
   for(let i=0;i<24;i++){
    const angle=yaw+Math.PI+i*2.4,r=11+i%5;
    const X=lead.x+r*Math.sin(angle),Z=lead.z-r*Math.cos(angle);
-   if(Math.hypot(X-x,Z-z)<9||Math.abs(X)>58||Z>78||Z< -316||cityDefenseArea(X,Z)||blocked(X,Z,.35)||trafficAt(X,Z,.46)||
+   if(Math.hypot(X-x,Z-z)<9||(Z>80?X< -180||X>36||Z>316||CoralKeys.depth(X,Z)>0:Math.abs(X)>58||Z>78||Z< -316)||cityDefenseArea(X,Z)||blocked(X,Z,.35)||trafficAt(X,Z,.46)||
     units.some(n=>Math.hypot(n.x-X,n.z-Z)<3)||streetNPCs.some(n=>!n.dead&&Math.hypot(n.x-X,n.z-Z)<.86))continue;
-   const open=walkLine(X,Z,lead.x,lead.z);if(lead.z< -48&&!open)continue;
+   const open=walkLine(X,Z,lead.x,lead.z);if((lead.z< -48||lead.z>80)&&!open)continue;
    candidates.push({x:X,z:Z,rank:(open?2:0)+Math.cos(angle-yaw)*4+i*.03});
   }
   const p=candidates.sort((a,b)=>a.rank-b.rank)[0];
@@ -136,6 +171,7 @@ const Patrol=(()=>{
  }
  function hurt(n,lethal=true,damage=100,impulse){
   if(n.owner)return StreetNet.hit(n,lethal?damage:0);
+  if(lethal)gunfire();
   if(lethal){n.vital=Math.max(0,(n.vital??35)-damage);lethal=!n.vital;}
   if(!units.includes(n))return;
   Dispatch.local((lethal?'death':'damage')+(n.id%2?'F':'M'),n);
@@ -206,7 +242,7 @@ const Patrol=(()=>{
   const inside=districtInterior||ofloor||cityDefenseArea(x,z)||nearMart()||kioskHere();
   if(inside||County.air){
    contact=0;seen=false;
-   for(const n of units)n.tracking=n.reaching=false;
+   for(const n of units){n.tracking=n.reaching=false;n.lock=0;}
    fade(dt,true);
    return;
   }
@@ -228,6 +264,7 @@ const Patrol=(()=>{
    if(n.getUp&&Crashes.recover(n))continue;
    if(t<n.stun)continue;
    const d=Math.hypot(n.x-x,n.z-z),direct=(!seen||!inSmoke(n.x,n.z,x,z))&&walkLine(n.x,n.z,lead.x,lead.z);
+   if(engage(n,d,dt)){if(!level)return;continue;}
    n.reaching=n.tracking&&direct&&d<(driving?3.3:1.32)&&(!driving||Math.abs(driveSpeed)<1.5);
    near||=n.reaching;
    const waiting=!seen&&distance(n,lead)<.9;
@@ -249,7 +286,7 @@ const Patrol=(()=>{
    for(const turn of [0,.6,-.6,1.23,-1.23,1.62,-1.62]){
     const ang=heading+turn,s=Math.min(dt*n.speed,Math.hypot(a-n.x,b-n.z));
     const X=n.x+s*Math.sin(ang),Z=n.z-s*Math.cos(ang);
-    if(blocked(X,Z,.27)||trafficAt(X,Z,.35)||cityDefenseArea(X,Z)||
+    if(Z>80&&CoralKeys.depth(X,Z)>0||blocked(X,Z,.27)||trafficAt(X,Z,.35)||cityDefenseArea(X,Z)||
        units.some(q=>q!==n&&Math.hypot(q.x-X,q.z-Z)<.62)||
        streetNPCs.some(q=>!q.dead&&Math.hypot(q.x-X,q.z-Z)<.58))continue;
     const crossed=Math.floor(n.stride)!==Math.floor(n.stride+s);
@@ -264,14 +301,8 @@ const Patrol=(()=>{
    }
    if(!moved)n.speed=0;
   }
-  contact=near?contact+dt:0;
-  if(contact>=2){
-   const fine=Math.min(profile.bank,level*45);
-   Scores.forfeit();Rides.loseBonus();biz().getaway=null;biz().escapeChain=0;driveSpeed=0;
-   const L=living();L.heat=Math.max(0,L.heat-6);
-   clear();if(fine)cash(-fine,'District citation');else save();
-   notice('Citation · '+dollars(fine)+' fine');
-  }
+  contact=near&&!units.some(n=>n.lock)?contact+dt:0;
+  if(contact>=2)arrest();
  }
  function mesh(){
   if(!hub||raid||survival||districtInterior||ofloor)return;
@@ -280,6 +311,7 @@ const Patrol=(()=>{
    if(Math.hypot(n.x-x,n.z-z)>(scoped?120:48))continue;
    const o=castMember(n.id+2,'#203b59','patrol');
    o.index=6+n.id%6;o.hat=['cap','Cap','#182d43'];o.pants[2]='#172938';o.officer=true;o.bodyKey=n;
+   if(n.lock)Object.assign(o,combatPose({...n,h:1,rounds:0},'glock'));
    const motion=t<n.stun?'stagger':n.reaching?'guard':n.speed>2.45?'run':n.speed?'walk':'idle';
    o.reach=n.reaching?.6+.28*Math.sin(t*6):0;
    avatarRig(n.x,n.z,briarGround(n.x,n.z),n.angle,motion,n.speed?n.stride*(motion==='run'?.25:.53):t,o);
@@ -303,7 +335,8 @@ const Patrol=(()=>{
  function label(){
   if(!level||!hub||raid||survival)return '';
   const stars='★'.repeat(level)+'  /  ';
-  if(contact)return stars+'Citation in '+(2-contact).toFixed(1)+'s';
+  if(units.some(n=>n.lock))return stars+(t<dangerUntil?'Shots fired · Take cover':driving?'Brake now':'Lower weapon now');
+  if(contact)return stars+'Arrest in '+(2-contact).toFixed(1)+'s';
   if(seen)return stars+(car?'Cruiser · '+Math.round(distance(car,{x,z}))+' m':'Pursuit');
   if(hiding())return stars+'Lying low · 2× · '+Math.ceil(search/2)+'s';
   if(escapeTime>=1.25)return stars+'Searching · Pulling away 1.5× · '+Math.ceil(search/1.5)+'s';
@@ -320,7 +353,7 @@ const Patrol=(()=>{
   const fill=Math.round(100*(contact?contact/2:seen?1:search/windowTime))+'%';
   if(p.style.getPropertyValue('--left')!==fill)p.style.setProperty('--left',fill);
  }
- return {assisted,snapshot:()=>StreetNet.police(level,units,car),get cars(){return cars();},display,carHit,get wanted(){return level>0;},get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return officers();}};
+ return {gunfire,assisted,snapshot:()=>StreetNet.police(level,units,car),get cars(){return cars();},display,carHit,get wanted(){return level>0;},get cruiser(){return car;},report,tick,mesh,map,label,clear,hurt,get units(){return officers();}};
 })();
 const Tour=(()=>{
  let step=-1,origin,oldPin,view;
